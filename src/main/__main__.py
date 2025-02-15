@@ -1,1 +1,34 @@
-print("Hello World")
+import sys
+from antlr4 import *
+from src.antlr_files.Assignment1Lexer import Assignment1Lexer
+from src.antlr_files.Assignment1Parser import Assignment1Parser
+from src.antlr_files.VisitorInterp import VisitorInterpreter
+from src.antlr_files.ListenerInterp import ListenerInterpreter
+
+
+def main(argv):
+    input_stream = FileStream(argv[1])
+    lexer = Assignment1Lexer(input_stream)
+    stream = CommonTokenStream(lexer)
+    parser = Assignment1Parser(stream)
+
+    # print("Parser dir:\n ", dir(parser))
+    tree = parser.start()
+    if parser.getNumberOfSyntaxErrors() > 0:
+        print("Syntax errors found.")
+    else:
+        print("Tree: ", tree.toStringTree(recog=parser))
+
+        # Visitor
+        vinterp = VisitorInterpreter()
+        result = vinterp.visit(tree)
+        print("Visitor Result: ", result)
+
+        # Listener
+        linterp = ListenerInterpreter()
+        walker = ParseTreeWalker()
+        walker.walk(linterp, tree)
+
+
+if __name__ == '__main__':
+    main(sys.argv)
