@@ -4,6 +4,7 @@ from src.antlr_files.Assignment1Lexer import Assignment1Lexer
 from src.antlr_files.Assignment1Parser import Assignment1Parser
 from src.antlr_files.VisitorInterp import VisitorInterpreter
 from src.antlr_files.ListenerInterp import ListenerInterpreter
+from src.main.CSTtoASTTransformer import *
 
 
 def main(argv):
@@ -17,7 +18,8 @@ def main(argv):
     if parser.getNumberOfSyntaxErrors() > 0:
         print("Syntax errors found.")
     else:
-        print("Tree: ", tree.toStringTree(recog=parser))
+        CST = tree.toStringTree(recog=parser)
+        print("Tree: ", CST)
 
         # Visitor
         vinterp = VisitorInterpreter()
@@ -28,6 +30,12 @@ def main(argv):
         linterp = ListenerInterpreter()
         walker = ParseTreeWalker()
         walker.walk(linterp, tree)
+
+        # CST -> AST conversie
+        transformer = CSTtoASTTransformer()
+        ast = transformer.transform(tree)
+        ast.saveDot('ast.dot')
+        print("AST exported to ast.dot")
 
 
 if __name__ == '__main__':
