@@ -109,7 +109,73 @@ class MulDivNode(TreeNode):
 
 
 class ParensNode(TreeNode):
-    def __init (self, value, LeftC)
+    def __init__(self, node):
+        super().__init__()
+        if type(node.value) is int:
+            self.value = node.value
+        else:
+            self.value = node.child_nodes[0].value
+
+
+class AndOrNode(TreeNode):
+    def __init__(self, value, LeftChild, RightChild):
+        super().__init__()
+        self.value = value
+        self.leftChild = self.append_child(LeftChild)
+        self.rightChild = self.append_child(RightChild)
+
+
+class UnaryNode(TreeNode):
+    def __init__(self, value, child):
+        super().__init__()
+        self.value = value
+        self.child = self.append_child(child)
+
+class PowerNode(TreeNode):
+    def __init__(self, value, leftChild, Rightchild):
+        super().__init__()
+        self.value = value
+        self.leftChild = self.append_child(leftChild)
+        self.rightChild = self.append_child(Rightchild)
+
+
+class RelationalNode(TreeNode):
+    def __init__(self, value, LeftChild, RightChild):
+        super().__init__()
+        self.value = value
+        self.leftChild = self.append_child(LeftChild)
+        self.rightChild = self.append_child(RightChild)
+
+
+class NotNode(TreeNode):
+    def __init__(self, child):
+        super().__init__()
+        self.child = self.append_child(child)
+        self.value = '!'
+
+
+class ModNode(TreeNode):
+    def __init__(self, value, LeftChild, RightChild):
+        super().__init__()
+        self.value = value
+        self.leftChild = self.append_child(LeftChild)
+        self.rightChild = self.append_child(RightChild)
+
+
+class ShiftNode(TreeNode):
+    def __init__(self, value, LeftChild, RightChild):
+        super().__init__()
+        self.value = value
+        self.leftChild = self.append_child(LeftChild)
+        self.rightChild = self.append_child(RightChild)
+
+
+class BitwiseNode(TreeNode):
+    def __init__(self, value, LeftChild, RightChild):
+        super().__init__()
+        self.value = value
+        self.leftChild = self.append_child(LeftChild)
+        self.rightChild = self.append_child(RightChild)
 
 
 class BitwiseNotNode(TreeNode):

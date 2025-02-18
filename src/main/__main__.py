@@ -35,7 +35,7 @@ def main(argv):
 
         # CST -> AST conversie
         transformer = CSTtoASTTransformer()
-        ast = transformer.transform(tree, True)
+        ast = transformer.transform(tree)
         ast.saveDot('ast.dot')
         print("AST exported to ast.dot")
 
