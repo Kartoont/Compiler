@@ -26,6 +26,8 @@ def main(argv):
         result = vinterp.visit(tree)
         print("Visitor Result: ", result)
 
+
+
         # Listener
         linterp = ListenerInterpreter()
         walker = ParseTreeWalker()
@@ -33,7 +35,7 @@ def main(argv):
 
         # CST -> AST conversie
         transformer = CSTtoASTTransformer()
-        ast = transformer.transform(tree)
+        ast = transformer.transform(tree, True)
         ast.saveDot('ast.dot')
         print("AST exported to ast.dot")
 

@@ -8,17 +8,13 @@ class TreeNode:
     def __init__(self, line_number: str = "unknown") -> None:
         self.parent_node: Optional["TreeNode"] = None
         self.child_nodes: List["TreeNode"] = []
-        self.line_number: str = line_number
-
-        self.node_type: Optional[Type] = None  # The type this node is/returns.
-        self.normal_termination: bool = True
-        self.is_reachable: bool = False
+        self.value = None
 
     def get_value(self) -> Any:
-        return None
+        return self.value
 
     def set_value(self, value: Any) -> None:
-        pass
+        self.value = value
 
     def append_child(self, child: "TreeNode") -> "TreeNode":
         child.parent_node = self
@@ -28,7 +24,6 @@ class TreeNode:
     def replace_self(self, replacement: "TreeNode") -> None:
         for child in self.child_nodes:
             replacement.append_child(child)
-        replacement.line_number = self.line_number
         if self.parent_node:
             self.parent_node.swap_child(self, replacement)
 
@@ -90,11 +85,35 @@ class TreeNode:
             return self.parent_node.find_first_instance(search_type)
         return None
 
-    def label(self) -> str:
-        return "Root"
 
-    def get_node_type(self) -> Optional[Type]:
-        return self.node_type
+class AddSubNode(TreeNode):
+    def __init__(self, value, LeftChild, RightChild):
+        super().__init__()
+        self.value = value
+        self.leftChild = self.append_child(LeftChild)
+        self.rightChild = self.append_child(RightChild)
 
-    def set_node_type(self, typ: Type) -> None:
-        self.node_type = typ
+
+class NumberNode(TreeNode):
+    def __init__(self, value):
+        super().__init__()
+        self.value = value
+
+
+class MulDivNode(TreeNode):
+    def __init__(self, value, LeftChild, RightChild):
+        super().__init__()
+        self.value = value
+        self.leftChild = self.append_child(LeftChild)
+        self.rightChild = self.append_child(RightChild)
+
+
+class ParensNode(TreeNode):
+    def __init (self, value, LeftC)
+
+
+class BitwiseNotNode(TreeNode):
+    def __init__(self, child):
+        super().__init__()
+        self.child = self.append_child(child)
+        self.value = '~'

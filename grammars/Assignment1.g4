@@ -1,6 +1,6 @@
 grammar Assignment1;
 
-start : expr (';' expr)* EOF;
+start : expr ';' (expr ';')* EOF;
 
 // Parser Rules
 expr   : expr ('*'|'/') expr                     # MulDiv

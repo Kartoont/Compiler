@@ -5,32 +5,32 @@ from io import StringIO
 import sys
 if sys.version_info[1] > 5:
 	from typing import TextIO
-# else:
-# 	from typing.io import TextIO
+else:
+	from typing.io import TextIO
 
 def serializedATN():
     return [
-        4,1,26,58,2,0,7,0,2,1,7,1,1,0,1,0,1,0,5,0,8,8,0,10,0,12,0,11,9,0,
-        1,0,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,3,1,27,8,
-        1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
-        1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,5,1,53,8,1,10,1,12,1,56,9,1,1,
-        1,0,1,2,2,0,2,0,6,1,0,4,5,1,0,2,3,1,0,9,14,1,0,15,16,1,0,19,20,1,
-        0,21,23,68,0,4,1,0,0,0,2,26,1,0,0,0,4,9,3,2,1,0,5,6,5,1,0,0,6,8,
-        3,2,1,0,7,5,1,0,0,0,8,11,1,0,0,0,9,7,1,0,0,0,9,10,1,0,0,0,10,12,
-        1,0,0,0,11,9,1,0,0,0,12,13,5,0,0,1,13,1,1,0,0,0,14,15,6,1,-1,0,15,
-        16,5,6,0,0,16,17,3,2,1,0,17,18,5,7,0,0,18,27,1,0,0,0,19,20,7,0,0,
-        0,20,27,3,2,1,10,21,22,5,17,0,0,22,27,3,2,1,6,23,24,5,24,0,0,24,
-        27,3,2,1,2,25,27,5,25,0,0,26,14,1,0,0,0,26,19,1,0,0,0,26,21,1,0,
-        0,0,26,23,1,0,0,0,26,25,1,0,0,0,27,54,1,0,0,0,28,29,10,13,0,0,29,
-        30,7,1,0,0,30,53,3,2,1,14,31,32,10,12,0,0,32,33,7,0,0,0,33,53,3,
-        2,1,13,34,35,10,9,0,0,35,36,5,8,0,0,36,53,3,2,1,10,37,38,10,8,0,
-        0,38,39,7,2,0,0,39,53,3,2,1,9,40,41,10,7,0,0,41,42,7,3,0,0,42,53,
-        3,2,1,8,43,44,10,5,0,0,44,45,5,18,0,0,45,53,3,2,1,6,46,47,10,4,0,
-        0,47,48,7,4,0,0,48,53,3,2,1,5,49,50,10,3,0,0,50,51,7,5,0,0,51,53,
-        3,2,1,4,52,28,1,0,0,0,52,31,1,0,0,0,52,34,1,0,0,0,52,37,1,0,0,0,
-        52,40,1,0,0,0,52,43,1,0,0,0,52,46,1,0,0,0,52,49,1,0,0,0,53,56,1,
-        0,0,0,54,52,1,0,0,0,54,55,1,0,0,0,55,3,1,0,0,0,56,54,1,0,0,0,4,9,
-        26,52,54
+        4,1,26,60,2,0,7,0,2,1,7,1,1,0,1,0,1,0,1,0,1,0,5,0,10,8,0,10,0,12,
+        0,13,9,0,1,0,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+        3,1,29,8,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+        1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,5,1,55,8,1,10,1,12,1,58,
+        9,1,1,1,0,1,2,2,0,2,0,6,1,0,4,5,1,0,2,3,1,0,9,14,1,0,15,16,1,0,19,
+        20,1,0,21,23,70,0,4,1,0,0,0,2,28,1,0,0,0,4,5,3,2,1,0,5,11,5,1,0,
+        0,6,7,3,2,1,0,7,8,5,1,0,0,8,10,1,0,0,0,9,6,1,0,0,0,10,13,1,0,0,0,
+        11,9,1,0,0,0,11,12,1,0,0,0,12,14,1,0,0,0,13,11,1,0,0,0,14,15,5,0,
+        0,1,15,1,1,0,0,0,16,17,6,1,-1,0,17,18,5,6,0,0,18,19,3,2,1,0,19,20,
+        5,7,0,0,20,29,1,0,0,0,21,22,7,0,0,0,22,29,3,2,1,10,23,24,5,17,0,
+        0,24,29,3,2,1,6,25,26,5,24,0,0,26,29,3,2,1,2,27,29,5,25,0,0,28,16,
+        1,0,0,0,28,21,1,0,0,0,28,23,1,0,0,0,28,25,1,0,0,0,28,27,1,0,0,0,
+        29,56,1,0,0,0,30,31,10,13,0,0,31,32,7,1,0,0,32,55,3,2,1,14,33,34,
+        10,12,0,0,34,35,7,0,0,0,35,55,3,2,1,13,36,37,10,9,0,0,37,38,5,8,
+        0,0,38,55,3,2,1,10,39,40,10,8,0,0,40,41,7,2,0,0,41,55,3,2,1,9,42,
+        43,10,7,0,0,43,44,7,3,0,0,44,55,3,2,1,8,45,46,10,5,0,0,46,47,5,18,
+        0,0,47,55,3,2,1,6,48,49,10,4,0,0,49,50,7,4,0,0,50,55,3,2,1,5,51,
+        52,10,3,0,0,52,53,7,5,0,0,53,55,3,2,1,4,54,30,1,0,0,0,54,33,1,0,
+        0,0,54,36,1,0,0,0,54,39,1,0,0,0,54,42,1,0,0,0,54,45,1,0,0,0,54,48,
+        1,0,0,0,54,51,1,0,0,0,55,58,1,0,0,0,56,54,1,0,0,0,56,57,1,0,0,0,
+        57,3,1,0,0,0,58,56,1,0,0,0,4,11,28,54,56
     ]
 
 class Assignment1Parser ( Parser ):
@@ -144,19 +144,21 @@ class Assignment1Parser ( Parser ):
             self.enterOuterAlt(localctx, 1)
             self.state = 4
             self.expr(0)
-            self.state = 9
+            self.state = 5
+            self.match(Assignment1Parser.T__0)
+            self.state = 11
             self._errHandler.sync(self)
             _la = self._input.LA(1)
-            while _la==1:
-                self.state = 5
-                self.match(Assignment1Parser.T__0)
+            while (((_la) & ~0x3f) == 0 and ((1 << _la) & 50462832) != 0):
                 self.state = 6
                 self.expr(0)
-                self.state = 11
+                self.state = 7
+                self.match(Assignment1Parser.T__0)
+                self.state = 13
                 self._errHandler.sync(self)
                 _la = self._input.LA(1)
 
-            self.state = 12
+            self.state = 14
             self.match(Assignment1Parser.EOF)
         except RecognitionException as re:
             localctx.exception = re
@@ -542,7 +544,7 @@ class Assignment1Parser ( Parser ):
         self._la = 0 # Token type
         try:
             self.enterOuterAlt(localctx, 1)
-            self.state = 26
+            self.state = 28
             self._errHandler.sync(self)
             token = self._input.LA(1)
             if token in [6]:
@@ -550,57 +552,57 @@ class Assignment1Parser ( Parser ):
                 self._ctx = localctx
                 _prevctx = localctx
 
-                self.state = 15
-                self.match(Assignment1Parser.T__5)
-                self.state = 16
-                self.expr(0)
                 self.state = 17
+                self.match(Assignment1Parser.T__5)
+                self.state = 18
+                self.expr(0)
+                self.state = 19
                 self.match(Assignment1Parser.T__6)
                 pass
             elif token in [4, 5]:
                 localctx = Assignment1Parser.UnaryContext(self, localctx)
                 self._ctx = localctx
                 _prevctx = localctx
-                self.state = 19
+                self.state = 21
                 _la = self._input.LA(1)
                 if not(_la==4 or _la==5):
                     self._errHandler.recoverInline(self)
                 else:
                     self._errHandler.reportMatch(self)
                     self.consume()
-                self.state = 20
+                self.state = 22
                 self.expr(10)
                 pass
             elif token in [17]:
                 localctx = Assignment1Parser.NotContext(self, localctx)
                 self._ctx = localctx
                 _prevctx = localctx
-                self.state = 21
+                self.state = 23
                 self.match(Assignment1Parser.T__16)
-                self.state = 22
+                self.state = 24
                 self.expr(6)
                 pass
             elif token in [24]:
                 localctx = Assignment1Parser.BitwiseNotContext(self, localctx)
                 self._ctx = localctx
                 _prevctx = localctx
-                self.state = 23
+                self.state = 25
                 self.match(Assignment1Parser.T__23)
-                self.state = 24
+                self.state = 26
                 self.expr(2)
                 pass
             elif token in [25]:
                 localctx = Assignment1Parser.NumberContext(self, localctx)
                 self._ctx = localctx
                 _prevctx = localctx
-                self.state = 25
+                self.state = 27
                 self.match(Assignment1Parser.NUMBER)
                 pass
             else:
                 raise NoViableAltException(self)
 
             self._ctx.stop = self._input.LT(-1)
-            self.state = 54
+            self.state = 56
             self._errHandler.sync(self)
             _alt = self._interp.adaptivePredict(self._input,3,self._ctx)
             while _alt!=2 and _alt!=ATN.INVALID_ALT_NUMBER:
@@ -608,145 +610,145 @@ class Assignment1Parser ( Parser ):
                     if self._parseListeners is not None:
                         self.triggerExitRuleEvent()
                     _prevctx = localctx
-                    self.state = 52
+                    self.state = 54
                     self._errHandler.sync(self)
                     la_ = self._interp.adaptivePredict(self._input,2,self._ctx)
                     if la_ == 1:
                         localctx = Assignment1Parser.MulDivContext(self, Assignment1Parser.ExprContext(self, _parentctx, _parentState))
                         self.pushNewRecursionContext(localctx, _startState, self.RULE_expr)
-                        self.state = 28
+                        self.state = 30
                         if not self.precpred(self._ctx, 13):
                             from antlr4.error.Errors import FailedPredicateException
                             raise FailedPredicateException(self, "self.precpred(self._ctx, 13)")
-                        self.state = 29
+                        self.state = 31
                         _la = self._input.LA(1)
                         if not(_la==2 or _la==3):
                             self._errHandler.recoverInline(self)
                         else:
                             self._errHandler.reportMatch(self)
                             self.consume()
-                        self.state = 30
+                        self.state = 32
                         self.expr(14)
                         pass
 
                     elif la_ == 2:
                         localctx = Assignment1Parser.AddSubContext(self, Assignment1Parser.ExprContext(self, _parentctx, _parentState))
                         self.pushNewRecursionContext(localctx, _startState, self.RULE_expr)
-                        self.state = 31
+                        self.state = 33
                         if not self.precpred(self._ctx, 12):
                             from antlr4.error.Errors import FailedPredicateException
                             raise FailedPredicateException(self, "self.precpred(self._ctx, 12)")
-                        self.state = 32
+                        self.state = 34
                         _la = self._input.LA(1)
                         if not(_la==4 or _la==5):
                             self._errHandler.recoverInline(self)
                         else:
                             self._errHandler.reportMatch(self)
                             self.consume()
-                        self.state = 33
+                        self.state = 35
                         self.expr(13)
                         pass
 
                     elif la_ == 3:
                         localctx = Assignment1Parser.PowerContext(self, Assignment1Parser.ExprContext(self, _parentctx, _parentState))
                         self.pushNewRecursionContext(localctx, _startState, self.RULE_expr)
-                        self.state = 34
+                        self.state = 36
                         if not self.precpred(self._ctx, 9):
                             from antlr4.error.Errors import FailedPredicateException
                             raise FailedPredicateException(self, "self.precpred(self._ctx, 9)")
-                        self.state = 35
+                        self.state = 37
                         self.match(Assignment1Parser.T__7)
-                        self.state = 36
+                        self.state = 38
                         self.expr(10)
                         pass
 
                     elif la_ == 4:
                         localctx = Assignment1Parser.RelationalContext(self, Assignment1Parser.ExprContext(self, _parentctx, _parentState))
                         self.pushNewRecursionContext(localctx, _startState, self.RULE_expr)
-                        self.state = 37
+                        self.state = 39
                         if not self.precpred(self._ctx, 8):
                             from antlr4.error.Errors import FailedPredicateException
                             raise FailedPredicateException(self, "self.precpred(self._ctx, 8)")
-                        self.state = 38
+                        self.state = 40
                         _la = self._input.LA(1)
                         if not((((_la) & ~0x3f) == 0 and ((1 << _la) & 32256) != 0)):
                             self._errHandler.recoverInline(self)
                         else:
                             self._errHandler.reportMatch(self)
                             self.consume()
-                        self.state = 39
+                        self.state = 41
                         self.expr(9)
                         pass
 
                     elif la_ == 5:
                         localctx = Assignment1Parser.AndOrContext(self, Assignment1Parser.ExprContext(self, _parentctx, _parentState))
                         self.pushNewRecursionContext(localctx, _startState, self.RULE_expr)
-                        self.state = 40
+                        self.state = 42
                         if not self.precpred(self._ctx, 7):
                             from antlr4.error.Errors import FailedPredicateException
                             raise FailedPredicateException(self, "self.precpred(self._ctx, 7)")
-                        self.state = 41
+                        self.state = 43
                         _la = self._input.LA(1)
                         if not(_la==15 or _la==16):
                             self._errHandler.recoverInline(self)
                         else:
                             self._errHandler.reportMatch(self)
                             self.consume()
-                        self.state = 42
+                        self.state = 44
                         self.expr(8)
                         pass
 
                     elif la_ == 6:
                         localctx = Assignment1Parser.ModContext(self, Assignment1Parser.ExprContext(self, _parentctx, _parentState))
                         self.pushNewRecursionContext(localctx, _startState, self.RULE_expr)
-                        self.state = 43
+                        self.state = 45
                         if not self.precpred(self._ctx, 5):
                             from antlr4.error.Errors import FailedPredicateException
                             raise FailedPredicateException(self, "self.precpred(self._ctx, 5)")
-                        self.state = 44
+                        self.state = 46
                         self.match(Assignment1Parser.T__17)
-                        self.state = 45
+                        self.state = 47
                         self.expr(6)
                         pass
 
                     elif la_ == 7:
                         localctx = Assignment1Parser.ShiftContext(self, Assignment1Parser.ExprContext(self, _parentctx, _parentState))
                         self.pushNewRecursionContext(localctx, _startState, self.RULE_expr)
-                        self.state = 46
+                        self.state = 48
                         if not self.precpred(self._ctx, 4):
                             from antlr4.error.Errors import FailedPredicateException
                             raise FailedPredicateException(self, "self.precpred(self._ctx, 4)")
-                        self.state = 47
+                        self.state = 49
                         _la = self._input.LA(1)
                         if not(_la==19 or _la==20):
                             self._errHandler.recoverInline(self)
                         else:
                             self._errHandler.reportMatch(self)
                             self.consume()
-                        self.state = 48
+                        self.state = 50
                         self.expr(5)
                         pass
 
                     elif la_ == 8:
                         localctx = Assignment1Parser.BitwiseContext(self, Assignment1Parser.ExprContext(self, _parentctx, _parentState))
                         self.pushNewRecursionContext(localctx, _startState, self.RULE_expr)
-                        self.state = 49
+                        self.state = 51
                         if not self.precpred(self._ctx, 3):
                             from antlr4.error.Errors import FailedPredicateException
                             raise FailedPredicateException(self, "self.precpred(self._ctx, 3)")
-                        self.state = 50
+                        self.state = 52
                         _la = self._input.LA(1)
                         if not((((_la) & ~0x3f) == 0 and ((1 << _la) & 14680064) != 0)):
                             self._errHandler.recoverInline(self)
                         else:
                             self._errHandler.reportMatch(self)
                             self.consume()
-                        self.state = 51
+                        self.state = 53
                         self.expr(4)
                         pass
 
              
-                self.state = 56
+                self.state = 58
                 self._errHandler.sync(self)
                 _alt = self._interp.adaptivePredict(self._input,3,self._ctx)
 
