@@ -6,6 +6,7 @@ from src.antlr_files.Assignment1Lexer import Assignment1Lexer
 from src.antlr_files.ListenerInterp import ListenerInterpreter
 from src.main.CSTtoASTTransformer import *
 from src.main.AST import *
+from src.main.CF import *
 
 
 def main(argv):
@@ -38,6 +39,7 @@ def main(argv):
         for i in range(len(tree.children)):
             if type(tree.children[i]) is not TerminalNodeImpl:
                 ast = transformer.transform(tree.children[i])
+                optimize_ast(ast, enable_constant_folding=True)
                 astVisitor = ASTVisitor(ast)
                 astVisitor.toDot(f"ast{i}.dot")
                 print(f"AST exported to ast{i}.dot")

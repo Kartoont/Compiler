@@ -26,6 +26,7 @@ class TreeNode:
             replacement.append_child(child)
         if self.parent_node:
             self.parent_node.swap_child(self, replacement)
+            replacement.parent_node = self.parent_node
 
     def get_parent(self) -> Optional["TreeNode"]:
         return self.parent_node
