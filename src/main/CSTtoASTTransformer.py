@@ -14,12 +14,12 @@ class CSTtoASTTransformer(Assignment1Visitor):  # new Visitor
     def transform(self, tree, folding=False):
         self.folding = folding
         result = self.visit(tree)
-        ast = AST(self.astRoot)
+        ast = AST(self.ast)
         return ast
 
     def visitStart(self, ctx: Assignment1Parser.StartContext):
         result = [self.visit(expr) for expr in ctx.expr()]
-        return self.ast
+        return self.astRoot
 
     def visitNumber(self, ctx: Assignment1Parser.NumberContext):
         number_node = NumberNode(int(ctx.getText()))

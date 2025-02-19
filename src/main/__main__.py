@@ -1,10 +1,11 @@
 import sys
 from antlr4 import *
+from antlr4.tree.Tree import TerminalNodeImpl
+
 from src.antlr_files.Assignment1Lexer import Assignment1Lexer
-from src.antlr_files.Assignment1Parser import Assignment1Parser
-from src.antlr_files.VisitorInterp import VisitorInterpreter
 from src.antlr_files.ListenerInterp import ListenerInterpreter
 from src.main.CSTtoASTTransformer import *
+from src.main.AST import *
 
 
 def main(argv):
@@ -27,7 +28,6 @@ def main(argv):
         print("Visitor Result: ", result)
 
 
-
         # Listener
         linterp = ListenerInterpreter()
         walker = ParseTreeWalker()
@@ -35,9 +35,12 @@ def main(argv):
 
         # CST -> AST conversie
         transformer = CSTtoASTTransformer()
-        ast = transformer.transform(tree)
-        ast.saveDot('ast.dot')
-        print("AST exported to ast.dot")
+        for i in range(len(tree.children)):
+            if type(tree.children[i]) is not TerminalNodeImpl:
+                ast = transformer.transform(tree.children[i])
+                astVisitor = ASTVisitor(ast)
+                astVisitor.toDot(f"ast{i}.dot")
+                print(f"AST exported to ast{i}.dot")
 
 
 if __name__ == '__main__':

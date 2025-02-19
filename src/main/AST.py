@@ -1,6 +1,7 @@
 from typing import Optional, Any
 from src.main.TreeNode import *  # Ensure that TreeNode is available from your src module.
 
+
 class AST:
 
     def __init__(self, root: Optional[TreeNode] = None) -> None:
@@ -20,6 +21,37 @@ class AST:
 
     def _print_node(self, node: TreeNode, depth: int) -> None:
         indent = "  " * depth
-        print(f"{indent}{node.label()}")
+        print(f"{indent}{node.value}")
         for child in node.child_nodes:
             self._print_node(child, depth + 1)
+
+
+class ASTVisitor:
+    def __init__(self, ast: AST) -> None:
+        self.ast = ast
+        self.file = None
+        self.nodeCounter = 0
+
+    def toDot(self, filename: str) -> None:
+        self.nodeCounter = 0
+        self.file = f"../parser/dot_files/{filename}"
+        with open(self.file, 'w') as f:
+            f.write("digraph G {\n")
+            self._traverse(self.ast.root, f)
+            f.write("}\n")
+
+    def _traverse(self, node: TreeNode, f) -> str:
+        current_node_id = f"node{self.nodeCounter}"
+        self.nodeCounter += 1
+
+        # write current node
+        f.write(f'"{current_node_id}" [label="{node.value}"];\n')
+
+        # write children
+        for child in node.child_nodes:
+            child_node_id = self._traverse(child, f)
+            f.write(f'"{current_node_id}" -> "{child_node_id}";\n')
+
+        return current_node_id
+
+
