@@ -1,9 +1,8 @@
 from typing import Optional, Any
-from src.main.TreeNode import *  # Ensure that TreeNode is available from your src module.
+from src.main.TreeNode import *
 
 
 class AST:
-
     def __init__(self, root: Optional[TreeNode] = None) -> None:
         self.root: TreeNode = root if root is not None else TreeNode("root")
 

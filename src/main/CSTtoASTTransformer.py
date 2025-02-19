@@ -112,6 +112,13 @@ class CSTtoASTTransformer(Assignment1Visitor):  # new Visitor
         self.ast = node
         return node
 
+    def visitParens(self, ctx:Assignment1Parser.ParensContext):
+        node = ParensNode(self.visit(ctx.expr()))
+        self.ast = node
+        return node
+
+
+
     def visitBitwiseNot(self, ctx: Assignment1Parser.BitwiseNotContext):
         child = self.visit(ctx.expr())
         node = BitwiseNotNode(child)

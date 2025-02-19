@@ -317,7 +317,9 @@ class Assignment1Parser ( Parser ):
 
         def accept(self, visitor:ParseTreeVisitor):
             if hasattr( visitor, "visitParens" ):
-                return visitor.visitParens(self)
+                parensNode = visitor.visitParens(self)
+                return parensNode
+
             else:
                 return visitor.visitChildren(self)
 
