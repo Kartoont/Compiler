@@ -70,6 +70,7 @@ class CSTtoASTTransformer(Assignment1Visitor):  # new Visitor
         right = self.visit(ctx.expr(1))
         node = PowerNode(ctx.getChild(1).getText(), left, right)
         self.ast = node
+        return node
 
     def visitRelational(self, ctx: Assignment1Parser.RelationalContext):
         left = self.visit(ctx.expr(0))

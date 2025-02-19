@@ -1,11 +1,7 @@
 digraph G {
-"node0" [label="*"];
-"node1" [label="4"];
+"node0" [label="-"];
+"node1" [label="10"];
 "node0" -> "node1";
-"node2" [label="+"];
-"node3" [label="2"];
-"node2" -> "node3";
-"node4" [label="6"];
-"node2" -> "node4";
+"node2" [label="7"];
 "node0" -> "node2";
 }
