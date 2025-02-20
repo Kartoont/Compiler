@@ -38,7 +38,7 @@ def main(argv):
         transformer = CSTtoASTTransformer()
         for i in range(len(tree.children)):
             if type(tree.children[i]) is not TerminalNodeImpl:
-                ast = transformer.transform(tree.children[i],False)
+                ast = transformer.transform(tree.children[i],True)
                 optimize_ast(ast, enable_constant_folding=False)
                 astVisitor = ASTVisitor(ast)
                 astVisitor.toDot(f"ast{i}.dot")
