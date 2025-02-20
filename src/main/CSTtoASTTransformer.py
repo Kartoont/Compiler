@@ -44,7 +44,21 @@ class CSTtoASTTransformer(Assignment1Visitor):  # new Visitor
     def visitMulDiv(self, ctx: Assignment1Parser.MulDivContext):
         left = self.visit(ctx.expr(0))
         right = self.visit(ctx.expr(1))
-        node = MulDivNode(ctx.getChild(1).getText(), left, right)
+        node = None
+
+        if self.folding:
+            if isinstance(left, NumberNode) and isinstance(right, NumberNode):
+                operator = ctx.getChild(1).getText()
+                if operator == '*':
+                    node = NumberNode(left.value * right.value)
+                elif operator == '/':
+                    if right.value != 0:
+                        node = NumberNode(left.value // right.value)
+                    else:
+                        raise ZeroDivisionError("Deling door nul is niet toegestaan.")
+        if node is None:
+            node = MulDivNode(ctx.getChild(1).getText(), left, right)
+
         self.ast = node
         return node
 
