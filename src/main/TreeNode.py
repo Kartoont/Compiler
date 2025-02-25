@@ -2,7 +2,6 @@ from src import *
 from typing import Any, List, Optional, Type, TypeVar
 import copy
 
-
 T = TypeVar("T", bound="TreeNode")
 
 
@@ -117,9 +116,7 @@ class ParensNode(TreeNode):
         if type(node.value) is int:
             self.value = node.value
         else:
-             self.__dict__ = copy.deepcopy(node.__dict__)
-
-
+            self.__dict__ = copy.deepcopy(node.__dict__)
 
 
 class AndOrNode(TreeNode):
@@ -135,6 +132,7 @@ class UnaryNode(TreeNode):
         super().__init__()
         self.value = value
         self.child = self.append_child(child)
+
 
 class PowerNode(TreeNode):
     def __init__(self, value, leftChild, Rightchild):

@@ -1,5 +1,5 @@
-from typing import Optional, Any
 from src.main.TreeNode import *
+import os
 
 
 class AST:
@@ -32,12 +32,16 @@ class ASTVisitor:
         self.nodeCounter = 0
 
     def toDot(self, filename: str) -> None:
-        self.nodeCounter = 0
         self.file = f"../parser/dot_files/{filename}"
-        with open(self.file, 'w') as f:
-            f.write("digraph G {\n")
+        with open(self.file, 'a') as f:
+            file_size = os.path.getsize(self.file)
+            if file_size == 0:
+                f.write("digraph G {\n")
+                f.write('"root" [label="root"];\n')
             self._traverse(self.ast.root, f)
+            f.write('"root" -> "node0";\n')
             f.write("}\n")
+
 
     def _traverse(self, node: TreeNode, f) -> str:
         current_node_id = f"node{self.nodeCounter}"
@@ -52,5 +56,3 @@ class ASTVisitor:
             f.write(f'"{current_node_id}" -> "{child_node_id}";\n')
 
         return current_node_id
-
-

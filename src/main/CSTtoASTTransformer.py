@@ -1,11 +1,11 @@
-from src.antlr_files.Assignment1Parser import Assignment1Parser
+from src.antlr_files.GrammarParser import GrammarParser
 from src.antlr_files.VisitorInterp import VisitorInterpreter
-from src.antlr_files.Assignment1Visitor import Assignment1Visitor
+from src.antlr_files.GrammarVisitor import GrammarVisitor
 from src.main.TreeNode import *
 from src.main.AST import AST
 
 
-class CSTtoASTTransformer(Assignment1Visitor):  # new Visitor
+class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
     def __init__(self):
         self.ast = None
         self.astRoot = None
@@ -13,18 +13,20 @@ class CSTtoASTTransformer(Assignment1Visitor):  # new Visitor
 
     def transform(self, tree, folding=False):
         self.folding = folding
-        result = self.visit(tree)
-        ast = AST(self.ast)
+        self.astRoot = TreeNode("root")
+        self.ast = self.astRoot
+        self.visit(tree)
+        ast = AST(tree)
         return ast
 
-    def visitStart(self, ctx: Assignment1Parser.StartContext):
+    def visitStart(self, ctx: GrammarParser.StartContext):
         result = [self.visit(expr) for expr in ctx.expr()]
         return self.astRoot
 
-    def visitNumber(self, ctx: Assignment1Parser.NumberContext):
+    def visitNumber(self, ctx: GrammarParser.NumberContext):
         return NumberNode(int(ctx.getText()))
 
-    def visitAddSub(self, ctx: Assignment1Parser.AddSubContext):
+    def visitAddSub(self, ctx: GrammarParser.AddSubContext):
         left = self.visit(ctx.expr(0))
         right = self.visit(ctx.expr(1))
         node = None
@@ -40,7 +42,7 @@ class CSTtoASTTransformer(Assignment1Visitor):  # new Visitor
         self.ast = node
         return node
 
-    def visitMulDiv(self, ctx: Assignment1Parser.MulDivContext):
+    def visitMulDiv(self, ctx: GrammarParser.MulDivContext):
         left = self.visit(ctx.expr(0))
         right = self.visit(ctx.expr(1))
         node = None
@@ -59,7 +61,7 @@ class CSTtoASTTransformer(Assignment1Visitor):  # new Visitor
         self.ast = node
         return node
 
-    def visitParens(self, ctx: Assignment1Parser.ParensContext):
+    def visitParens(self, ctx: GrammarParser.ParensContext):
         child = self.visit(ctx.expr())
         node = None
         if self.folding and isinstance(child, NumberNode):
@@ -69,7 +71,7 @@ class CSTtoASTTransformer(Assignment1Visitor):  # new Visitor
         self.ast = node
         return node
 
-    def visitUnary(self, ctx: Assignment1Parser.UnaryContext):
+    def visitUnary(self, ctx: GrammarParser.UnaryContext):
         child = self.visit(ctx.expr())
         node = None
         if self.folding:
@@ -83,7 +85,7 @@ class CSTtoASTTransformer(Assignment1Visitor):  # new Visitor
         self.ast = node
         return node
 
-    def visitPower(self, ctx: Assignment1Parser.PowerContext):
+    def visitPower(self, ctx: GrammarParser.PowerContext):
         left = self.visit(ctx.expr(0))
         right = self.visit(ctx.expr(1))
         node = None
@@ -95,7 +97,7 @@ class CSTtoASTTransformer(Assignment1Visitor):  # new Visitor
         self.ast = node
         return node
 
-    def visitRelational(self, ctx: Assignment1Parser.RelationalContext):
+    def visitRelational(self, ctx: GrammarParser.RelationalContext):
         left = self.visit(ctx.expr(0))
         right = self.visit(ctx.expr(1))
         node = None
@@ -119,7 +121,7 @@ class CSTtoASTTransformer(Assignment1Visitor):  # new Visitor
         self.ast = node
         return node
 
-    def visitAndOr(self, ctx: Assignment1Parser.AndOrContext):
+    def visitAndOr(self, ctx: GrammarParser.AndOrContext):
         left = self.visit(ctx.expr(0))
         right = self.visit(ctx.expr(1))
         node = None
@@ -135,7 +137,7 @@ class CSTtoASTTransformer(Assignment1Visitor):  # new Visitor
         self.ast = node
         return node
 
-    def visitNot(self, ctx: Assignment1Parser.NotContext):
+    def visitNot(self, ctx: GrammarParser.NotContext):
         child = self.visit(ctx.expr())
         node = None
         if self.folding:
@@ -146,7 +148,7 @@ class CSTtoASTTransformer(Assignment1Visitor):  # new Visitor
         self.ast = node
         return node
 
-    def visitMod(self, ctx: Assignment1Parser.ModContext):
+    def visitMod(self, ctx: GrammarParser.ModContext):
         left = self.visit(ctx.expr(0))
         right = self.visit(ctx.expr(1))
         node = None
@@ -158,7 +160,7 @@ class CSTtoASTTransformer(Assignment1Visitor):  # new Visitor
         self.ast = node
         return node
 
-    def visitShift(self, ctx: Assignment1Parser.ShiftContext):
+    def visitShift(self, ctx: GrammarParser.ShiftContext):
         left = self.visit(ctx.expr(0))
         right = self.visit(ctx.expr(1))
         node = None
@@ -174,7 +176,7 @@ class CSTtoASTTransformer(Assignment1Visitor):  # new Visitor
         self.ast = node
         return node
 
-    def visitBitwise(self, ctx: Assignment1Parser.BitwiseContext):
+    def visitBitwise(self, ctx: GrammarParser.BitwiseContext):
         left = self.visit(ctx.expr(0))
         right = self.visit(ctx.expr(1))
         node = None
@@ -192,7 +194,7 @@ class CSTtoASTTransformer(Assignment1Visitor):  # new Visitor
         self.ast = node
         return node
 
-    def visitBitwiseNot(self, ctx: Assignment1Parser.BitwiseNotContext):
+    def visitBitwiseNot(self, ctx: GrammarParser.BitwiseNotContext):
         child = self.visit(ctx.expr())
         node = None
         if self.folding:

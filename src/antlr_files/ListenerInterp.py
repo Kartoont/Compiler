@@ -1,36 +1,36 @@
 import sys
 from antlr4 import *
-from src.antlr_files.Assignment1Parser import Assignment1Parser
-from src.antlr_files.Assignment1Listener import Assignment1Listener
+from src.antlr_files.GrammarParser import GrammarParser
+from src.antlr_files.GrammarListener import GrammarListener
 
 
-class ListenerInterpreter(Assignment1Listener):
+class ListenerInterpreter(GrammarListener):
     def __init__(self):
         self.stack = []
 
-    def exitStart(self, ctx: Assignment1Parser.StartContext):
+    def exitStart(self, ctx: GrammarParser.StartContext):
         print("Listener Result: ", self.stack.pop())
 
-    def exitNumber(self, ctx: Assignment1Parser.NumberContext):
+    def exitNumber(self, ctx: GrammarParser.NumberContext):
         value = int(ctx.getText())
         self.stack.append(value)
 
-    def exitParens(self, ctx: Assignment1Parser.ParensContext):
+    def exitParens(self, ctx: GrammarParser.ParensContext):
         pass
 
-    def exitUnary(self, ctx: Assignment1Parser.UnaryContext):
+    def exitUnary(self, ctx: GrammarParser.UnaryContext):
         value = self.stack.pop()
         if ctx.getChild(0).getText() == '-':
             self.stack.append(-value)
         else:
             self.stack.append(value)
 
-    def exitPower(self, ctx: Assignment1Parser.PowerContext):
+    def exitPower(self, ctx: GrammarParser.PowerContext):
         right = self.stack.pop()
         left = self.stack.pop()
         self.stack.append(left ** right)
 
-    def exitAddSub(self, ctx: Assignment1Parser.AddSubContext):
+    def exitAddSub(self, ctx: GrammarParser.AddSubContext):
         right = self.stack.pop()
         left = self.stack.pop()
         if ctx.getChild(1).getText() == '+':
@@ -38,7 +38,7 @@ class ListenerInterpreter(Assignment1Listener):
         else:
             self.stack.append(left - right)
 
-    def exitMulDiv(self, ctx: Assignment1Parser.MulDivContext):
+    def exitMulDiv(self, ctx: GrammarParser.MulDivContext):
         right = self.stack.pop()
         left = self.stack.pop()
         if ctx.getChild(1).getText() == '*':
@@ -46,7 +46,7 @@ class ListenerInterpreter(Assignment1Listener):
         else:
             self.stack.append(left / right if right != 0 else "Division by zero error.")
 
-    def exitRelational(self, ctx: Assignment1Parser.RelationalContext):
+    def exitRelational(self, ctx: GrammarParser.RelationalContext):
         right = self.stack.pop()
         left = self.stack.pop()
         if ctx.getChild(1).getText() == '<':
@@ -62,7 +62,7 @@ class ListenerInterpreter(Assignment1Listener):
         elif ctx.getChild(1).getText() == '!=':
             self.stack.append(left != right)
 
-    def exitAndOr(self, ctx: Assignment1Parser.AndOrContext):
+    def exitAndOr(self, ctx: GrammarParser.AndOrContext):
         right = self.stack.pop()
         left = self.stack.pop()
         if ctx.getChild(1).getText() == '&&':
@@ -70,16 +70,16 @@ class ListenerInterpreter(Assignment1Listener):
         else:
             self.stack.append(left or right)
 
-    def exitNot(self, ctx: Assignment1Parser.NotContext):
+    def exitNot(self, ctx: GrammarParser.NotContext):
         value = self.stack.pop()
         self.stack.append(not value)
 
-    def exitMod(self, ctx: Assignment1Parser.ModContext):
+    def exitMod(self, ctx: GrammarParser.ModContext):
         right = self.stack.pop()
         left = self.stack.pop()
         self.stack.append(left % right)
 
-    def exitShift(self, ctx: Assignment1Parser.ShiftContext):
+    def exitShift(self, ctx: GrammarParser.ShiftContext):
         right = self.stack.pop()
         left = self.stack.pop()
         if ctx.getChild(1).getText() == '<<':
@@ -87,7 +87,7 @@ class ListenerInterpreter(Assignment1Listener):
         else:
             self.stack.append(left >> right)
 
-    def exitBitwise(self, ctx: Assignment1Parser.BitwiseContext):
+    def exitBitwise(self, ctx: GrammarParser.BitwiseContext):
         right = self.stack.pop()
         left = self.stack.pop()
         if ctx.getChild(1).getText() == '&':
@@ -97,6 +97,6 @@ class ListenerInterpreter(Assignment1Listener):
         elif ctx.getChild(1).getText() == '^':
             self.stack.append(left ^ right)
 
-    def exitBitwiseNot(self, ctx: Assignment1Parser.BitwiseNotContext):
+    def exitBitwiseNot(self, ctx: GrammarParser.BitwiseNotContext):
         value = self.stack.pop()
         self.stack.append(~value)

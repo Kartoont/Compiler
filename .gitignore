@@ -1,1 +1,2 @@
 .idea
+src/parser/dot_files/*.dot
