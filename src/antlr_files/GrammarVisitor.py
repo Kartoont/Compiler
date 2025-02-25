@@ -14,18 +14,8 @@ class GrammarVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
-    # Visit a parse tree produced by GrammarParser#mainFunction.
-    def visitMainFunction(self, ctx:GrammarParser.MainFunctionContext):
-        return self.visitChildren(ctx)
-
-
     # Visit a parse tree produced by GrammarParser#Shift.
     def visitShift(self, ctx:GrammarParser.ShiftContext):
-        return self.visitChildren(ctx)
-
-
-    # Visit a parse tree produced by GrammarParser#Variable.
-    def visitVariable(self, ctx:GrammarParser.VariableContext):
         return self.visitChildren(ctx)
 
 
@@ -86,21 +76,6 @@ class GrammarVisitor(ParseTreeVisitor):
 
     # Visit a parse tree produced by GrammarParser#Power.
     def visitPower(self, ctx:GrammarParser.PowerContext):
-        return self.visitChildren(ctx)
-
-
-    # Visit a parse tree produced by GrammarParser#declaration.
-    def visitDeclaration(self, ctx:GrammarParser.DeclarationContext):
-        return self.visitChildren(ctx)
-
-
-    # Visit a parse tree produced by GrammarParser#type.
-    def visitType(self, ctx:GrammarParser.TypeContext):
-        return self.visitChildren(ctx)
-
-
-    # Visit a parse tree produced by GrammarParser#varDecl.
-    def visitVarDecl(self, ctx:GrammarParser.VarDeclContext):
         return self.visitChildren(ctx)
 
 

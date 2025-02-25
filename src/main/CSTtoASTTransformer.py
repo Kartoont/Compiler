@@ -8,20 +8,20 @@ from src.main.AST import AST
 class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
     def __init__(self):
         self.ast = None
-        self.astRoot = None
         self.folding = None
 
     def transform(self, tree, folding=False):
         self.folding = folding
-        self.astRoot = TreeNode("root")
-        self.ast = self.astRoot
-        self.visit(tree)
-        ast = AST(tree)
-        return ast
+        ast = TreeNode()
+        ast.value = "Program"
+        result = self.visit(tree)
+        [ast.append_child(child) for child in result]
+        self.ast = AST(ast)
+        return self.ast
 
     def visitStart(self, ctx: GrammarParser.StartContext):
         result = [self.visit(expr) for expr in ctx.expr()]
-        return self.astRoot
+        return result
 
     def visitNumber(self, ctx: GrammarParser.NumberContext):
         return NumberNode(int(ctx.getText()))
@@ -81,7 +81,11 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
                 else:
                     node = child
         if node is None:
-            node = child
+            if isinstance(child, NumberNode):
+                if ctx.getChild(0).getText() == '-':
+                    node = UnaryNode("-", child)
+                else:
+                    node = UnaryNode("+", child)
         self.ast = node
         return node
 

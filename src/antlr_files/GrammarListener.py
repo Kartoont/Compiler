@@ -17,30 +17,12 @@ class GrammarListener(ParseTreeListener):
         pass
 
 
-    # Enter a parse tree produced by GrammarParser#mainFunction.
-    def enterMainFunction(self, ctx:GrammarParser.MainFunctionContext):
-        pass
-
-    # Exit a parse tree produced by GrammarParser#mainFunction.
-    def exitMainFunction(self, ctx:GrammarParser.MainFunctionContext):
-        pass
-
-
     # Enter a parse tree produced by GrammarParser#Shift.
     def enterShift(self, ctx:GrammarParser.ShiftContext):
         pass
 
     # Exit a parse tree produced by GrammarParser#Shift.
     def exitShift(self, ctx:GrammarParser.ShiftContext):
-        pass
-
-
-    # Enter a parse tree produced by GrammarParser#Variable.
-    def enterVariable(self, ctx:GrammarParser.VariableContext):
-        pass
-
-    # Exit a parse tree produced by GrammarParser#Variable.
-    def exitVariable(self, ctx:GrammarParser.VariableContext):
         pass
 
 
@@ -149,33 +131,6 @@ class GrammarListener(ParseTreeListener):
 
     # Exit a parse tree produced by GrammarParser#Power.
     def exitPower(self, ctx:GrammarParser.PowerContext):
-        pass
-
-
-    # Enter a parse tree produced by GrammarParser#declaration.
-    def enterDeclaration(self, ctx:GrammarParser.DeclarationContext):
-        pass
-
-    # Exit a parse tree produced by GrammarParser#declaration.
-    def exitDeclaration(self, ctx:GrammarParser.DeclarationContext):
-        pass
-
-
-    # Enter a parse tree produced by GrammarParser#type.
-    def enterType(self, ctx:GrammarParser.TypeContext):
-        pass
-
-    # Exit a parse tree produced by GrammarParser#type.
-    def exitType(self, ctx:GrammarParser.TypeContext):
-        pass
-
-
-    # Enter a parse tree produced by GrammarParser#varDecl.
-    def enterVarDecl(self, ctx:GrammarParser.VarDeclContext):
-        pass
-
-    # Exit a parse tree produced by GrammarParser#varDecl.
-    def exitVarDecl(self, ctx:GrammarParser.VarDeclContext):
         pass
 
 

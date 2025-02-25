@@ -33,13 +33,15 @@ class ASTVisitor:
 
     def toDot(self, filename: str) -> None:
         self.file = f"../parser/dot_files/{filename}"
-        with open(self.file, 'a') as f:
+        with open(self.file, 'w') as f:
             file_size = os.path.getsize(self.file)
             if file_size == 0:
                 f.write("digraph G {\n")
-                f.write('"root" [label="root"];\n')
-            self._traverse(self.ast.root, f)
-            f.write('"root" -> "node0";\n')
+                f.write('"root" [label="Program"];\n')
+
+            for node in self.ast.root.child_nodes:
+                current_node_id = self._traverse(node, f)
+                f.write(f'"root" -> "{current_node_id}";\n')
             f.write("}\n")
 
 
