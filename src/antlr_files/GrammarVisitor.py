@@ -14,13 +14,28 @@ class GrammarVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by GrammarParser#mainFunction.
+    def visitMainFunction(self, ctx:GrammarParser.MainFunctionContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#statement.
+    def visitStatement(self, ctx:GrammarParser.StatementContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#Cast.
+    def visitCast(self, ctx:GrammarParser.CastContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by GrammarParser#Shift.
     def visitShift(self, ctx:GrammarParser.ShiftContext):
         return self.visitChildren(ctx)
 
 
-    # Visit a parse tree produced by GrammarParser#Mod.
-    def visitMod(self, ctx:GrammarParser.ModContext):
+    # Visit a parse tree produced by GrammarParser#Variable.
+    def visitVariable(self, ctx:GrammarParser.VariableContext):
         return self.visitChildren(ctx)
 
 
@@ -44,13 +59,13 @@ class GrammarVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
-    # Visit a parse tree produced by GrammarParser#Unary.
-    def visitUnary(self, ctx:GrammarParser.UnaryContext):
+    # Visit a parse tree produced by GrammarParser#PostfixIncDec.
+    def visitPostfixIncDec(self, ctx:GrammarParser.PostfixIncDecContext):
         return self.visitChildren(ctx)
 
 
-    # Visit a parse tree produced by GrammarParser#Not.
-    def visitNot(self, ctx:GrammarParser.NotContext):
+    # Visit a parse tree produced by GrammarParser#Unary.
+    def visitUnary(self, ctx:GrammarParser.UnaryContext):
         return self.visitChildren(ctx)
 
 
@@ -59,13 +74,18 @@ class GrammarVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
-    # Visit a parse tree produced by GrammarParser#Number.
-    def visitNumber(self, ctx:GrammarParser.NumberContext):
+    # Visit a parse tree produced by GrammarParser#PrefixIncDec.
+    def visitPrefixIncDec(self, ctx:GrammarParser.PrefixIncDecContext):
         return self.visitChildren(ctx)
 
 
-    # Visit a parse tree produced by GrammarParser#BitwiseNot.
-    def visitBitwiseNot(self, ctx:GrammarParser.BitwiseNotContext):
+    # Visit a parse tree produced by GrammarParser#AddressOf.
+    def visitAddressOf(self, ctx:GrammarParser.AddressOfContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#LiteralSupport.
+    def visitLiteralSupport(self, ctx:GrammarParser.LiteralSupportContext):
         return self.visitChildren(ctx)
 
 
@@ -76,6 +96,51 @@ class GrammarVisitor(ParseTreeVisitor):
 
     # Visit a parse tree produced by GrammarParser#Power.
     def visitPower(self, ctx:GrammarParser.PowerContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#literal.
+    def visitLiteral(self, ctx:GrammarParser.LiteralContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#varDecl.
+    def visitVarDecl(self, ctx:GrammarParser.VarDeclContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#declaration.
+    def visitDeclaration(self, ctx:GrammarParser.DeclarationContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#pdereclaration.
+    def visitPdereclaration(self, ctx:GrammarParser.PdereclarationContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#type.
+    def visitType(self, ctx:GrammarParser.TypeContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#ptype.
+    def visitPtype(self, ctx:GrammarParser.PtypeContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#const.
+    def visitConst(self, ctx:GrammarParser.ConstContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#pointer.
+    def visitPointer(self, ctx:GrammarParser.PointerContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#assignment.
+    def visitAssignment(self, ctx:GrammarParser.AssignmentContext):
         return self.visitChildren(ctx)
 
 

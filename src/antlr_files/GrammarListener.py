@@ -17,6 +17,33 @@ class GrammarListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by GrammarParser#mainFunction.
+    def enterMainFunction(self, ctx:GrammarParser.MainFunctionContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#mainFunction.
+    def exitMainFunction(self, ctx:GrammarParser.MainFunctionContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#statement.
+    def enterStatement(self, ctx:GrammarParser.StatementContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#statement.
+    def exitStatement(self, ctx:GrammarParser.StatementContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#Cast.
+    def enterCast(self, ctx:GrammarParser.CastContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#Cast.
+    def exitCast(self, ctx:GrammarParser.CastContext):
+        pass
+
+
     # Enter a parse tree produced by GrammarParser#Shift.
     def enterShift(self, ctx:GrammarParser.ShiftContext):
         pass
@@ -26,12 +53,12 @@ class GrammarListener(ParseTreeListener):
         pass
 
 
-    # Enter a parse tree produced by GrammarParser#Mod.
-    def enterMod(self, ctx:GrammarParser.ModContext):
+    # Enter a parse tree produced by GrammarParser#Variable.
+    def enterVariable(self, ctx:GrammarParser.VariableContext):
         pass
 
-    # Exit a parse tree produced by GrammarParser#Mod.
-    def exitMod(self, ctx:GrammarParser.ModContext):
+    # Exit a parse tree produced by GrammarParser#Variable.
+    def exitVariable(self, ctx:GrammarParser.VariableContext):
         pass
 
 
@@ -71,21 +98,21 @@ class GrammarListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by GrammarParser#PostfixIncDec.
+    def enterPostfixIncDec(self, ctx:GrammarParser.PostfixIncDecContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#PostfixIncDec.
+    def exitPostfixIncDec(self, ctx:GrammarParser.PostfixIncDecContext):
+        pass
+
+
     # Enter a parse tree produced by GrammarParser#Unary.
     def enterUnary(self, ctx:GrammarParser.UnaryContext):
         pass
 
     # Exit a parse tree produced by GrammarParser#Unary.
     def exitUnary(self, ctx:GrammarParser.UnaryContext):
-        pass
-
-
-    # Enter a parse tree produced by GrammarParser#Not.
-    def enterNot(self, ctx:GrammarParser.NotContext):
-        pass
-
-    # Exit a parse tree produced by GrammarParser#Not.
-    def exitNot(self, ctx:GrammarParser.NotContext):
         pass
 
 
@@ -98,21 +125,30 @@ class GrammarListener(ParseTreeListener):
         pass
 
 
-    # Enter a parse tree produced by GrammarParser#Number.
-    def enterNumber(self, ctx:GrammarParser.NumberContext):
+    # Enter a parse tree produced by GrammarParser#PrefixIncDec.
+    def enterPrefixIncDec(self, ctx:GrammarParser.PrefixIncDecContext):
         pass
 
-    # Exit a parse tree produced by GrammarParser#Number.
-    def exitNumber(self, ctx:GrammarParser.NumberContext):
+    # Exit a parse tree produced by GrammarParser#PrefixIncDec.
+    def exitPrefixIncDec(self, ctx:GrammarParser.PrefixIncDecContext):
         pass
 
 
-    # Enter a parse tree produced by GrammarParser#BitwiseNot.
-    def enterBitwiseNot(self, ctx:GrammarParser.BitwiseNotContext):
+    # Enter a parse tree produced by GrammarParser#AddressOf.
+    def enterAddressOf(self, ctx:GrammarParser.AddressOfContext):
         pass
 
-    # Exit a parse tree produced by GrammarParser#BitwiseNot.
-    def exitBitwiseNot(self, ctx:GrammarParser.BitwiseNotContext):
+    # Exit a parse tree produced by GrammarParser#AddressOf.
+    def exitAddressOf(self, ctx:GrammarParser.AddressOfContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#LiteralSupport.
+    def enterLiteralSupport(self, ctx:GrammarParser.LiteralSupportContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#LiteralSupport.
+    def exitLiteralSupport(self, ctx:GrammarParser.LiteralSupportContext):
         pass
 
 
@@ -131,6 +167,87 @@ class GrammarListener(ParseTreeListener):
 
     # Exit a parse tree produced by GrammarParser#Power.
     def exitPower(self, ctx:GrammarParser.PowerContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#literal.
+    def enterLiteral(self, ctx:GrammarParser.LiteralContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#literal.
+    def exitLiteral(self, ctx:GrammarParser.LiteralContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#varDecl.
+    def enterVarDecl(self, ctx:GrammarParser.VarDeclContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#varDecl.
+    def exitVarDecl(self, ctx:GrammarParser.VarDeclContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#declaration.
+    def enterDeclaration(self, ctx:GrammarParser.DeclarationContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#declaration.
+    def exitDeclaration(self, ctx:GrammarParser.DeclarationContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#pdereclaration.
+    def enterPdereclaration(self, ctx:GrammarParser.PdereclarationContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#pdereclaration.
+    def exitPdereclaration(self, ctx:GrammarParser.PdereclarationContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#type.
+    def enterType(self, ctx:GrammarParser.TypeContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#type.
+    def exitType(self, ctx:GrammarParser.TypeContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#ptype.
+    def enterPtype(self, ctx:GrammarParser.PtypeContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#ptype.
+    def exitPtype(self, ctx:GrammarParser.PtypeContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#const.
+    def enterConst(self, ctx:GrammarParser.ConstContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#const.
+    def exitConst(self, ctx:GrammarParser.ConstContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#pointer.
+    def enterPointer(self, ctx:GrammarParser.PointerContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#pointer.
+    def exitPointer(self, ctx:GrammarParser.PointerContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#assignment.
+    def enterAssignment(self, ctx:GrammarParser.AssignmentContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#assignment.
+    def exitAssignment(self, ctx:GrammarParser.AssignmentContext):
         pass
 
 

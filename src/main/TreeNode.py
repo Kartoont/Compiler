@@ -96,7 +96,7 @@ class AddSubNode(TreeNode):
         self.rightChild = self.append_child(RightChild)
 
 
-class NumberNode(TreeNode):
+class LiteralNode(TreeNode):
     def __init__(self, value):
         super().__init__()
         self.value = value

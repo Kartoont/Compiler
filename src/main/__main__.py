@@ -2,7 +2,6 @@ import sys
 from antlr4 import *
 
 from src.antlr_files.GrammarLexer import GrammarLexer
-from src.antlr_files.ListenerInterp import ListenerInterpreter
 from src.main.CSTtoASTTransformer import *
 from src.main.AST import *
 
@@ -20,16 +19,6 @@ def main(argv):
     else:
         CST = tree.toStringTree(recog=parser)
         print("Tree: ", CST)
-
-        # Visitor
-        vinterp = VisitorInterpreter()
-        result = vinterp.visit(tree)
-        print("Visitor Result: ", result)
-
-        # Listener
-        linterp = ListenerInterpreter()
-        walker = ParseTreeWalker()
-        walker.walk(linterp, tree)
 
         # CST -> AST conversie
         transformer = CSTtoASTTransformer()
