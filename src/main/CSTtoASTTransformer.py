@@ -183,9 +183,10 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
         return self.visit(ctx.statement())
 
     def visitLiteralSupport(self, ctx: GrammarParser.LiteralSupportContext):
-        return LiteralNode(int(ctx.getText()))
+        return LiteralNode(ctx.getText())
 
     def visitStatement(self, ctx: GrammarParser.StatementContext):
+        print("Statement")
         return self.visit(ctx.expr())
 
     def visitAssignment(self, ctx: GrammarParser.AssignmentContext):
