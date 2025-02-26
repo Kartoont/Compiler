@@ -8,6 +8,7 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
     def __init__(self):
         self.ast = None
         self.folding = None
+        self.constant_values = {}  # To store known constant values
 
     def transform(self, tree, folding=False):
         self.folding = folding
@@ -144,7 +145,6 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
             node = AndOrNode(ctx.getChild(1).getText(), left, right)
         return node
 
-
     def visitShift(self, ctx: GrammarParser.ShiftContext):
         left = self.visit(ctx.expr(0))
         right = self.visit(ctx.expr(1))
@@ -179,13 +179,30 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
         self.ast = node
         return node
 
-    def visitMainFunction(self, ctx:GrammarParser.MainFunctionContext):
+    def visitMainFunction(self, ctx: GrammarParser.MainFunctionContext):
         return self.visit(ctx.statement())
 
-    def visitLiteralSupport(self, ctx:GrammarParser.LiteralSupportContext):
-        return LiteralNode((ctx.getText()))
+    def visitLiteralSupport(self, ctx: GrammarParser.LiteralSupportContext):
+        return LiteralNode(int(ctx.getText()))
 
-    def visitStatement(self, ctx:GrammarParser.StatementContext):
-        print("statement")
+    def visitStatement(self, ctx: GrammarParser.StatementContext):
         return self.visit(ctx.expr())
 
+    def visitAssignment(self, ctx: GrammarParser.AssignmentContext):
+        identifier = IdentifierNode(ctx.ID().getText())
+        expression = self.visit(ctx.expr())
+
+        # Constant propagation: if expression is a constant, store its value
+        if isinstance(expression, LiteralNode):
+            self.constant_values[identifier.value] = expression.value
+
+        return AssignmentNode(identifier, expression)
+
+    def visitVariable(self, ctx: GrammarParser.ExprContext):
+        variable_name = ctx.getText()
+
+        # Constant propagation: If the variable has a constant value, replace it with the value
+        if self.folding and variable_name in self.constant_values:
+            return LiteralNode(self.constant_values[variable_name])
+
+        return IdentifierNode(variable_name)

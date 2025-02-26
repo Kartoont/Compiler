@@ -186,3 +186,15 @@ class BitwiseNotNode(TreeNode):
         super().__init__()
         self.child = self.append_child(child)
         self.value = '~'
+
+class IdentifierNode(TreeNode):
+    def __init__(self, name: str):
+        super().__init__()
+        self.value = name
+
+class AssignmentNode(TreeNode):
+    def __init__(self, identifier: IdentifierNode, expression: TreeNode):
+        super().__init__()
+        self.identifier = self.append_child(identifier)
+        self.expression = self.append_child(expression)
+        self.value = '='
