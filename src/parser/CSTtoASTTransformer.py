@@ -1,14 +1,13 @@
 from src.antlr_files.GrammarParser import GrammarParser
 from src.antlr_files.GrammarVisitor import GrammarVisitor
-from src.main.TreeNode import *
-from src.main.AST import AST
+from src.parser.TreeNode import *
+from src.parser.AST import AST
 
 
 class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
     def __init__(self):
         self.ast = None
         self.folding = None
-        self.constant_values = {}  # To store known constant values
 
     def transform(self, tree, folding=False):
         self.folding = folding
@@ -23,8 +22,25 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
         result = self.visit(ctx.mainFunction())
         return result
 
+    def visitMainFunction(self, ctx: GrammarParser.MainFunctionContext):
+        statements = []
+        for statement in ctx.statement():
+            statements.append(self.visit(statement))
+        return statements
+
+    def visitLiteralSupport(self, ctx: GrammarParser.LiteralSupportContext):
+        return LiteralNode(ctx.getText())
+
+    def visitStatement(self, ctx: GrammarParser.StatementContext):
+        print("Statement")
+        return self.visit(ctx.getChild(0))
+
     def visitLiteral(self, ctx: GrammarParser.LiteralSupportContext):
         return LiteralNode(int(ctx.getText()))
+
+    def visitAddressOf(self, ctx: GrammarParser.AddressOfContext):
+        varNode = IdentifierNode(ctx.ID().getText())
+        return AddressOfNode(varNode)
 
     def visitAddSub(self, ctx: GrammarParser.AddSubContext):
         left = self.visit(ctx.expr(0))
@@ -108,8 +124,8 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
         return node
 
     def visitRelational(self, ctx: GrammarParser.RelationalContext):
-        left = self.visit(ctx.expr(0))
-        right = self.visit(ctx.expr(1))
+        left = self.visit(ctx.getChild(0))
+        right = self.visit(ctx.getChild(2))
         node = None
         if self.folding:
             if isinstance(left, LiteralNode) and isinstance(right, LiteralNode):
@@ -179,31 +195,73 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
         self.ast = node
         return node
 
-    def visitMainFunction(self, ctx: GrammarParser.MainFunctionContext):
-        return self.visit(ctx.statement())
-
-    def visitLiteralSupport(self, ctx: GrammarParser.LiteralSupportContext):
-        return LiteralNode(ctx.getText())
-
-    def visitStatement(self, ctx: GrammarParser.StatementContext):
-        print("Statement")
-        return self.visit(ctx.expr())
-
     def visitAssignment(self, ctx: GrammarParser.AssignmentContext):
         identifier = IdentifierNode(ctx.ID().getText())
         expression = self.visit(ctx.expr())
 
-        # Constant propagation: if expression is a constant, store its value
-        if isinstance(expression, LiteralNode):
-            self.constant_values[identifier.value] = expression.value
+        # # Constant propagation: if expression is a constant, store its value
+        # if isinstance(expression, LiteralNode):
+        #     self.constant_values[identifier.value] = expression.value
 
         return AssignmentNode(identifier, expression)
 
-    def visitVariable(self, ctx: GrammarParser.ExprContext):
+    def visitIdentifier(self, ctx: GrammarParser.IdentifierContext):
         variable_name = ctx.getText()
 
-        # Constant propagation: If the variable has a constant value, replace it with the value
-        if self.folding and variable_name in self.constant_values:
-            return LiteralNode(self.constant_values[variable_name])
+        # # Constant propagation: If the variable has a constant value, replace it with the value
+        # if self.folding and variable_name in self.constant_values:
+        #     return LiteralNode(self.constant_values[variable_name])
 
         return IdentifierNode(variable_name)
+
+    def visitPrefixIncDec(self, ctx: GrammarParser.PrefixIncDecContext):
+        identifier = IdentifierNode(ctx.ID().getText())
+        return PrefixIncDecNode(ctx.getChild(0).getText(), identifier)
+
+    def visitPostfixIncDec(self, ctx: GrammarParser.PostfixIncDecContext):
+        identifier = IdentifierNode(ctx.ID().getText())
+        return PostfixIncDecNode(ctx.getChild(1).getText(), identifier)
+
+    def visitVarDecl(self, ctx: GrammarParser.VarDeclContext):
+        return self.visit(ctx.getChild(0))
+
+    def visitDeclaration(self, ctx: GrammarParser.DeclarationContext):
+        defNode = self.visit(ctx.getChild(0))
+        literalNode = self.visit(ctx.getChild(2))
+
+        return DeclarationNode(defNode, literalNode)
+
+
+    def visitDefinition(self, ctx: GrammarParser.DefinitionContext):
+        if ctx.getChild(0).getText() == 'const':
+            type = self.visit(ctx.getChild(1))
+            id_node = self.visitConst(ctx.getChild(2))
+        else:
+            id_node = IdentifierNode(ctx.ID().getText())
+            type = self.visit(ctx.getChild(0))
+
+        return DefinitionNode(type, id_node)
+
+    def visitPdereclaration(self, ctx: GrammarParser.PdereclarationContext):
+        defNode = self.visit(ctx.getChild(0))
+        literalNode = self.visit(ctx.getChild(2))
+        return DeclarationNode(defNode, literalNode)
+
+    def visitPdefinition(self, ctx:GrammarParser.PdefinitionContext):
+        if ctx.getChild(0).getText() == 'const':
+            type = self.visit(ctx.getChild(1))
+            id_node = self.visitConst(ctx.getChild(2))
+        else:
+            id_node = IdentifierNode(ctx.ID().getText())
+            type = self.visit(ctx.getChild(0))
+
+        return pDefinitionNode(type, id_node)
+
+    def visitType(self, ctx: GrammarParser.TypeContext):
+        return TypeNode(ctx.getText())
+
+    def visitPtype(self, ctx: GrammarParser.PtypeContext):
+        return PTypeNode(ctx.getText())
+
+    def visitConst(self, ctx: GrammarParser.ConstContext):
+        return ConstNode(ctx.getText())

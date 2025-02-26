@@ -1,4 +1,4 @@
-from src.main.TreeNode import *
+from src.parser.TreeNode import *
 import os
 
 
@@ -50,7 +50,10 @@ class ASTVisitor:
         self.nodeCounter += 1
 
         # write current node
-        f.write(f'"{current_node_id}" [label="{node.value}"];\n')
+        if type(node) is ConstNode:
+            f.write(f'"{current_node_id}" [label="{node.value}", style="filled", fillcolor="blue"];\n')
+        else:
+            f.write(f'"{current_node_id}" [label="{node.value}"];\n')
 
         # write children
         for child in node.child_nodes:

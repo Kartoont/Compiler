@@ -2,8 +2,8 @@ import sys
 from antlr4 import *
 
 from src.antlr_files.GrammarLexer import GrammarLexer
-from src.main.CSTtoASTTransformer import *
-from src.main.AST import *
+from src.parser.CSTtoASTTransformer import *
+from src.parser.AST import *
 
 
 def main(argv):
@@ -24,7 +24,7 @@ def main(argv):
         transformer = CSTtoASTTransformer()
         ast = transformer.transform(tree, False)
         astVisitor = ASTVisitor(ast)
-        astVisitor.toDot(f"ast.dot")
+        astVisitor.toDot(argv[1].split('/')[-1].split('.')[0] + ".dot")
         print(f"AST exported to ast.dot")
 
 

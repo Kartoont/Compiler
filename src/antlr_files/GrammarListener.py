@@ -53,15 +53,6 @@ class GrammarListener(ParseTreeListener):
         pass
 
 
-    # Enter a parse tree produced by GrammarParser#Variable.
-    def enterVariable(self, ctx:GrammarParser.VariableContext):
-        pass
-
-    # Exit a parse tree produced by GrammarParser#Variable.
-    def exitVariable(self, ctx:GrammarParser.VariableContext):
-        pass
-
-
     # Enter a parse tree produced by GrammarParser#MulDiv.
     def enterMulDiv(self, ctx:GrammarParser.MulDivContext):
         pass
@@ -113,6 +104,15 @@ class GrammarListener(ParseTreeListener):
 
     # Exit a parse tree produced by GrammarParser#Unary.
     def exitUnary(self, ctx:GrammarParser.UnaryContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#Identifier.
+    def enterIdentifier(self, ctx:GrammarParser.IdentifierContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#Identifier.
+    def exitIdentifier(self, ctx:GrammarParser.IdentifierContext):
         pass
 
 
@@ -185,6 +185,24 @@ class GrammarListener(ParseTreeListener):
 
     # Exit a parse tree produced by GrammarParser#varDecl.
     def exitVarDecl(self, ctx:GrammarParser.VarDeclContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#definition.
+    def enterDefinition(self, ctx:GrammarParser.DefinitionContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#definition.
+    def exitDefinition(self, ctx:GrammarParser.DefinitionContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#pdefinition.
+    def enterPdefinition(self, ctx:GrammarParser.PdefinitionContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#pdefinition.
+    def exitPdefinition(self, ctx:GrammarParser.PdefinitionContext):
         pass
 
 

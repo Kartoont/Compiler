@@ -7,6 +7,7 @@ mainFunction : 'int' 'main' '(' ')' '{' statement* '}' ;
 statement
     : varDecl ';'
     | expr ';'
+    | definition ';'
     | assignment ';'
     ;
 
@@ -19,14 +20,14 @@ expr
     | expr ('&' | '|' | '^') expr                  # Bitwise
     | expr ('>' | '<' | '>=' | '<=' | '!=' | '==') expr  # Relational
     | expr ('&&' | '||') expr                      # AndOr
-    | ('++' | '--') expr                           # PrefixIncDec
-    | expr ('++' | '--')                           # PostfixIncDec
+    | ('++' | '--') ID                           # PrefixIncDec
+    | ID ('++' | '--')                           # PostfixIncDec
     | ('+' | '-' | '!' | '~' ) expr                # Unary
     | '(' expr ')'                                 # Parens
     | '(' type ')' expr                            # Cast
     | '&' ID                                       # AddressOf
     | literal                                      # LiteralSupport
-    | ID                                           # Variable
+    | ID                                           # Identifier
     ;
 
 literal
@@ -41,11 +42,15 @@ varDecl
     | pdereclaration
     ;
 
+definition : (const)? type ID ;
+
+pdefinition : (const)? ptype ID ;
+
 declaration
-    : (const)? type ID ('=' expr)? ;
+    : definition '=' expr ;
 
 pdereclaration
-    : (const)? ptype ID ('=' expr)? ;
+    : pdefinition '=' expr ;
 
 type
     : 'char' | 'int' | 'float';
@@ -59,7 +64,7 @@ pointer : '*' ;
 // ASSIGNMENT
 assignment : ID '=' expr ;
 
-// TOKENS
+// TOKENS / LEXER RULES
 INTEGER : [0-9]+;
 FLOAT   : [0-9]+ ('.' [0-9]*)?;
 CHAR    : '\'' ( ~['\\] | '\\' . ) '\'';

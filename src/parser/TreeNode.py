@@ -102,6 +102,13 @@ class LiteralNode(TreeNode):
         self.value = value
 
 
+class AddressOfNode(TreeNode):
+    def __init__(self, child):
+        super().__init__()
+        self.value = '&'
+        self.child_nodes.append(child)
+
+
 class MulDivNode(TreeNode):
     def __init__(self, value, LeftChild, RightChild):
         super().__init__()
@@ -187,14 +194,83 @@ class BitwiseNotNode(TreeNode):
         self.child = self.append_child(child)
         self.value = '~'
 
+
 class IdentifierNode(TreeNode):
     def __init__(self, name: str):
         super().__init__()
         self.value = name
+
+    def isConst(self):
+        return False
+
 
 class AssignmentNode(TreeNode):
     def __init__(self, identifier: IdentifierNode, expression: TreeNode):
         super().__init__()
         self.identifier = self.append_child(identifier)
         self.expression = self.append_child(expression)
+        self.value = '='
+
+
+class PrefixIncDecNode(TreeNode):
+    def __init__(self, value, child):
+        super().__init__()
+        self.value = value
+        self.child = self.append_child(child)
+
+
+class PostfixIncDecNode(TreeNode):
+    def __init__(self, value, child):
+        super().__init__()
+        self.value = value
+        self.child = self.append_child(child)
+
+
+class CastNode(TreeNode):
+    def __init__(self, type, child):
+        super().__init__()
+        self.type = self.append_child(type)
+        self.child = self.append_child(child)
+        self.value = 'Cast'
+
+
+class TypeNode(TreeNode):
+    def __init__(self, type):
+        super().__init__()
+        self.value = type
+
+
+class PTypeNode(TreeNode):
+    def __init__(self, type):
+        super().__init__()
+        self.value = type
+
+
+class ConstNode(IdentifierNode):
+    def __init__(self, name):
+        super().__init__(name)
+
+    def isConst(self):
+        return True
+
+
+class DefinitionNode(TreeNode):
+    def __init__(self, type, identifier):
+        super().__init__()
+        self.type = self.append_child(type)
+        self.identifier = self.append_child(identifier)
+        self.value = 'Definition'
+
+class pDefinitionNode(TreeNode):
+    def __init__(self, type, identifier):
+        super().__init__()
+        self.type = self.append_child(type)
+        self.identifier = self.append_child(identifier)
+        self.value = 'pDefinition'
+
+class DeclarationNode(TreeNode):
+    def __init__(self, defNode, literalNode):
+        super().__init__()
+        self.definition = self.append_child(defNode)
+        self.literal = self.append_child(literalNode)
         self.value = '='

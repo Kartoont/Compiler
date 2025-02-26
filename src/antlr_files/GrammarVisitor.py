@@ -34,11 +34,6 @@ class GrammarVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
-    # Visit a parse tree produced by GrammarParser#Variable.
-    def visitVariable(self, ctx:GrammarParser.VariableContext):
-        return self.visitChildren(ctx)
-
-
     # Visit a parse tree produced by GrammarParser#MulDiv.
     def visitMulDiv(self, ctx:GrammarParser.MulDivContext):
         return self.visitChildren(ctx)
@@ -66,6 +61,11 @@ class GrammarVisitor(ParseTreeVisitor):
 
     # Visit a parse tree produced by GrammarParser#Unary.
     def visitUnary(self, ctx:GrammarParser.UnaryContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#Identifier.
+    def visitIdentifier(self, ctx:GrammarParser.IdentifierContext):
         return self.visitChildren(ctx)
 
 
@@ -106,6 +106,16 @@ class GrammarVisitor(ParseTreeVisitor):
 
     # Visit a parse tree produced by GrammarParser#varDecl.
     def visitVarDecl(self, ctx:GrammarParser.VarDeclContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#definition.
+    def visitDefinition(self, ctx:GrammarParser.DefinitionContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#pdefinition.
+    def visitPdefinition(self, ctx:GrammarParser.PdefinitionContext):
         return self.visitChildren(ctx)
 
 
