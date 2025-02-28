@@ -6,4 +6,6 @@ int z = x--;
 x = x-- + z--;
 
 --x;
+
+const int l = 5;
 }

@@ -4,8 +4,8 @@ int main () {
     y = x + y;
     int z;
     float* flt_ptr = &y;
-    char ch = ’x’;
-    const int* ptr_to_int = &z;
-    ptr_to_int = &x; // this is allowed. The pointer now points to variable x
-    *ptr_to_int = 33; // this is NOT allowed!
+    char ch = 'x';
+    int* ptr_to_int = &z;
+    ptr_to_int = &x;
+    *ptr_to_int = 33;
 }

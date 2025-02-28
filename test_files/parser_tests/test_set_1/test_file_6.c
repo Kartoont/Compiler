@@ -2,7 +2,7 @@ int main() {
     int x = 4;
     int y = 5;
 
-    int* ptr = &x;
+    const int* ptr = &x;
     ptr++;
     ptr--;
 

@@ -64,6 +64,11 @@ class GrammarVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by GrammarParser#DerefenceOf.
+    def visitDerefenceOf(self, ctx:GrammarParser.DerefenceOfContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by GrammarParser#Identifier.
     def visitIdentifier(self, ctx:GrammarParser.IdentifierContext):
         return self.visitChildren(ctx)
@@ -104,8 +109,8 @@ class GrammarVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
-    # Visit a parse tree produced by GrammarParser#varDecl.
-    def visitVarDecl(self, ctx:GrammarParser.VarDeclContext):
+    # Visit a parse tree produced by GrammarParser#declaration.
+    def visitDeclaration(self, ctx:GrammarParser.DeclarationContext):
         return self.visitChildren(ctx)
 
 
@@ -114,28 +119,8 @@ class GrammarVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
-    # Visit a parse tree produced by GrammarParser#pdefinition.
-    def visitPdefinition(self, ctx:GrammarParser.PdefinitionContext):
-        return self.visitChildren(ctx)
-
-
-    # Visit a parse tree produced by GrammarParser#declaration.
-    def visitDeclaration(self, ctx:GrammarParser.DeclarationContext):
-        return self.visitChildren(ctx)
-
-
-    # Visit a parse tree produced by GrammarParser#pdereclaration.
-    def visitPdereclaration(self, ctx:GrammarParser.PdereclarationContext):
-        return self.visitChildren(ctx)
-
-
     # Visit a parse tree produced by GrammarParser#type.
     def visitType(self, ctx:GrammarParser.TypeContext):
-        return self.visitChildren(ctx)
-
-
-    # Visit a parse tree produced by GrammarParser#ptype.
-    def visitPtype(self, ctx:GrammarParser.PtypeContext):
         return self.visitChildren(ctx)
 
 
@@ -149,8 +134,13 @@ class GrammarVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
-    # Visit a parse tree produced by GrammarParser#assignment.
-    def visitAssignment(self, ctx:GrammarParser.AssignmentContext):
+    # Visit a parse tree produced by GrammarParser#SimpleAssignment.
+    def visitSimpleAssignment(self, ctx:GrammarParser.SimpleAssignmentContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#DereferenceAssignment.
+    def visitDereferenceAssignment(self, ctx:GrammarParser.DereferenceAssignmentContext):
         return self.visitChildren(ctx)
 
 

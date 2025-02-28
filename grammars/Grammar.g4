@@ -5,9 +5,9 @@ start : mainFunction EOF;
 mainFunction : 'int' 'main' '(' ')' '{' statement* '}' ;
 
 statement
-    : varDecl ';'
+    : definition ';'
     | expr ';'
-    | definition ';'
+    | declaration ';'
     | assignment ';'
     ;
 
@@ -26,6 +26,7 @@ expr
     | '(' expr ')'                                 # Parens
     | '(' type ')' expr                            # Cast
     | '&' ID                                       # AddressOf
+    | '*' ID                                     # DerefenceOf
     | literal                                      # LiteralSupport
     | ID                                           # Identifier
     ;
@@ -36,33 +37,22 @@ literal
     | CHAR
     ;
 
-// VARIABLE DECLARATION
-varDecl
-    : declaration
-    | pdereclaration
-    ;
 
-definition : (const)? type ID ;
+declaration : (const)? type ID ;
 
-pdefinition : (const)? ptype ID ;
-
-declaration
-    : definition '=' expr ;
-
-pdereclaration
-    : pdefinition '=' expr ;
+definition
+    : declaration '=' expr ;
 
 type
-    : 'char' | 'int' | 'float';
-
-ptype
-    : ('char' | 'int' | 'float') pointer+;
+    : ('char' | 'int' | 'float') pointer*;
 
 const : 'const';
 pointer : '*' ;
 
 // ASSIGNMENT
-assignment : ID '=' expr ;
+assignment : ID '=' expr # SimpleAssignment
+           | '*' ID '=' expr # DereferenceAssignment
+           ;
 
 // TOKENS / LEXER RULES
 INTEGER : [0-9]+;
