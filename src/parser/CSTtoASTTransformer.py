@@ -29,6 +29,12 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
         self.symbol_tables = {}
         self.current_function = None
 
+        self.type_ranks = {
+            'char': 0,
+            'int': 1,
+            'float': 2
+        }
+
     def transform(self, tree, folding=False):
         self.folding = folding
 
@@ -76,6 +82,9 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
     def visitAddSub(self, ctx: GrammarParser.AddSubContext):
         left = self.visit(ctx.expr(0))
         right = self.visit(ctx.expr(1))
+
+        left, right = self.unify_types(left, right)
+
         node = None
         if self.folding:
             if isinstance(left, LiteralNode) and isinstance(right, LiteralNode):
@@ -91,6 +100,9 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
     def visitMulDiv(self, ctx: GrammarParser.MulDivContext):
         left = self.visit(ctx.expr(0))
         right = self.visit(ctx.expr(1))
+
+        left, right = self.unify_types(left, right)
+
         node = None
         if self.folding:
             if isinstance(left, LiteralNode) and isinstance(right, LiteralNode):
@@ -146,6 +158,9 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
     def visitPower(self, ctx: GrammarParser.PowerContext):
         left = self.visit(ctx.expr(0))
         right = self.visit(ctx.expr(1))
+
+        left, right = self.unify_types(left, right)
+
         node = None
         if self.folding:
             if isinstance(left, LiteralNode) and isinstance(right, LiteralNode):
@@ -157,6 +172,9 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
     def visitRelational(self, ctx: GrammarParser.RelationalContext):
         left = self.visit(ctx.getChild(0))
         right = self.visit(ctx.getChild(2))
+
+        left, right = self.unify_types(left, right)
+
         node = None
         if self.folding:
             if isinstance(left, LiteralNode) and isinstance(right, LiteralNode):
@@ -180,6 +198,9 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
     def visitAndOr(self, ctx: GrammarParser.AndOrContext):
         left = self.visit(ctx.expr(0))
         right = self.visit(ctx.expr(1))
+
+        left, right = self.unify_types(left, right)
+
         node = None
         if self.folding:
             if isinstance(left, LiteralNode) and isinstance(right, LiteralNode):
@@ -195,6 +216,9 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
     def visitShift(self, ctx: GrammarParser.ShiftContext):
         left = self.visit(ctx.expr(0))
         right = self.visit(ctx.expr(1))
+
+        left, right = self.unify_types(left, right)
+
         node = None
         if self.folding:
             if isinstance(left, LiteralNode) and isinstance(right, LiteralNode):
@@ -211,6 +235,10 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
     def visitBitwise(self, ctx: GrammarParser.BitwiseContext):
         left = self.visit(ctx.expr(0))
         right = self.visit(ctx.expr(1))
+
+        left, right = self.unify_types(left, right)
+
+
         node = None
         if self.folding:
             if isinstance(left, LiteralNode) and isinstance(right, LiteralNode):
@@ -230,8 +258,20 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
         identifier = IdentifierNode(ctx.ID().getText())
 
         self.check_identifier_defined(identifier)
-
         expression = self.visit(ctx.expr())
+
+        # Now apply implicit conversion so that expression matches the variable's type
+        var_type = self.get_symbol_type_for_id(identifier.value)
+        expr_type = self.infer_type(expression)
+        if var_type and expr_type:
+            if self.type_ranks[expr_type] < self.type_ranks[var_type]:
+                # expression is less rich -> cast up
+                expression = CastNode(TypeNode(var_type), expression)
+            # If expression is more rich (float -> int) you could either do a forced cast,
+            # or produce a warning. For example:
+            elif self.type_ranks[expr_type] > self.type_ranks[var_type]:
+                # Possibly do a forced cast down
+                expression = CastNode(TypeNode(var_type), expression)
 
         return SimpleAssignmentNode(identifier, expression)
 
@@ -261,18 +301,17 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
     def visitDeclaration(self, ctx: GrammarParser.DeclarationContext):
         if ctx.getChild(0).getText() == 'const':
             type_node = self.visit(ctx.getChild(1))
-            type_node.value = 'const ' + type_node.value #TODO KIJKEN OF ER EEN ANDERE MANIER IS OM DIT TE DOEN
+            type_node.value = 'const ' + type_node.value  #TODO: make more elegant
             id_node = self.visitConst(ctx.getChild(2))
-
         else:
             id_node = IdentifierNode(ctx.ID().getText())
             type_node = self.visit(ctx.getChild(0))
 
-        if self.current_function is not None and (type(id_node) == IdentifierNode or type(id_node) == ConstNode):
+        if self.current_function is not None and (
+            isinstance(id_node, IdentifierNode) or isinstance(id_node, ConstNode)
+        ):
             st = self.symbol_tables[self.current_function]
             st.define_symbol(id_node.value, type_node.value)
-
-        #kijk of dat de id_node al bestaat in de symbol table
         else:
             self.check_identifier_defined(id_node)
 
@@ -303,3 +342,140 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
             elif "const" in st.symbols[var_name]:
                 print(f"\033[91mError: Variable '{var_name}' is a constant in function '{self.current_function}'. "
                       "Assignment not allowed.\033[0m")
+
+    def get_symbol_type_for_id(self, var_name):
+        """
+        Fetch the type of a variable from the symbol table (ignoring 'const ' prefix if any).
+        """
+        if self.current_function in self.symbol_tables:
+            st = self.symbol_tables[self.current_function]
+            if var_name in st.symbols:
+                # e.g. "const int" -> strip off "const " if present
+                t = st.symbols[var_name]
+                if t.startswith("const "):
+                    t = t.replace("const ", "")
+                return t
+        return None
+
+    def infer_type(self, node):
+        """
+        Returns the 'char', 'int', or 'float' string if determinable,
+        else returns None as fallback.
+        """
+        # 1) If it's a literal node
+        if isinstance(node, LiteralNode):
+            text = node.value
+            # If it looks like a character literal: 'a'
+            if len(text) >= 2 and text.startswith("'") and text.endswith("'"):
+                return 'char'
+            # If it looks like a float (very naive check for a '.')
+            if '.' in text:
+                # can confirm it's float by trying float(...)
+                # but let's do a minimal approach
+                return 'float'
+            # Otherwise assume int
+            return 'int'
+
+        # 2) If it's an identifier node
+        if isinstance(node, IdentifierNode):
+            return self.get_symbol_type_for_id(node.value)
+
+        # 3) If it's a cast node, the node's type is the cast's target type
+        if isinstance(node, CastNode):
+            # if it's something like "const int", remove 'const '
+            cast_type = node.type_node.value
+            if cast_type.startswith("const "):
+                cast_type = cast_type.replace("const ", "")
+            return cast_type
+
+        # 4) If it's a binary node (AddSub, etc.), the type is the
+        #    richer type of the left/right.
+        #    So we do a small recursion.
+        if isinstance(node, (AddSubNode, MulDivNode, PowerNode,
+                             RelationalNode, AndOrNode, ShiftNode,
+                             BitwiseNode)):
+            left_type = self.infer_type(node.left)
+            right_type = self.infer_type(node.right)
+            return self.richer_type(left_type, right_type)
+
+        # 5) If it's a unary node, typically the type is the same
+        #    as the child's type (for ~, +, -). For '!' we might say 'int'.
+        if isinstance(node, UnaryNode):
+            op = node.operator
+            child_type = self.infer_type(node.operand)
+            if op == '!':
+                # Typically the result of '!' is int (0 or 1).
+                return 'int'
+            return child_type
+
+        if isinstance(node, ParensNode):
+            return self.infer_type(node.child)
+
+        # 6) For AddressOfNode or DereferenceOfNode, you'd need pointer logic.
+        #    We'll skip that for now, or just assume it's an int if you want.
+
+        # Fallback
+        return None
+
+    def richer_type(self, t1, t2):
+        """
+        Return the "richer" (wider) type among t1 or t2, e.g. 'float' wins over 'int'.
+        If either is None, return the other. If both None, return None.
+        """
+        if not t1:
+            return t2
+        if not t2:
+            return t1
+        if self.type_ranks[t1] >= self.type_ranks[t2]:
+            return t1
+        else:
+            return t2
+
+    def unify_types(self, left_node, right_node):
+        """
+        If left_node or right_node are of different types (based on infer_type),
+        insert a CastNode on the lesser side so that both ends up with the same type.
+        E.g. if left is int, right is float -> cast left to float.
+        This returns the possibly updated (left_node, right_node).
+        """
+        left_type = self.infer_type(left_node)
+        right_type = self.infer_type(right_node)
+
+        if not left_type or not right_type:
+            # If we can't determine the type, do nothing
+            return left_node, right_node
+
+        left_rank = self.type_ranks[left_type]
+        right_rank = self.type_ranks[right_type]
+
+        if left_rank < right_rank:
+            # Left is less rich, so cast it to right's type
+            left_node = CastNode(TypeNode(right_type), left_node)
+        elif left_rank > right_rank:
+            # Right is less rich, cast to left's type
+            right_node = CastNode(TypeNode(left_type), right_node)
+
+        return left_node, right_node
+
+    def parse_literal(self, text):
+        """
+        Helper used in folding.
+        Tries to parse the text as int or float, or char.
+        """
+        text = text.strip()
+        # char literal check
+        if len(text) >= 2 and text.startswith("'") and text.endswith("'"):
+            c = text[1:-1]  # the char in between
+            return ord(c)  # return its ASCII integer for arithmetic
+        # try float
+        if '.' in text:
+            try:
+                return float(text)
+            except ValueError:
+                pass
+        # else assume int
+        try:
+            return int(text)
+        except ValueError:
+            return 0  # fallback
+

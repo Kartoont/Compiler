@@ -1,3 +1,5 @@
 int main() {
-    const int a = 1;
+    int a =5;
+    float b = 5.5;
+    float c = a + b;
 }
