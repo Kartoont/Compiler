@@ -3,22 +3,50 @@ from src.antlr_files.GrammarVisitor import GrammarVisitor
 from src.parser.TreeNode import *
 from src.parser.AST import AST
 
+class SymbolTable:
+    def __init__(self, function_name):
+        self.function_name = function_name
+        self.symbols = {}
+
+    def define_symbol(self, var_name, var_type):
+        if self.is_defined(var_name):
+            print(f"\033[91mERROR: Variable '{var_name}' is already defined in function '{self.function_name}'.\033[0m")
+        self.symbols[var_name] = var_type
+
+    def is_defined(self, var_name):
+        return var_name in self.symbols
+
+    def __repr__(self):
+        return f"SymbolTable({self.function_name}): {self.symbols}"
+
 
 class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
     def __init__(self):
         self.ast = None
         self.folding = None
 
+        # per functienaam (als je later meer functies hebt).
+        self.symbol_tables = {}
+        self.current_function = None
+
     def transform(self, tree, folding=False):
         self.folding = folding
+
         ast = TreeNode()
         ast.value = "Program"
         result = self.visit(tree)
         [ast.append_child(child) for child in result]
         self.ast = AST(ast)
+        for func, table in self.symbol_tables.items():
+            print(f"Symbol Table voor functie '{func}': {table}")
+
         return self.ast
 
     def visitStart(self, ctx: GrammarParser.StartContext):
+        # Voorbeeld: we noemen de main function "main" en maken een symbol table aan.
+        self.current_function = "main"
+        self.symbol_tables[self.current_function] = SymbolTable(self.current_function)
+
         result = self.visit(ctx.mainFunction())
         return result
 
@@ -41,7 +69,7 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
         varNode = IdentifierNode(ctx.ID().getText())
         return AddressOfNode(varNode)
 
-    def visitDerefenceOf(self, ctx:GrammarParser.DerefenceOfContext):
+    def visitDerefenceOf(self, ctx: GrammarParser.DerefenceOfContext):
         varNode = IdentifierNode(ctx.ID().getText())
         return DereferenceOfNode(varNode)
 
@@ -157,9 +185,9 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
             if isinstance(left, LiteralNode) and isinstance(right, LiteralNode):
                 operator = ctx.getChild(1).getText()
                 if operator == "&&":
-                    node = LiteralNode(True if left.value and right.value else False)  # True or False
+                    node = LiteralNode(True if left.value and right.value else False)
                 elif operator == "||":
-                    node = LiteralNode(True if left.value or right.value else False)  # True or False
+                    node = LiteralNode(True if left.value or right.value else False)
         if node is None:
             node = AndOrNode(ctx.getChild(1).getText(), left, right)
         return node
@@ -200,28 +228,21 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
 
     def visitSimpleAssignment(self, ctx: GrammarParser.SimpleAssignmentContext):
         identifier = IdentifierNode(ctx.ID().getText())
-        expression = self.visit(ctx.expr())
 
-        # # Constant propagation: if expression is a constant, store its value
-        # if isinstance(expression, LiteralNode):
-        #     self.constant_values[identifier.value] = expression.value
+        self.check_identifier_defined(identifier)
+
+        expression = self.visit(ctx.expr())
 
         return SimpleAssignmentNode(identifier, expression)
 
-    def visitDereferenceAssignment(self, ctx:GrammarParser.DereferenceAssignmentContext):
+    def visitDereferenceAssignment(self, ctx: GrammarParser.DereferenceAssignmentContext):
         identifier = IdentifierNode(ctx.ID().getText())
         starNode = DereferenceOfNode(identifier)
         expression = self.visit(ctx.expr())
-
         return DereferenceAssignmentNode(starNode, expression)
 
     def visitIdentifier(self, ctx: GrammarParser.IdentifierContext):
         variable_name = ctx.getText()
-
-        # # Constant propagation: If the variable has a constant value, replace it with the value
-        # if self.folding and variable_name in self.constant_values:
-        #     return LiteralNode(self.constant_values[variable_name])
-
         return IdentifierNode(variable_name)
 
     def visitPrefixIncDec(self, ctx: GrammarParser.PrefixIncDecContext):
@@ -232,40 +253,30 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
         identifier = IdentifierNode(ctx.ID().getText())
         return PostfixIncDecNode(ctx.getChild(1).getText(), identifier)
 
-    # def visitVarDecl(self, ctx: GrammarParser.VarDefContext):
-    #     return self.visit(ctx.getChild(0))
-
     def visitDefinition(self, ctx: GrammarParser.DeclarationContext):
         decNode = self.visit(ctx.getChild(0))
         literalNode = self.visit(ctx.getChild(2))
-
         return DefinitionNode(decNode, literalNode)
-
 
     def visitDeclaration(self, ctx: GrammarParser.DeclarationContext):
         if ctx.getChild(0).getText() == 'const':
-            type = self.visit(ctx.getChild(1))
+            type_node = self.visit(ctx.getChild(1))
+            type_node.value = 'const ' + type_node.value #TODO KIJKEN OF ER EEN ANDERE MANIER IS OM DIT TE DOEN
             id_node = self.visitConst(ctx.getChild(2))
+
         else:
             id_node = IdentifierNode(ctx.ID().getText())
-            type = self.visit(ctx.getChild(0))
+            type_node = self.visit(ctx.getChild(0))
 
-        return DeclarationNode(type, id_node)
+        if self.current_function is not None and (type(id_node) == IdentifierNode or type(id_node) == ConstNode):
+            st = self.symbol_tables[self.current_function]
+            st.define_symbol(id_node.value, type_node.value)
 
-    # def visitPdefinition(self, ctx: GrammarParser.PdefinitionContext):
-    #     pDecNode = self.visit(ctx.getChild(0))
-    #     literalNode = self.visit(ctx.getChild(2))
-    #     return pDefinitionNode(pDecNode, literalNode)
-    #
-    # def visitPdeclaration(self, ctx:GrammarParser.PdeclarationContext):
-    #     if ctx.getChild(0).getText() == 'const':
-    #         type = self.visit(ctx.getChild(1))
-    #         id_node = self.visitConst(ctx.getChild(2))
-    #     else:
-    #         id_node = IdentifierNode(ctx.ID().getText())
-    #         type = self.visit(ctx.getChild(0))
-    #
-    #     return pDeclarationNode(type, id_node)
+        #kijk of dat de id_node al bestaat in de symbol table
+        else:
+            self.check_identifier_defined(id_node)
+
+        return DeclarationNode(type_node, id_node)
 
     def visitType(self, ctx: GrammarParser.TypeContext):
         return TypeNode(ctx.getText())
@@ -273,7 +284,22 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
     def visitConst(self, ctx: GrammarParser.ConstContext):
         return ConstNode(ctx.getText())
 
-    def visitCast(self, ctx:GrammarParser.CastContext):
+    def visitCast(self, ctx: GrammarParser.CastContext):
         child = self.visit(ctx.expr())
-        type = self.visit(ctx.type_())
-        return CastNode(type, child)
+        type_node = self.visit(ctx.type_())
+        return CastNode(type_node, child)
+
+    def check_identifier_defined(self, identifier_node):
+        '''
+        gebruikt bij assignment om te kijken ofdat de variable al bestaat in de symbol table en ofdat het een const is
+        '''
+        if self.current_function is not None:
+            st = self.symbol_tables[self.current_function]
+            var_name = identifier_node.value
+            if not st.is_defined(var_name):
+                print(f"\033[91mError: Variable '{var_name}' is not declared in function '{self.current_function}'. "
+                      "Assignment not allowed.\033[0m")
+            # kijkt ofdat de variable een const is of niet
+            elif "const" in st.symbols[var_name]:
+                print(f"\033[91mError: Variable '{var_name}' is a constant in function '{self.current_function}'. "
+                      "Assignment not allowed.\033[0m")
