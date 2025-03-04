@@ -294,9 +294,34 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
         return PostfixIncDecNode(ctx.getChild(1).getText(), identifier)
 
     def visitDefinition(self, ctx: GrammarParser.DeclarationContext):
-        decNode = self.visit(ctx.getChild(0))
-        literalNode = self.visit(ctx.getChild(2))
-        return DefinitionNode(decNode, literalNode)
+        # decNode = DeclarationNode(type_node, id_node)
+        decNode = self.visit(ctx.getChild(0))  # e.g. "int d"
+        exprNode = self.visit(ctx.getChild(2))  # e.g. "10" or "d" or some expression
+
+        # decNode.type_node.value is the declared type, e.g. "float" or "int"
+        declared_type = decNode.type.value
+        if declared_type.startswith("const "):
+            declared_type = declared_type.replace("const ", "")
+
+        # Infer the expression's type
+        expr_type = self.infer_type(exprNode)
+
+        if declared_type and expr_type:
+            declared_rank = self.type_ranks[declared_type]
+            expr_rank = self.type_ranks[expr_type]
+
+            # If the expression is narrower or wider than what we declared, cast.
+            # Typically you'd cast "up" if the declared type is richer, or cast "down" if the declared type is less rich.
+            # So let's do it consistently with your assignment logic:
+            if expr_rank < declared_rank:
+                # e.g. expr is 'char' or 'int' and declared is 'float' -> cast up
+                exprNode = CastNode(TypeNode(declared_type), exprNode)
+            elif expr_rank > declared_rank:
+                # e.g. expr is 'float' but declared is 'int' -> cast down
+                exprNode = CastNode(TypeNode(declared_type), exprNode)
+
+        # Return a new DefinitionNode that ties the DeclarationNode and the (possibly casted) expression
+        return DefinitionNode(decNode, exprNode)
 
     def visitDeclaration(self, ctx: GrammarParser.DeclarationContext):
         if ctx.getChild(0).getText() == 'const':
@@ -383,7 +408,7 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
         # 3) If it's a cast node, the node's type is the cast's target type
         if isinstance(node, CastNode):
             # if it's something like "const int", remove 'const '
-            cast_type = node.type_node.value
+            cast_type = node.type.value
             if cast_type.startswith("const "):
                 cast_type = cast_type.replace("const ", "")
             return cast_type
@@ -394,8 +419,8 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
         if isinstance(node, (AddSubNode, MulDivNode, PowerNode,
                              RelationalNode, AndOrNode, ShiftNode,
                              BitwiseNode)):
-            left_type = self.infer_type(node.left)
-            right_type = self.infer_type(node.right)
+            left_type = self.infer_type(node.leftChild)
+            right_type = self.infer_type(node.rightChild)
             return self.richer_type(left_type, right_type)
 
         # 5) If it's a unary node, typically the type is the same
