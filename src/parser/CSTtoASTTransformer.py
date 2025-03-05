@@ -298,6 +298,8 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
         decNode = self.visit(ctx.getChild(0))  # e.g. "int d"
         exprNode = self.visit(ctx.getChild(2))  # e.g. "10" or "d" or some expression
 
+        self.check_identifier_defined(exprNode)
+
         # decNode.type_node.value is the declared type, e.g. "float" or "int"
         declared_type = decNode.type.value
         if declared_type.startswith("const "):
