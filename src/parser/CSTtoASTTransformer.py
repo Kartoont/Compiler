@@ -494,27 +494,31 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
             return t2
 
     def unify_types(self, left_node, right_node):
-        """
-        If left_node or right_node are of different types (based on infer_type),
-        insert a CastNode on the lesser side so that both ends up with the same type.
-        E.g. if left is int, right is float -> cast left to float.
-        This returns the possibly updated (left_node, right_node).
-        """
         left_type = self.infer_type(left_node)
         right_type = self.infer_type(right_node)
 
+        # Als we niet kunnen bepalen, doe niets
         if not left_type or not right_type:
-            # If we can't determine the type, do nothing
             return left_node, right_node
+
+        # --- Extra: 'char' wordt direct 'int' ---
+        # Zo boots je C's integer promotion na.
+        # Eventueel: als je 'char' ontdekt, cast je die kant naar 'int'.
+        if left_type == 'char':
+            left_node = CastNode(TypeNode('int'), left_node)
+            left_type = 'int'
+        if right_type == 'char':
+            right_node = CastNode(TypeNode('int'), right_node)
+            right_type = 'int'
+        # -----------------------------------------
 
         left_rank = self.type_ranks[left_type]
         right_rank = self.type_ranks[right_type]
 
+        # Ranks: char=0, int=1, float=2
         if left_rank < right_rank:
-            # Left is less rich, so cast it to right's type
             left_node = CastNode(TypeNode(right_type), left_node)
         elif left_rank > right_rank:
-            # Right is less rich, cast to left's type
             right_node = CastNode(TypeNode(left_type), right_node)
 
         return left_node, right_node
@@ -576,6 +580,4 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
             new_node = self.change_type(literal_node, cast)
             return new_node
         else:
-
-            new_cast_node = CastNode(node.child_nodes[0], node.child_nodes[1])
-            return new_cast_node
+            return node
