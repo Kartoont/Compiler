@@ -572,12 +572,14 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
 
     def cast_to_literal(self, node):
         """
-        If the node is a CastNode with a LiteralNode child, return the child.
+        If the node is a CastNode with a LiteralNode child, return the child with the correct type.
         """
+        while isinstance(node, CastNode) and isinstance(node.child_nodes[1], CastNode):
+            node = node.child_nodes[1]  # Doorgaan met de volgende CastNode
+
         if isinstance(node, CastNode) and isinstance(node.child_nodes[1], LiteralNode):
             literal_node = node.child_nodes[1]
             cast = node.child_nodes[0].value
-            new_node = self.change_type(literal_node, cast)
-            return new_node
-        else:
-            return node
+            return self.change_type(literal_node, cast)
+
+        return node
