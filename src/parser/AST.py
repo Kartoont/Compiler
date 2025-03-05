@@ -51,7 +51,7 @@ class ASTVisitor:
 
         # write current node
         if type(node) is ConstNode:
-            f.write(f'"{current_node_id}" [label="{node.value}", style="filled", fillcolor="blue"];\n')
+            f.write(f'"{current_node_id}" [label="{node.value}", style="filled"];\n')
         else:
             f.write(f'"{current_node_id}" [label="{node.value}"];\n')
 

@@ -63,13 +63,31 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
         return statements
 
     def visitLiteralSupport(self, ctx: GrammarParser.LiteralSupportContext):
-        return LiteralNode(ctx.getText())
+        node = LiteralNode(ctx.getText())
+        t = self.infer_type(node)
+
+        if isinstance(node.value, int):
+            if t == 'float':
+                node.value = float(node.value)
+            elif t == 'char':
+                node.value = chr(node.value)
+        elif isinstance(node.value, float):
+            if t == 'int':
+                node.value = int(node.value)
+            elif t == 'char':
+                node.value = chr(int(node.value))
+        elif isinstance(node.value, str):
+            if t == 'int':
+                node.value = int(node.value)
+            elif t == 'float':
+                node.value = float(node.value)
+            elif t == 'char':
+                node.value = node.value
+
+        return node
 
     def visitStatement(self, ctx: GrammarParser.StatementContext):
         return self.visit(ctx.getChild(0))
-
-    def visitLiteral(self, ctx: GrammarParser.LiteralSupportContext):
-        return LiteralNode(int(ctx.getText()))
 
     def visitAddressOf(self, ctx: GrammarParser.AddressOfContext):
         varNode = IdentifierNode(ctx.ID().getText())
@@ -87,6 +105,10 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
 
         node = None
         if self.folding:
+
+            left = self.cast_to_literal(left)
+            right = self.cast_to_literal(right)
+
             if isinstance(left, LiteralNode) and isinstance(right, LiteralNode):
                 operator = ctx.getChild(1).getText()
                 if operator == '+':
@@ -298,7 +320,9 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
         decNode = self.visit(ctx.getChild(0))  # e.g. "int d"
         exprNode = self.visit(ctx.getChild(2))  # e.g. "10" or "d" or some expression
 
-        self.check_identifier_defined(exprNode)
+        # Check if the identifier is already defined in the current function
+        if isinstance(exprNode, IdentifierNode):
+            self.check_identifier_defined(exprNode)
 
         # decNode.type_node.value is the declared type, e.g. "float" or "int"
         declared_type = decNode.type.value
@@ -321,6 +345,10 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
             elif expr_rank > declared_rank:
                 # e.g. expr is 'float' but declared is 'int' -> cast down
                 exprNode = CastNode(TypeNode(declared_type), exprNode)
+
+        if self.folding:
+            if isinstance(exprNode, CastNode):
+                exprNode = self.cast_to_literal(exprNode)
 
         # Return a new DefinitionNode that ties the DeclarationNode and the (possibly casted) expression
         return DefinitionNode(decNode, exprNode)
@@ -391,17 +419,24 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
         """
         # 1) If it's a literal node
         if isinstance(node, LiteralNode):
-            text = node.value
-            # If it looks like a character literal: 'a'
-            if len(text) >= 2 and text.startswith("'") and text.endswith("'"):
-                return 'char'
-            # If it looks like a float (very naive check for a '.')
-            if '.' in text:
-                # can confirm it's float by trying float(...)
-                # but let's do a minimal approach
-                return 'float'
-            # Otherwise assume int
-            return 'int'
+            if type(node.value) is str:
+                text = node.value
+                # If it looks like a character literal: 'a'
+                if len(text) >= 2 and text.startswith("\'") and text.endswith("\'"):
+                    return 'char'
+                # If it looks like a float (very naive check for a '.')
+                if '.' in text:
+                    # can confirm it's float by trying float(...)
+                    # but let's do a minimal approach
+                    return 'float'
+                # Otherwise assume int
+                return 'int'
+            else:
+                # If it's an int or float, we can determine the type
+                if type(node.value) is int:
+                    return 'int'
+                if type(node.value) is float:
+                    return 'float'
 
         # 2) If it's an identifier node
         if isinstance(node, IdentifierNode):
@@ -489,13 +524,14 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
         Helper used in folding.
         Tries to parse the text as int or float, or char.
         """
-        text = text.strip()
-        # char literal check
-        if len(text) >= 2 and text.startswith("'") and text.endswith("'"):
-            c = text[1:-1]  # the char in between
-            return ord(c)  # return its ASCII integer for arithmetic
+        if type(text) is str:
+            text = text.strip()
+            # char literal check
+            if len(text) >= 2 and text.startswith("'") and text.endswith("'"):
+                c = text[1:-1]  # the char in between
+                return ord(c)  # return its ASCII integer for arithmetic
         # try float
-        if '.' in text:
+        elif type(text) is float:
             try:
                 return float(text)
             except ValueError:
@@ -506,3 +542,40 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
         except ValueError:
             return 0  # fallback
 
+
+    def change_type(self, node, new_type):
+        """
+        Change the type of a node to a new type.
+        """
+        if isinstance(node, LiteralNode):
+            # If it's a literal, try to parse it as the new type
+            new_value = self.parse_literal(node.value)
+            if new_type == 'char':
+                # Convert the integer to a character
+                new_value = chr(new_value)
+            if new_type == 'int':
+                # Convert the float to an integer
+                new_value = int(new_value)
+            if new_type == 'float':
+                # Convert the integer to a float
+                new_value = float(new_value)
+            # Update the node's value
+            node.value = new_value
+        elif isinstance(node, CastNode):
+            # If it's a cast node, change the target type
+            node.type.value = new_type
+        return node
+
+    def cast_to_literal(self, node):
+        """
+        If the node is a CastNode with a LiteralNode child, return the child.
+        """
+        if isinstance(node, CastNode) and isinstance(node.child_nodes[1], LiteralNode):
+            literal_node = node.child_nodes[1]
+            cast = node.child_nodes[0].value
+            new_node = self.change_type(literal_node, cast)
+            return new_node
+        else:
+
+            new_cast_node = CastNode(node.child_nodes[0], node.child_nodes[1])
+            return new_cast_node

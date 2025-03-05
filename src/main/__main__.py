@@ -22,7 +22,7 @@ def main(argv):
 
         # CST -> AST conversie
         transformer = CSTtoASTTransformer()
-        ast = transformer.transform(tree, False)
+        ast = transformer.transform(tree, True)
         astVisitor = ASTVisitor(ast)
         astVisitor.toDot(argv[1].split('/')[-1].split('.')[0] + ".dot")
         print(f"AST exported to ast.dot")
