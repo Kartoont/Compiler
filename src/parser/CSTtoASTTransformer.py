@@ -117,8 +117,8 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
 
         node = None
         if self.folding:
-            left = self.cast_to_literal(left)
-            right = self.cast_to_literal(right)
+            left, right = self.process_cast_and_fold(left, right)
+
             if isinstance(left, LiteralNode) and isinstance(right, LiteralNode):
                 operator = ctx.getChild(1).getText()
                 if operator == '+':
@@ -138,6 +138,8 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
 
         node = None
         if self.folding:
+            left, right = self.process_cast_and_fold(left, right)
+
             if isinstance(left, LiteralNode) and isinstance(right, LiteralNode):
                 operator = ctx.getChild(1).getText()
                 if operator == '*':
@@ -160,7 +162,9 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
     def visitParens(self, ctx: GrammarParser.ParensContext):
         child = self.visit(ctx.expr())
         node = None
-        if self.folding and isinstance(child, LiteralNode):
+        if self.folding:
+            child, = self.process_cast_and_fold(child)  # Unpack the tuple to get the single child
+
             node = child
         if node is None:
             node = ParensNode(child)
@@ -171,6 +175,8 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
         child = self.visit(ctx.expr())
         node = None
         if self.folding:
+            child, = self.process_cast_and_fold(child)
+
             if isinstance(child, LiteralNode):
                 if ctx.getChild(0).getText() == '-':
                     node = LiteralNode(-child.value)
@@ -200,6 +206,8 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
 
         node = None
         if self.folding:
+            left, right = self.process_cast_and_fold(left, right)
+
             if isinstance(left, LiteralNode) and isinstance(right, LiteralNode):
                 node = LiteralNode(left.value ** right.value)
         if node is None:
@@ -214,6 +222,8 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
 
         node = None
         if self.folding:
+            left, right = self.process_cast_and_fold(left, right)
+
             if isinstance(left, LiteralNode) and isinstance(right, LiteralNode):
                 operator = ctx.getChild(1).getText()
                 if operator == '<':
@@ -240,6 +250,8 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
 
         node = None
         if self.folding:
+            left, right = self.process_cast_and_fold(left, right)
+
             if isinstance(left, LiteralNode) and isinstance(right, LiteralNode):
                 operator = ctx.getChild(1).getText()
                 if operator == "&&":
@@ -258,6 +270,8 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
 
         node = None
         if self.folding:
+            left, right = self.process_cast_and_fold(left, right)
+
             if isinstance(left, LiteralNode) and isinstance(right, LiteralNode):
                 operator = ctx.getChild(1).getText()
                 if operator == '<<':
@@ -277,6 +291,8 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
 
         node = None
         if self.folding:
+            left, right = self.process_cast_and_fold(left, right)
+
             if isinstance(left, LiteralNode) and isinstance(right, LiteralNode):
                 operator = ctx.getChild(1).getText()
                 if operator == '&':
@@ -649,3 +665,30 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
             return self.change_type(literal_node, cast)
 
         return node
+
+    def const_to_literal(self, node):
+        """
+        maakt van const node een literal zodat folding hierop werkt
+        """
+        while isinstance(node, ConstNode) and isinstance(node.child_nodes[1], ConstNode):
+            node = node.child_nodes[1]
+
+        if isinstance(node, ConstNode) and isinstance(node.child_nodes[1], ConstNode):
+            literal_node = node.child_nodes[1]
+            cast = node.child_nodes[0].value
+            return self.change_type(literal_node, cast)
+
+        return node
+
+    def process_cast_and_fold(self, *nodes):
+        """
+        hulper functie om casting en folding te doen (zodat je niet elke keer 4 lines moet typen)
+        """
+        processed_nodes = []
+        for node in nodes:
+            if node:
+                node = self.cast_to_literal(node)
+                node = self.const_to_literal(node)
+                processed_nodes.append(node)
+        return tuple(processed_nodes)
+

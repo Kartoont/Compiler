@@ -1,3 +1,3 @@
 int main() {
-    int a = 4.0 + 'a';
+    const int a = 'a' / 5;
 }

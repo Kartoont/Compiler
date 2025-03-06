@@ -89,9 +89,9 @@ class TreeNode:
 
 
 class IdentifierNode(TreeNode):
-    def __init__(self, name: str):
+    def __init__(self, value):
         super().__init__()
-        self.value = name
+        self.value = value
 
     def isConst(self):
         return False
