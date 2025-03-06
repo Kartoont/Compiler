@@ -31,6 +31,8 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
         self.symbol_tables = {}
         self.current_function = None
 
+        # Let op: ranks voor char/int/float.
+        # Voor pointers moeten we apart iets doen.
         self.type_ranks = {
             'char': 0,
             'int': 1,
@@ -163,7 +165,7 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
         child = self.visit(ctx.expr())
         node = None
         if self.folding:
-            child, = self.process_cast_and_fold(child)  # Unpack the tuple to get the single child
+            (child,) = self.process_cast_and_fold(child)
 
             node = child
         if node is None:
@@ -175,7 +177,7 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
         child = self.visit(ctx.expr())
         node = None
         if self.folding:
-            child, = self.process_cast_and_fold(child)
+            (child,) = self.process_cast_and_fold(child)
 
             if isinstance(child, LiteralNode):
                 if ctx.getChild(0).getText() == '-':
@@ -316,26 +318,21 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
 
         expression = self.visit(ctx.expr())
 
-        # Check type-compatibiliteit (implicit cast indien nodig)
+        # Check type-compatibiliteit (inclusief pointer-check)
         var_type = self.get_symbol_type_for_id(identifier.value)
         expr_type = self.infer_type(expression)
-        if var_type and expr_type:
-            if var_type.endswith("*") and expr_type.endswith("*"):
-                if var_type != expr_type:
-                    print(f"[ Error ] line {line}, position {pos}: "
-                          f"assigning pointer of type '{expr_type}' to pointer of type '{var_type}'")
-                    raise Exception("Pointer type mismatch")
-            elif var_type.endswith("*") and not expr_type.startswith("&"):
-                print(f"[ Error ] line {line}, position {pos}: "
-                      f"assigning a pointer to non-pointer variable '{identifier.value}'")
-                raise Exception("Pointer assignment to non-pointer variable")
-            elif self.type_ranks[expr_type] < self.type_ranks[var_type]:
+
+        # Roep een extra check-functie aan voor pointerlevels:
+        self.check_pointer_compatibility(var_type, expr_type, line, pos)
+
+        # Kleinere/grotere type-cast (int->float, float->int, etc.)
+        if var_type and expr_type and not ('*' in var_type or '*' in expr_type):
+            if self.type_ranks[expr_type] < self.type_ranks[var_type]:
                 expression = CastNode(TypeNode(var_type), expression)
             elif self.type_ranks[expr_type] > self.type_ranks[var_type]:
                 expression = CastNode(TypeNode(var_type), expression)
 
         return SimpleAssignmentNode(identifier, expression)
-
 
     def visitDereferenceAssignment(self, ctx: GrammarParser.DereferenceAssignmentContext):
         line = ctx.start.line
@@ -370,24 +367,25 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
         # Check type compatibility
         expr_type = self.infer_type(expression)
         if expr_type:
-            # Handle type compatibility
+            # Handle type compatibility (enkel basistypen 'char','int','float')
             if pointed_type in self.type_ranks and expr_type in self.type_ranks:
                 if self.type_ranks[expr_type] != self.type_ranks[pointed_type]:
                     # Need to cast
                     expression = CastNode(TypeNode(pointed_type), expression)
-            elif pointed_type != expr_type:
-                # For pointer types or other types not in type_ranks
-                print(f"[ Error ] line {line}, position {pos}: "
-                      f"type mismatch in assignment to dereferenced pointer: "
-                      f"cannot assign '{expr_type}' to '{pointed_type}'")
-                raise Exception("Type mismatch in dereference assignment")
+            else:
+                # Voor pointertypes o.i.d. -> als mismatch, raise error
+                base_expr, pl_expr = self.split_base_and_pointerlevel(expr_type)
+                base_pointed, pl_pointed = self.split_base_and_pointerlevel(pointed_type)
+                if base_expr != base_pointed or pl_expr != pl_pointed:
+                    print(f"[ Error ] line {line}, position {pos}: "
+                          f"type mismatch in assignment to dereferenced pointer: "
+                          f"cannot assign '{expr_type}' to '{pointed_type}'")
+                    raise Exception("Type mismatch in dereference assignment")
 
         return DereferenceAssignmentNode(starNode, expression)
 
-
     def visitIdentifier(self, ctx: GrammarParser.IdentifierContext):
         return IdentifierNode(ctx.getText())
-
 
     def visitPrefixIncDec(self, ctx: GrammarParser.PrefixIncDecContext):
         line = ctx.start.line
@@ -399,7 +397,6 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
 
         return PrefixIncDecNode(ctx.getChild(0).getText(), identifier)
 
-
     def visitPostfixIncDec(self, ctx: GrammarParser.PostfixIncDecContext):
         line = ctx.start.line
         pos = ctx.start.column
@@ -409,15 +406,15 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
 
         return PostfixIncDecNode(ctx.getChild(1).getText(), identifier)
 
-
     def visitDefinition(self, ctx: GrammarParser.DeclarationContext):
         # decNode = DeclarationNode(type_node, id_node)
         decNode = self.visit(ctx.getChild(0))  # e.g. "int d"
-        exprNode = self.visit(ctx.getChild(2))  # e.g. "10" of "d" of een uitdrukking
+        exprNode = self.visit(ctx.getChild(2))  # b.v. "10", "d", of een uitdrukking
 
-        # Als de exprNode een identifier is, check of die gedefinieerd is
         line = ctx.start.line
         pos = ctx.start.column
+
+        # Als de exprNode een identifier is, check of die gedefinieerd is
         if isinstance(exprNode, IdentifierNode):
             self.check_identifier_defined(exprNode, line, pos)
 
@@ -427,7 +424,11 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
 
         expr_type = self.infer_type(exprNode)
 
-        if declared_type and expr_type:
+        # Check op pointer-compatibiliteit (bv. int** vs &p)
+        self.check_pointer_compatibility(declared_type, expr_type, line, pos)
+
+        # Zo niet-pointer, voer int-float-char promoties/casts uit
+        if declared_type and expr_type and not ('*' in declared_type or '*' in expr_type):
             declared_rank = self.type_ranks[declared_type]
             expr_rank = self.type_ranks[expr_type]
             if expr_rank < declared_rank:
@@ -441,7 +442,6 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
 
         # Nieuw DefinitionNode
         return DefinitionNode(decNode, exprNode)
-
 
     def visitDeclaration(self, ctx: GrammarParser.DeclarationContext):
         line = ctx.start.line
@@ -461,25 +461,24 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
             st = self.symbol_tables[self.current_function]
             st.define_symbol(id_node.value, type_node.value, line, pos)
         else:
-            # We checken of hij bestond (global?), maar hier is globale scope vrij beperkt
             self.check_identifier_defined(id_node, line, pos)
 
         return DeclarationNode(type_node, id_node)
 
-
     def visitType(self, ctx: GrammarParser.TypeContext):
         return TypeNode(ctx.getText())
 
-
     def visitConst(self, ctx: GrammarParser.ConstContext):
         return ConstNode(ctx.getText())
-
 
     def visitCast(self, ctx: GrammarParser.CastContext):
         child = self.visit(ctx.expr())
         type_node = self.visit(ctx.type_())
         return CastNode(type_node, child)
 
+    # ------------------------------------------------
+    # Helper-functies
+    # ------------------------------------------------
 
     def check_identifier_defined(self, identifier_node, line, pos):
         """
@@ -497,10 +496,11 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
                 # Check of het een const is
                 var_type = st.symbols[var_name]
                 if "const" in var_type:
+                    # Als je hier onderscheid wilt maken tussen lezen en schrijven,
+                    # kun je die check verder toespitsen.
                     print(f"[ Error ] line {line}, position {pos}: "
                           f"assignment to constant variable '{var_name}' is not allowed")
                     raise Exception("Assignment to constant variable")
-
 
     def get_symbol_type_for_id(self, var_name):
         """
@@ -515,10 +515,30 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
                 return t
         return None
 
+    def split_base_and_pointerlevel(self, type_str):
+        """
+        Haal het basistype en pointerniveau uit een type als 'int***' -> ('int', 3).
+        Negeert 'const ' prefix.
+        """
+        if not type_str:
+            return None, 0
+
+        type_str = type_str.strip()
+        type_str = type_str.replace("const ", "")  # even negeren voor pointer-check
+        pointer_level = 0
+        base = []
+        for c in type_str:
+            if c == '*':
+                pointer_level += 1
+            else:
+                base.append(c)
+        base_type = "".join(base).strip()
+        return base_type, pointer_level
 
     def infer_type(self, node):
         """
-        Bepaalt of node 'char', 'int' of 'float' is, of None als het niet te achterhalen is.
+        Bepaalt of node 'char', 'int', 'float' of bijvoorbeeld 'int*', 'int**' is.
+        Geeft None als het niet te achterhalen is.
         """
         if isinstance(node, LiteralNode):
             if type(node.value) is str:
@@ -557,38 +577,76 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
             op = node.operator
             child_type = self.infer_type(node.operand)
             if op == '!':
+                # logische operator -> resulteert in int
                 return 'int'
             return child_type
 
         if isinstance(node, ParensNode):
-            left_type = self.infer_type(node.child_nodes[0])
-            right_type = self.infer_type(node.child_nodes[1])
-            t = self.richer_type(left_type, right_type)
-            if t == left_type:
-                return left_type
+            # Let op: in jouw code lijkt de ParensNode meerdere children te
+            # bevatten, maar meestal heeft '(expr)' er maar één.
+            # Pas dit indien nodig aan.
+            if len(node.child_nodes) == 1:
+                return self.infer_type(node.child_nodes[0])
+            elif len(node.child_nodes) >= 2:
+                left_type = self.infer_type(node.child_nodes[0])
+                right_type = self.infer_type(node.child_nodes[1])
+                return self.richer_type(left_type, right_type)
+            return None
+
+        if isinstance(node, AddressOfNode):
+            # Bepaal het type van de variabele waar we het adres van nemen
+            var_type = self.infer_type(node.child_nodes[0])
+            if var_type is None:
+                return None
+            base, pl = self.split_base_and_pointerlevel(var_type)
+            # &var -> pointer level met 1 verhogen
+            return base + '*' * (pl + 1)
+
+        if isinstance(node, DereferenceOfNode):
+            # Bepaal het type van de pointer die we dereferencen
+            var_type = self.infer_type(node.child_nodes[0])
+            if var_type is None:
+                return None
+            base, pl = self.split_base_and_pointerlevel(var_type)
+            if pl > 0:
+                # * (pointer - 1)
+                return base + '*' * (pl - 1)
             else:
-                return right_type
+                # Als het geen pointer was, kan het in principe niet
+                return None
 
-        # AddressOfNode, DereferenceOfNode, e.d. -> hier overslaan
         return None
-
 
     def richer_type(self, t1, t2):
         """
         Geeft het 'rijkere' type terug (bv. 'float' wint van 'int').
-        Als één None is, geef de andere terug.
+        Bij pointers is dit lastiger, dus als een van beide pointers is en de andere niet,
+        laten we de return op None (of we doen geen promotie).
         """
         if not t1:
             return t2
         if not t2:
             return t1
+
+        # Als één of beide pointertypes zijn, geen scalaire promotie
+        if '*' in t1 or '*' in t2:
+            # Pointers niet mengen met int/float
+            # Doe evt. strengere checks, maar hier laten we het
+            if t1 == t2:
+                return t1
+            return None
+
+        # Anders gaat het om char/int/float:
         if self.type_ranks[t1] >= self.type_ranks[t2]:
             return t1
         else:
             return t2
 
-
     def unify_types(self, left_node, right_node):
+        """
+        Probeert left_node en right_node op hetzelfde type te brengen (char->int->float promotie).
+        Voor pointertypes doet deze code geen echte conversie, enkel check op mismatch.
+        """
         left_type = self.infer_type(left_node)
         right_type = self.infer_type(right_node)
 
@@ -603,27 +661,28 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
             right_node = CastNode(TypeNode('int'), right_node)
             right_type = 'int'
 
-        left_rank = self.type_ranks[left_type]
-        right_rank = self.type_ranks[right_type]
+        # Als beide niet-pointer zijn, kun je ranks vergelijken
+        if not ('*' in left_type or '*' in right_type):
+            left_rank = self.type_ranks[left_type]
+            right_rank = self.type_ranks[right_type]
 
-        if left_rank < right_rank:
-            left_node = CastNode(TypeNode(right_type), left_node)
-        elif left_rank > right_rank:
-            right_node = CastNode(TypeNode(left_type), right_node)
+            if left_rank < right_rank:
+                left_node = CastNode(TypeNode(right_type), left_node)
+            elif left_rank > right_rank:
+                right_node = CastNode(TypeNode(left_type), right_node)
 
         return left_node, right_node
-
 
     def parse_literal(self, text):
         """
         Helper voor folding.
         """
-        if type(text) is str:
+        if isinstance(text, str):
             text = text.strip()
             if len(text) >= 2 and text.startswith("'") and text.endswith("'"):
                 c = text[1:-1]
                 return ord(c)
-        elif type(text) is float:
+        elif isinstance(text, float):
             try:
                 return float(text)
             except ValueError:
@@ -632,7 +691,6 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
             return int(text)
         except ValueError:
             return 0
-
 
     def change_type(self, node, new_type):
         """
@@ -650,7 +708,6 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
         elif isinstance(node, CastNode):
             node.type.value = new_type
         return node
-
 
     def cast_to_literal(self, node):
         """
@@ -682,7 +739,7 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
 
     def process_cast_and_fold(self, *nodes):
         """
-        hulper functie om casting en folding te doen (zodat je niet elke keer 4 lines moet typen)
+        helper functie om casting en folding te doen (zodat je niet elke keer 4 lines moet typen)
         """
         processed_nodes = []
         for node in nodes:
@@ -692,3 +749,38 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
                 processed_nodes.append(node)
         return tuple(processed_nodes)
 
+    def check_pointer_compatibility(self, declared_type, expr_type, line, pos):
+        """
+        Controleer of pointerniveau (en basistype) van beide types overeenkomen
+        als het pointers zijn. Anders raise je een error.
+        Voorbeeld:
+          declared_type: "int**"
+          expr_type:     "int***"
+        mismatch -> error
+        """
+
+        if not declared_type or not expr_type:
+            return  # We kunnen niet verder checken
+
+        # Haal base & pointer level
+        base_decl, pl_decl = self.split_base_and_pointerlevel(declared_type)
+        base_expr, pl_expr = self.split_base_and_pointerlevel(expr_type)
+
+        # Als één van beide geen pointer is, maar er is wel een '*'
+        if pl_decl == 0 and pl_expr == 0:
+            # Beide geen pointer -> hier niets doen
+            return
+
+        # Als het basistype verschilt (int vs float vs char enz.)
+        # maar let op: in C kun je int* en float* niet zomaar casten
+        # zonder expliciete melding. Hier dus strict handhaven.
+        if base_decl != base_expr:
+            print(f"[ Error ] line {line}, position {pos}: "
+                  f"pointer base mismatch: '{declared_type}' vs '{expr_type}'")
+            raise Exception("Pointer base mismatch")
+
+        # Check pointer-level
+        if pl_decl != pl_expr:
+            print(f"[ Error ] line {line}, position {pos}: "
+                  f"pointer level mismatch: '{declared_type}' vs '{expr_type}'")
+            raise Exception("Pointer level mismatch")
