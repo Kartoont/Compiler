@@ -13,7 +13,7 @@ class SymbolTable:
         if self.is_defined(var_name):
             print(f"[ Error ] line {line}, position {pos}: "
                   f"redefinition of existing variable '{var_name}' in function '{self.function_name}'")
-            self.symbols[var_name] = var_type
+        self.symbols[var_name] = var_type
 
     def is_defined(self, var_name):
         return var_name in self.symbols
@@ -105,8 +105,7 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
         if not self.symbol_tables[self.current_function].symbols[varNode.value].endswith("*"):
             print(f"[ Error ] line {ctx.start.line}, position {ctx.start.column}: "
                   f"variable '{varNode.value}' is not a pointer")
-
-            return LiteralNode(0)
+            raise Exception("Dereferencing non-pointer variable")
 
         return DereferenceOfNode(varNode)
 
@@ -153,7 +152,7 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
                         line = ctx.start.line
                         pos = ctx.start.column
                         print(f"[ Error ] line {line}, position {pos}: division by zero not allowed.")
-                        node = LiteralNode(0)  # Fallback om crash te vermijden
+                        raise Exception("Division by zero")
         if node is None:
             node = MulDivNode(ctx.getChild(1).getText(), left, right)
         return node
@@ -307,12 +306,13 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
         if var_type and expr_type:
             if var_type.endswith("*") and expr_type.endswith("*"):
                 if var_type != expr_type:
-                   print(f"[ Error ] line {line}, position {pos}: "
-                         f"assigning pointer of type '{expr_type}' to pointer of type '{var_type}'")
+                    print(f"[ Error ] line {line}, position {pos}: "
+                          f"assigning pointer of type '{expr_type}' to pointer of type '{var_type}'")
+                    raise Exception("Pointer type mismatch")
             elif var_type.endswith("*") and not expr_type.startswith("&"):
-               print(f"[ Error ] line {line}, position {pos}: "
-                     f"assigning a pointer to non-pointer variable '{identifier.value}'")
-
+                print(f"[ Error ] line {line}, position {pos}: "
+                      f"assigning a pointer to non-pointer variable '{identifier.value}'")
+                raise Exception("Pointer assignment to non-pointer variable")
             elif self.type_ranks[expr_type] < self.type_ranks[var_type]:
                 expression = CastNode(TypeNode(var_type), expression)
             elif self.type_ranks[expr_type] > self.type_ranks[var_type]:
@@ -320,20 +320,58 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
 
         return SimpleAssignmentNode(identifier, expression)
 
+
     def visitDereferenceAssignment(self, ctx: GrammarParser.DereferenceAssignmentContext):
         line = ctx.start.line
         pos = ctx.start.column
         identifier = IdentifierNode(ctx.ID().getText())
 
-        # We kijken of de onderliggende variabele gedefinieerd is
+        # Check if the variable is defined
         self.check_identifier_defined(identifier, line, pos)
 
+        # Verify it's a pointer type
+        var_type = self.get_symbol_type_for_id(identifier.value)
+        if not var_type.endswith('*'):
+            print(f"[ Error ] line {line}, position {pos}: "
+                  f"variable '{identifier.value}' is not a pointer")
+            raise Exception("Dereferencing non-pointer variable")
+
+        # Get the base type (remove the '*')
+        pointed_type = var_type[:-1].strip()
+
+        # Check if the pointed type is constant
+        if "const" in pointed_type:
+            print(f"[ Error ] line {line}, position {pos}: "
+                  f"assignment to read-only location '*{identifier.value}'")
+            raise Exception("Assignment to read-only location")
+
+        # Create the dereference node
         starNode = DereferenceOfNode(identifier)
+
+        # Process the expression on the right side
         expression = self.visit(ctx.expr())
+
+        # Check type compatibility
+        expr_type = self.infer_type(expression)
+        if expr_type:
+            # Handle type compatibility
+            if pointed_type in self.type_ranks and expr_type in self.type_ranks:
+                if self.type_ranks[expr_type] != self.type_ranks[pointed_type]:
+                    # Need to cast
+                    expression = CastNode(TypeNode(pointed_type), expression)
+            elif pointed_type != expr_type:
+                # For pointer types or other types not in type_ranks
+                print(f"[ Error ] line {line}, position {pos}: "
+                      f"type mismatch in assignment to dereferenced pointer: "
+                      f"cannot assign '{expr_type}' to '{pointed_type}'")
+                raise Exception("Type mismatch in dereference assignment")
+
         return DereferenceAssignmentNode(starNode, expression)
+
 
     def visitIdentifier(self, ctx: GrammarParser.IdentifierContext):
         return IdentifierNode(ctx.getText())
+
 
     def visitPrefixIncDec(self, ctx: GrammarParser.PrefixIncDecContext):
         line = ctx.start.line
@@ -345,6 +383,7 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
 
         return PrefixIncDecNode(ctx.getChild(0).getText(), identifier)
 
+
     def visitPostfixIncDec(self, ctx: GrammarParser.PostfixIncDecContext):
         line = ctx.start.line
         pos = ctx.start.column
@@ -353,6 +392,7 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
         self.check_identifier_defined(identifier, line, pos)
 
         return PostfixIncDecNode(ctx.getChild(1).getText(), identifier)
+
 
     def visitDefinition(self, ctx: GrammarParser.DeclarationContext):
         # decNode = DeclarationNode(type_node, id_node)
@@ -386,6 +426,7 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
         # Nieuw DefinitionNode
         return DefinitionNode(decNode, exprNode)
 
+
     def visitDeclaration(self, ctx: GrammarParser.DeclarationContext):
         line = ctx.start.line
         pos = ctx.start.column
@@ -409,16 +450,20 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
 
         return DeclarationNode(type_node, id_node)
 
+
     def visitType(self, ctx: GrammarParser.TypeContext):
         return TypeNode(ctx.getText())
 
+
     def visitConst(self, ctx: GrammarParser.ConstContext):
         return ConstNode(ctx.getText())
+
 
     def visitCast(self, ctx: GrammarParser.CastContext):
         child = self.visit(ctx.expr())
         type_node = self.visit(ctx.type_())
         return CastNode(type_node, child)
+
 
     def check_identifier_defined(self, identifier_node, line, pos):
         """
@@ -429,14 +474,17 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
             st = self.symbol_tables[self.current_function]
             var_name = identifier_node.value
             if not st.is_defined(var_name):
-               print(f"[ Error ] line {line}, position {pos}: "
-                     f"use of undefined variable '{var_name}' in function '{self.current_function}'")
+                print(f"[ Error ] line {line}, position {pos}: "
+                      f"use of undefined variable '{var_name}' in function '{self.current_function}'")
+                raise Exception("Undefined variable")
             else:
                 # Check of het een const is
                 var_type = st.symbols[var_name]
                 if "const" in var_type:
-                   print(f"[ Error ] line {line}, position {pos}: "
-                         f"assignment to constant variable '{var_name}' is not allowed")
+                    print(f"[ Error ] line {line}, position {pos}: "
+                          f"assignment to constant variable '{var_name}' is not allowed")
+                    raise Exception("Assignment to constant variable")
+
 
     def get_symbol_type_for_id(self, var_name):
         """
@@ -450,6 +498,7 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
                     t = t.replace("const ", "")
                 return t
         return None
+
 
     def infer_type(self, node):
         """
@@ -496,10 +545,17 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
             return child_type
 
         if isinstance(node, ParensNode):
-            return self.infer_type(node.child)
+            left_type = self.infer_type(node.child_nodes[0])
+            right_type = self.infer_type(node.child_nodes[1])
+            t = self.richer_type(left_type, right_type)
+            if t == left_type:
+                return left_type
+            else:
+                return right_type
 
         # AddressOfNode, DereferenceOfNode, e.d. -> hier overslaan
         return None
+
 
     def richer_type(self, t1, t2):
         """
@@ -514,6 +570,7 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
             return t1
         else:
             return t2
+
 
     def unify_types(self, left_node, right_node):
         left_type = self.infer_type(left_node)
@@ -540,6 +597,7 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
 
         return left_node, right_node
 
+
     def parse_literal(self, text):
         """
         Helper voor folding.
@@ -559,6 +617,7 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
         except ValueError:
             return 0
 
+
     def change_type(self, node, new_type):
         """
         Verander type van een LiteralNode of CastNode (gebruikt in folding).
@@ -575,6 +634,7 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
         elif isinstance(node, CastNode):
             node.type.value = new_type
         return node
+
 
     def cast_to_literal(self, node):
         """
