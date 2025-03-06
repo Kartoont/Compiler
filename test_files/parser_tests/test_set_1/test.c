@@ -1,3 +1,4 @@
 int main() {
-    const int a = 'a' / 5;
+    int a = 0;
+    int*** x = &&&a
 }

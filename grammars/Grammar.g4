@@ -13,7 +13,7 @@ statement
 
 // EXPRESSION
 expr
-    : expr '**' expr                               # Power
+    : expr STAR STAR expr                               # Power
     | expr ('*' | '/' | '%') expr                  # MulDiv
     | expr ('+' | '-') expr                        # AddSub
     | expr ('>>' | '<<') expr                      # Shift
@@ -44,10 +44,9 @@ definition
     : declaration '=' expr ;
 
 type
-    : ('char' | 'int' | 'float') pointer*;
+    : ('char' | 'int' | 'float') STAR*;
 
 const : 'const';
-pointer : '*' ;
 
 // ASSIGNMENT
 assignment : ID '=' expr # SimpleAssignment
@@ -55,6 +54,7 @@ assignment : ID '=' expr # SimpleAssignment
            ;
 
 // TOKENS / LEXER RULES
+STAR    : '*' ;
 INTEGER : [0-9]+;
 FLOAT   : [0-9]+ ('.' [0-9]*)?;
 CHAR    : '\'' ( ~['\\] | '\\' . ) '\'';
