@@ -12,8 +12,8 @@ class SymbolTable:
     def define_symbol(self, var_name, var_type, line, pos):
         if self.is_defined(var_name):
             print(f"[ Error ] line {line}, position {pos}: "
-                  f"redefinitie van bestaande variabele '{var_name}' in functie '{self.function_name}'")
-        self.symbols[var_name] = var_type
+                  f"redefinition of existing variable '{var_name}' in function '{self.function_name}'")
+            self.symbols[var_name] = var_type
 
     def is_defined(self, var_name):
         return var_name in self.symbols
@@ -48,7 +48,7 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
 
         # Toon de symbooltabellen als debug
         for func, table in self.symbol_tables.items():
-            print(f"Symbol Table voor functie '{func}': {table}")
+            print(f"Symbol Table for function '{func}': {table}")
 
         return self.ast
 
@@ -104,7 +104,8 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
 
         if not self.symbol_tables[self.current_function].symbols[varNode.value].endswith("*"):
             print(f"[ Error ] line {ctx.start.line}, position {ctx.start.column}: "
-                  f"variabele '{varNode.value}' is geen pointer")
+                  f"variable '{varNode.value}' is not a pointer")
+
             return LiteralNode(0)
 
         return DereferenceOfNode(varNode)
@@ -151,7 +152,7 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
                     else:
                         line = ctx.start.line
                         pos = ctx.start.column
-                        print(f"[ Error ] line {line}, position {pos}: deling door nul niet toegestaan.")
+                        print(f"[ Error ] line {line}, position {pos}: division by zero not allowed.")
                         node = LiteralNode(0)  # Fallback om crash te vermijden
         if node is None:
             node = MulDivNode(ctx.getChild(1).getText(), left, right)
@@ -304,7 +305,15 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
         var_type = self.get_symbol_type_for_id(identifier.value)
         expr_type = self.infer_type(expression)
         if var_type and expr_type:
-            if self.type_ranks[expr_type] < self.type_ranks[var_type]:
+            if var_type.endswith("*") and expr_type.endswith("*"):
+                if var_type != expr_type:
+                   print(f"[ Error ] line {line}, position {pos}: "
+                         f"assigning pointer of type '{expr_type}' to pointer of type '{var_type}'")
+            elif var_type.endswith("*") and not expr_type.startswith("&"):
+               print(f"[ Error ] line {line}, position {pos}: "
+                     f"assigning a pointer to non-pointer variable '{identifier.value}'")
+
+            elif self.type_ranks[expr_type] < self.type_ranks[var_type]:
                 expression = CastNode(TypeNode(var_type), expression)
             elif self.type_ranks[expr_type] > self.type_ranks[var_type]:
                 expression = CastNode(TypeNode(var_type), expression)
@@ -420,14 +429,14 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
             st = self.symbol_tables[self.current_function]
             var_name = identifier_node.value
             if not st.is_defined(var_name):
-                print(f"[ Error ] line {line}, position {pos}: "
-                      f"gebruik van ongedefinieerde variabele '{var_name}' in functie '{self.current_function}'")
+               print(f"[ Error ] line {line}, position {pos}: "
+                     f"use of undefined variable '{var_name}' in function '{self.current_function}'")
             else:
                 # Check of het een const is
                 var_type = st.symbols[var_name]
                 if "const" in var_type:
-                    print(f"[ Error ] line {line}, position {pos}: "
-                          f"toekennen aan const variabele '{var_name}' is niet toegestaan")
+                   print(f"[ Error ] line {line}, position {pos}: "
+                         f"assignment to constant variable '{var_name}' is not allowed")
 
     def get_symbol_type_for_id(self, var_name):
         """
