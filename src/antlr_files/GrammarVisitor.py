@@ -1,4 +1,4 @@
-# Generated from Grammar.g4 by ANTLR 4.13.2
+# Generated from ../../grammars/Grammar.g4 by ANTLR 4.13.2
 from antlr4 import *
 if "." in __name__:
     from .GrammarParser import GrammarParser
@@ -126,11 +126,6 @@ class GrammarVisitor(ParseTreeVisitor):
 
     # Visit a parse tree produced by GrammarParser#const.
     def visitConst(self, ctx:GrammarParser.ConstContext):
-        return self.visitChildren(ctx)
-
-
-    # Visit a parse tree produced by GrammarParser#pointer.
-    def visitPointer(self, ctx:GrammarParser.PointerContext):
         return self.visitChildren(ctx)
 
 
