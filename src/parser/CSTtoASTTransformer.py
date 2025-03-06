@@ -8,6 +8,7 @@ class SymbolTable:
     def __init__(self, function_name):
         self.function_name = function_name
         self.symbols = {}
+        self.constants = {}
 
     def define_symbol(self, var_name, var_type, line, pos):
         if self.is_defined(var_name):
@@ -20,6 +21,18 @@ class SymbolTable:
 
     def __repr__(self):
         return f"SymbolTable({self.function_name}): {self.symbols}"
+
+    def define_constant(self, name, value):
+        if name in self.constants:
+            print(f"[Warning] Constant {name} is already defined, overwriting.")
+        self.constants[name] = value
+
+    def get_constant(self, name):
+        if name in self.constants:
+            return self.constants[name]
+        else:
+            print(f"[Warning] Constant '{name}' not found in the symbol table.")
+            return None
 
 
 class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
@@ -87,6 +100,9 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
                 node.value = float(node.value)
             elif t == 'char':
                 node.value = node.value
+
+        if isinstance(node, ConstNode):
+            self.symbol_tables[self.current_function].define_constant(ctx.getText(), node.value)
 
         return node
 
@@ -425,6 +441,13 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
         if declared_type.startswith("const "):
             declared_type = declared_type.replace("const ", "")
 
+            # Store the constant in the symbol table
+            if self.current_function is not None:
+                # Assuming exprNode is a LiteralNode or has a value that can be stored as a constant
+                constant_value = exprNode.value
+                st = self.symbol_tables[self.current_function]
+                st.define_constant(decNode.identifier.value, constant_value)  # Add constant to symbol table
+
         expr_type = self.infer_type(exprNode)
 
         if declared_type and expr_type:
@@ -451,6 +474,11 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
             type_node = self.visit(ctx.getChild(1))
             type_node.value = 'const ' + type_node.value
             id_node = self.visitConst(ctx.getChild(2))
+
+            if self.current_function is not None:
+                st = self.symbol_tables[self.current_function]
+                st.define_constant(id_node.value, id_node.value)
+
         else:
             id_node = IdentifierNode(ctx.ID().getText())
             type_node = self.visit(ctx.getChild(0))
@@ -682,13 +710,30 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
 
     def process_cast_and_fold(self, *nodes):
         """
-        hulper functie om casting en folding te doen (zodat je niet elke keer 4 lines moet typen)
+        Helper function to handle casting and folding (so you don't have to repeat the same lines).
         """
         processed_nodes = []
         for node in nodes:
             if node:
+                # First, replace with constant if necessary (during folding)
+                node = self.replace_with_constant(node)
+                print(f"Processing node: {node.value}")
+                # Then perform the casting
                 node = self.cast_to_literal(node)
+                # Then propagate any constants within the node
                 node = self.const_to_literal(node)
                 processed_nodes.append(node)
         return tuple(processed_nodes)
+
+    def replace_with_constant(self, node):
+        if isinstance(node, IdentifierNode):
+            print(f"Checking if {node.value} is a constant")
+            symbol_table = self.symbol_tables[self.current_function]
+            constant_value = symbol_table.get_constant(node.value)
+            print(constant_value)
+
+            if constant_value is not None:
+                return LiteralNode(constant_value)
+
+        return node
 
