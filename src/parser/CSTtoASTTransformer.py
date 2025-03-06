@@ -23,8 +23,6 @@ class SymbolTable:
         return f"SymbolTable({self.function_name}): {self.symbols}"
 
     def define_constant(self, name, value):
-        if name in self.constants:
-            print(f"[Warning] Constant {name} is already defined, overwriting.")
         self.constants[name] = value
 
     def get_constant(self, name):
@@ -717,7 +715,6 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
             if node:
                 # First, replace with constant if necessary (during folding)
                 node = self.replace_with_constant(node)
-                print(f"Processing node: {node.value}")
                 # Then perform the casting
                 node = self.cast_to_literal(node)
                 # Then propagate any constants within the node
@@ -727,10 +724,8 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
 
     def replace_with_constant(self, node):
         if isinstance(node, IdentifierNode):
-            print(f"Checking if {node.value} is a constant")
             symbol_table = self.symbol_tables[self.current_function]
             constant_value = symbol_table.get_constant(node.value)
-            print(constant_value)
 
             if constant_value is not None:
                 return LiteralNode(constant_value)
