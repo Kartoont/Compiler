@@ -1,4 +1,4 @@
-# Generated from ../../grammars/Grammar.g4 by ANTLR 4.13.2
+# Generated from Grammar.g4 by ANTLR 4.13.2
 from antlr4 import *
 if "." in __name__:
     from .GrammarParser import GrammarParser
@@ -32,6 +32,15 @@ class GrammarListener(ParseTreeListener):
 
     # Exit a parse tree produced by GrammarParser#statement.
     def exitStatement(self, ctx:GrammarParser.StatementContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#comment.
+    def enterComment(self, ctx:GrammarParser.CommentContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#comment.
+    def exitComment(self, ctx:GrammarParser.CommentContext):
         pass
 
 

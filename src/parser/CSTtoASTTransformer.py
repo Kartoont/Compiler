@@ -1,3 +1,5 @@
+from docutils.nodes import comment
+
 from src.antlr_files.GrammarParser import GrammarParser
 from src.antlr_files.GrammarVisitor import GrammarVisitor
 from src.parser.TreeNode import *
@@ -105,7 +107,14 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
         return node
 
     def visitStatement(self, ctx: GrammarParser.StatementContext):
-        return self.visit(ctx.getChild(0))
+        statement_node = self.visit(ctx.getChild(0))
+        if ctx.comment():
+            comment_node = self.visit(ctx.comment())
+            statement_node.append_child(comment_node)
+        return statement_node
+
+    def visitComment(self, ctx: GrammarParser.CommentContext):
+        return CommentNode(ctx.getText())
 
     def visitAddressOf(self, ctx: GrammarParser.AddressOfContext):
         varNode = IdentifierNode(ctx.ID().getText())
@@ -732,3 +741,7 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
 
         return node
 
+
+    def visitComment(self, ctx: GrammarParser.CommentContext):
+        text = ctx.getText()
+        return CommentNode(text)

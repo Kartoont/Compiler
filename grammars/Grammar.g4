@@ -5,10 +5,16 @@ start : mainFunction EOF;
 mainFunction : 'int' 'main' '(' ')' '{' statement* '}' ;
 
 statement
-    : definition ';'
-    | expr ';'
-    | declaration ';'
-    | assignment ';'
+    : definition ';' comment?
+    | expr ';' comment?
+    | declaration ';' comment?
+    | assignment ';' comment?
+    | comment
+    ;
+
+comment
+    : SINGLE_LINE_COMMENT
+    | MULTI_LINE_COMMENT
     ;
 
 // EXPRESSION
@@ -59,4 +65,9 @@ INTEGER : [0-9]+;
 FLOAT   : [0-9]+ ('.' [0-9]*)?;
 CHAR    : '\'' ( ~['\\] | '\\' . ) '\'';
 ID      : [a-zA-Z_][a-zA-Z0-9_]*;
+
+// add comment support
+SINGLE_LINE_COMMENT : '//' ~[\r\n]*;
+MULTI_LINE_COMMENT  : '/*' .*? '*/';
+
 WS      : [ \t\r\n]+ -> skip;

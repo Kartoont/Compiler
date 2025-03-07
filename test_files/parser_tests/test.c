@@ -1,5 +1,8 @@
 int main() {
-    int *p1;
-    float *p2;
-    p1 = p2;
+    const int x = 5; // this is a test
+    int y =  x + 5;
+
+    /**
+     * This is a test
+     */
 }

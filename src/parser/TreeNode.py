@@ -296,3 +296,12 @@ class DefinitionNode(TreeNode):
         self.definition = self.append_child(defNode)
         self.literal = self.append_child(literalNode)
         self.value = '='
+
+
+class CommentNode(TreeNode):
+    def __init__(self, text):
+        super().__init__()
+        self.text = text
+
+    def __str__(self):
+        return f"Comment: {self.text}"

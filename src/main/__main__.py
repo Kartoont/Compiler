@@ -24,8 +24,8 @@ def main(argv):
         transformer = CSTtoASTTransformer()
         ast = transformer.transform(tree, True)
         astVisitor = ASTVisitor(ast)
-        astVisitor.toDot(argv[1].split('/')[-1].split('.')[0] + ".dot")
-        print(f"AST exported to ast.dot")
+        astVisitor.toDot("ast-" + argv[1].split('/')[-1].split('.')[0] + ".dot")
+        print(f"AST exported to ast-{argv[1].split('/')[-1].split('.')[0]}.dot")
 
 
 if __name__ == '__main__':

@@ -32,7 +32,7 @@ class ASTVisitor:
         self.nodeCounter = 0
 
     def toDot(self, filename: str) -> None:
-        self.file = f"../parser/dot_files/{filename}"
+        self.file = f"../../dot_files/{filename}"
         with open(self.file, 'w') as f:
             file_size = os.path.getsize(self.file)
             if file_size == 0:
@@ -52,6 +52,8 @@ class ASTVisitor:
         # write current node
         if type(node) is ConstNode:
             f.write(f'"{current_node_id}" [label="{node.value}", style="filled"];\n')
+        elif type(node) is CommentNode:
+            f.write(f'"{current_node_id}" [label="{node.__str__()}", style="filled", fillcolor="lightblue"];\n')
         else:
             f.write(f'"{current_node_id}" [label="{node.value}"];\n')
 
@@ -61,3 +63,5 @@ class ASTVisitor:
             f.write(f'"{current_node_id}" -> "{child_node_id}";\n')
 
         return current_node_id
+
+
