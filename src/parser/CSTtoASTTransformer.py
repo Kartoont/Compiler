@@ -494,11 +494,6 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
             type_node = self.visit(ctx.getChild(1))
             type_node.value = 'const ' + type_node.value
             id_node = self.visitConst(ctx.getChild(2))
-
-            if self.current_function is not None:
-                st = self.symbol_tables[self.current_function]
-
-                st.define_constant(id_node.value, id_node.value)
         else:
             id_node = IdentifierNode(ctx.ID().getText())
             type_node = self.visit(ctx.getChild(0))
