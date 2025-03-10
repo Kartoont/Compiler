@@ -1,4 +1,4 @@
 int main() {
-    int a = 0;
-    int** b = a;
+    const int x =5;
+    int y = 10 * x;
 }
