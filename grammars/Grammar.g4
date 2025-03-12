@@ -18,7 +18,7 @@ inlineComment : SINGLE_LINE_COMMENT;
 
 // EXPRESSION
 expr
-    : expr STAR STAR expr                               # Power
+    : expr STAR STAR expr                          # Power
     | expr ('*' | '/' | '%') expr                  # MulDiv
     | expr ('+' | '-') expr                        # AddSub
     | expr ('>>' | '<<') expr                      # Shift
@@ -43,10 +43,11 @@ literal
     ;
 
 
-declaration : (const)? type ID ;
+declaration : (const)? type ID ('[' expr? ']')* ;
 
-definition
-    : declaration '=' expr ;
+definition : declaration ('=' (expr | initializer)) ;
+
+initializer : '{' expr (',' expr)* '}';
 
 type
     : ('char' | 'int' | 'float') STAR*;
@@ -55,8 +56,8 @@ const : 'const';
 
 // ASSIGNMENT
 assignment
-    : ID '=' expr # SimpleAssignment
-    | '*' ID '=' expr # DereferenceAssignment
+    : ID ( '[' expr ']' )* '=' expr           # SimpleAssignment
+    | '*' ID '=' expr                         # DereferenceAssignment
     ;
 
 // TOKENS / LEXER RULES

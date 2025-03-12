@@ -1,4 +1,3 @@
 int main() {
-    const int x =5;
-    int y = 10 * x;
+    int ab[20] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
 }

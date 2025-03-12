@@ -306,3 +306,14 @@ class CommentNode(TreeNode):
 
     def __str__(self):
         return f"Comment: {self.text}"
+
+class ArrayNode(TreeNode):
+    def __init__(self, arrayText):  # arrayText van de vorm '{1,2,3,4}'
+        super().__init__()
+        inner_text = arrayText.strip('{}')
+        elementen = inner_text.split(',')
+        for element in elementen:
+            waarde = int(element.strip())
+            self.append_child(LiteralNode(waarde))
+        self.value = str(len(self.child_nodes))
+

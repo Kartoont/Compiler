@@ -91,6 +91,9 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
     def visitStandaloneComment(self, ctx: GrammarParser.StandaloneCommentContext):
         return CommentNode(ctx.getText(), is_standalone=True)
 
+    def visitInitializer(self, ctx:GrammarParser.InitializerContext):
+        return ArrayNode(ctx.getText())
+
     def visitInlineComment(self, ctx: GrammarParser.InlineCommentContext):
         return CommentNode(ctx.getText(), is_standalone=False)
 
@@ -496,6 +499,11 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
             type_node = self.visit(ctx.getChild(1))
             type_node.value = 'const ' + type_node.value
             id_node = self.visitConst(ctx.getChild(2))
+        elif ctx.getChild(2).getText() == '[':
+            array_node = self.visit(ctx.getChild(3))
+            type_node = self.visit(ctx.getChild(0))
+            type_node.value += '[' + str(array_node.value) + ']'
+            id_node = IdentifierNode(ctx.ID().getText())
         else:
             id_node = IdentifierNode(ctx.ID().getText())
             type_node = self.visit(ctx.getChild(0))
@@ -515,6 +523,9 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
 
     def visitConst(self, ctx: GrammarParser.ConstContext):
         return ConstNode(ctx.getText())
+
+    def visitArray(self, ctx: GrammarParser.LiteralSupportContext):
+        return ArrayNode(ctx.getText())
 
     def visitCast(self, ctx: GrammarParser.CastContext):
         child = self.visit(ctx.expr())

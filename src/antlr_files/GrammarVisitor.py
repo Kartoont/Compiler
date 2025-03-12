@@ -129,6 +129,11 @@ class GrammarVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by GrammarParser#initializer.
+    def visitInitializer(self, ctx:GrammarParser.InitializerContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by GrammarParser#type.
     def visitType(self, ctx:GrammarParser.TypeContext):
         return self.visitChildren(ctx)
