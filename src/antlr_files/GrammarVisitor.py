@@ -24,8 +24,13 @@ class GrammarVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
-    # Visit a parse tree produced by GrammarParser#comment.
-    def visitComment(self, ctx:GrammarParser.CommentContext):
+    # Visit a parse tree produced by GrammarParser#standaloneComment.
+    def visitStandaloneComment(self, ctx:GrammarParser.StandaloneCommentContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#inlineComment.
+    def visitInlineComment(self, ctx:GrammarParser.InlineCommentContext):
         return self.visitChildren(ctx)
 
 

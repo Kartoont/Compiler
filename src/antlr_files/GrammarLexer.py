@@ -139,7 +139,7 @@ class GrammarLexer(Lexer):
     CHAR = 36
     ID = 37
     SINGLE_LINE_COMMENT = 38
-    MULTI_LINE_COMMENT = 39
+    BLOCK_COMMENT = 39
     WS = 40
 
     channelNames = [ u"DEFAULT_TOKEN_CHANNEL", u"HIDDEN" ]
@@ -155,7 +155,7 @@ class GrammarLexer(Lexer):
 
     symbolicNames = [ "<INVALID>",
             "STAR", "INTEGER", "FLOAT", "CHAR", "ID", "SINGLE_LINE_COMMENT", 
-            "MULTI_LINE_COMMENT", "WS" ]
+            "BLOCK_COMMENT", "WS" ]
 
     ruleNames = [ "T__0", "T__1", "T__2", "T__3", "T__4", "T__5", "T__6", 
                   "T__7", "T__8", "T__9", "T__10", "T__11", "T__12", "T__13", 
@@ -163,7 +163,7 @@ class GrammarLexer(Lexer):
                   "T__20", "T__21", "T__22", "T__23", "T__24", "T__25", 
                   "T__26", "T__27", "T__28", "T__29", "T__30", "T__31", 
                   "STAR", "INTEGER", "FLOAT", "CHAR", "ID", "SINGLE_LINE_COMMENT", 
-                  "MULTI_LINE_COMMENT", "WS" ]
+                  "BLOCK_COMMENT", "WS" ]
 
     grammarFileName = "Grammar.g4"
 

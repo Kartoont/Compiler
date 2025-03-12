@@ -299,9 +299,10 @@ class DefinitionNode(TreeNode):
 
 
 class CommentNode(TreeNode):
-    def __init__(self, text):
+    def __init__(self, text, is_standalone=False):
         super().__init__()
         self.text = text
+        self.is_standalone = is_standalone
 
     def __str__(self):
         return f"Comment: {self.text}"

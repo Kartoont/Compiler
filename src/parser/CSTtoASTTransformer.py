@@ -90,6 +90,12 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
             statements.append(self.visit(statement))
         return statements
 
+    def visitStandaloneComment(self, ctx: GrammarParser.StandaloneCommentContext):
+        return CommentNode(ctx.getText(), is_standalone=True)
+
+    def visitInlineComment(self, ctx: GrammarParser.InlineCommentContext):
+        return CommentNode(ctx.getText(), is_standalone=False)
+
     def visitLiteralSupport(self, ctx: GrammarParser.LiteralSupportContext):
         node = LiteralNode(ctx.getText())
         t = self.infer_type(node)
@@ -119,13 +125,11 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
 
     def visitStatement(self, ctx: GrammarParser.StatementContext):
         statement_node = self.visit(ctx.getChild(0))
-        if ctx.comment():
-            comment_node = self.visit(ctx.comment())
-            statement_node.append_child(comment_node)
-        return statement_node
 
-    def visitComment(self, ctx: GrammarParser.CommentContext):
-        return CommentNode(ctx.getText())
+        for i in range(1, ctx.getChildCount()):
+            if isinstance(ctx.getChild(i), GrammarParser.InlineCommentContext):
+                statement_node.append_child(self.visit(ctx.getChild(i)))
+        return statement_node
 
     def visitAddressOf(self, ctx: GrammarParser.AddressOfContext):
         varNode = IdentifierNode(ctx.ID().getText())
@@ -845,7 +849,3 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
                 return LiteralNode(constant_value)
 
         return node
-
-    def visitComment(self, ctx: GrammarParser.CommentContext):
-        text = ctx.getText()
-        return CommentNode(text)
