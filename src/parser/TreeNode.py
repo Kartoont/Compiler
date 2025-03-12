@@ -317,3 +317,4 @@ class ArrayNode(TreeNode):
             self.append_child(LiteralNode(waarde))
         self.value = str(len(self.child_nodes))
 
+
