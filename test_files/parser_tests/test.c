@@ -1,8 +1,8 @@
 int main() {
-    const int x = 5; // this is a test
-    int y =  x + 5;
+    const int x = 5;
+    int y =  x + 5; // lol
 
-    /**
+    /*
      * This is a test
      */
 }

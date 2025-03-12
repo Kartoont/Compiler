@@ -1,5 +1,3 @@
-from docutils.nodes import comment
-
 from src.antlr_files.GrammarParser import GrammarParser
 from src.antlr_files.GrammarVisitor import GrammarVisitor
 from src.parser.TreeNode import *

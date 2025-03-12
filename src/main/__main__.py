@@ -5,7 +5,6 @@ from src.antlr_files.GrammarLexer import GrammarLexer
 from src.parser.CSTtoASTTransformer import *
 from src.parser.AST import *
 
-
 def main(argv):
     input_stream = FileStream(argv[1])
     lexer = GrammarLexer(input_stream)
@@ -23,9 +22,12 @@ def main(argv):
         # CST -> AST conversie
         transformer = CSTtoASTTransformer()
         ast = transformer.transform(tree, True)
+
         astVisitor = ASTVisitor(ast)
         astVisitor.toDot("ast-" + argv[1].split('/')[-1].split('.')[0] + ".dot")
         print(f"AST exported to ast-{argv[1].split('/')[-1].split('.')[0]}.dot")
+
+
 
 
 if __name__ == '__main__':

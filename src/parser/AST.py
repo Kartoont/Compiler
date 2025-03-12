@@ -32,7 +32,7 @@ class ASTVisitor:
         self.nodeCounter = 0
 
     def toDot(self, filename: str) -> None:
-        self.file = f"../../dot_files/{filename}"
+        self.file = f"../../output_files/dot_files/{filename}"
         with open(self.file, 'w') as f:
             file_size = os.path.getsize(self.file)
             if file_size == 0:
