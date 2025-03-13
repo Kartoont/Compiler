@@ -503,28 +503,29 @@ class CSTtoASTTransformer(GrammarVisitor):
         # Parse out base type + dimensions, e.g. 'char[ ]'
         base_t, dims = parse_array_type(declared_type)
 
+        # -- Check for invalid: char var = "String"
+        if (
+                base_t == 'char'
+                and len(dims) == 0  # single char
+                and isinstance(expr_node, LiteralNode)
+                and isinstance(expr_node.value, str)
+                and len(expr_node.value) > 1  # e.g. "Hello, World!"
+        ):
+            print(f"[ Error ] line {line}, pos {pos}: cannot assign string literal to a single 'char'")
+            raise Exception("Invalid initialization")
+
         # -- Special Case: char str[] = "Hello..."
-        # If base_t == 'char', we have exactly 1 dimension that is 0 or empty,
-        # and the initializer is a string-literal, deduce length from string-literal:
+        # (already in your code)
         if base_t == 'char' and (len(dims) == 1 and dims[0] == 0) and isinstance(expr_node, LiteralNode):
-            # interpret this as 'char str[some_length]'
-            # The stored value is the unquoted string
+            # handle dynamic array-len based on string-literal
             string_val = expr_node.value
-            # length for the array: typically add 1 for the null terminator
             array_len = len(string_val) + 1
-            # Build a new type string 'char[14]' for example
             new_type_str = f"char[{array_len}]"
 
-            # Modify the type in the symbol table
             dec_node.type.value = new_type_str
-            # Also update the symbol table for 'str'
             if self.current_function is not None:
                 st = self.symbol_tables[self.current_function]
                 st.symbols[dec_node.identifier.value] = new_type_str
-
-            # We'll skip the brace-based checks
-            # => no 'check_array_initializer' call here
-            # done with pointer checks below if needed
 
         else:
             # If we do have dims, and the initializer is an ArrayNode, do the usual checks
@@ -535,12 +536,11 @@ class CSTtoASTTransformer(GrammarVisitor):
                     print(f'[ Error ] line {line}, pos {pos}: array definition requires brace initializer.')
                     raise Exception("Array definition mismatch")
 
-        # Then do pointer checks (if you want to enforce something)
+        # Then do pointer checks, unify, etc. as you already do
+
         self.check_pointer_compatibility(dec_node.type.value, expr_type, line, pos)
 
-        # handle scalar if needed
         if declared_type and expr_type and not dims and not ('*' in declared_type or '*' in expr_type):
-            # normal unify with int/float/char
             declared_rank = self.type_ranks.get(declared_type, -1)
             expr_rank = self.type_ranks.get(expr_type, -1)
             if expr_rank < declared_rank:
@@ -548,7 +548,6 @@ class CSTtoASTTransformer(GrammarVisitor):
             elif expr_rank > declared_rank:
                 expr_node = CastNode(TypeNode(declared_type), expr_node)
 
-        # If folding is on, etc.
         if self.folding and isinstance(expr_node, CastNode):
             expr_node = self.cast_to_literal(expr_node)
 
