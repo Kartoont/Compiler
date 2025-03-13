@@ -372,50 +372,62 @@ class CSTtoASTTransformer(GrammarVisitor):
     # ------------------------------------------------
 
     def visitSimpleAssignment(self, ctx: GrammarParser.SimpleAssignmentContext):
-        """
-        Grammar: ID ( '[' expr ']' )* '=' expr
-        We detect if there's array-style indexing, e.g. arr[3], arr[3][4].
-        """
         line = ctx.start.line
         pos = ctx.start.column
 
-        # The left child is ID, then possibly [ expr ] repeated
         identifier_node = IdentifierNode(ctx.ID().getText())
-
-        # Check if the variable is defined
         self.check_identifier_defined(identifier_node, line, pos)
 
-        # Collect array indices if present
+        # Collect array indices
         array_indices = []
         i = 1
         while i < ctx.getChildCount():
             if ctx.getChild(i).getText() == '[':
-                idx_expr = self.visit(ctx.getChild(i+1))  # expr
+                idx_expr = self.visit(ctx.getChild(i + 1))  # expr inside brackets
                 array_indices.append(idx_expr)
-                i += 3  # skip '[ expr ]'
+                i += 3
             else:
                 break
 
-        # Next child after the indices is '='
-        # Then the expression is the next child
-        right_expr = self.visit(ctx.getChild(i+1))
+        right_expr = self.visit(ctx.getChild(i + 1))  # after '='
 
-        # Type checks, pointer checks, etc.
-        var_type = self.get_symbol_type_for_id(identifier_node.value)
-        expr_type = self.infer_type(right_expr)
-        self.check_pointer_compatibility(var_type, expr_type, line, pos)
-
-        if var_type and expr_type and not ('*' in var_type or '*' in expr_type):
-            if self.type_ranks.get(expr_type, -1) < self.type_ranks.get(var_type, -1):
-                right_expr = CastNode(TypeNode(var_type), right_expr)
-            elif self.type_ranks.get(expr_type, -1) > self.type_ranks.get(var_type, -1):
-                right_expr = CastNode(TypeNode(var_type), right_expr)
-
+        # Suppose 'matrix' is stored as 'int[2][3]'
+        full_type = self.get_symbol_type_for_id(identifier_node.value)
         if array_indices:
-            # If we have array indexing, build an ArrayAccessNode for the left side
+            # e.g. matrix[0][0], so we have 2 indices
+            final_type = get_array_element_type(full_type, len(array_indices))
+            if final_type is None:
+                print(f"[ Error ] line {line}, position {pos}: invalid indexing for type '{full_type}'.")
+                raise Exception("Indexing mismatch")
+
+            # unify final_type with right_expr
+            right_type = self.infer_type(right_expr)
+            # e.g. if final_type='int' and right_type='float', we cast
+            if final_type in self.type_ranks and right_type in self.type_ranks:
+                if self.type_ranks[right_type] < self.type_ranks[final_type]:
+                    right_expr = CastNode(TypeNode(final_type), right_expr)
+                elif self.type_ranks[right_type] > self.type_ranks[final_type]:
+                    right_expr = CastNode(TypeNode(final_type), right_expr)
+            else:
+                # pointer or mismatch?
+                # do an error or fallback
+                pass
+
+            # Build array access node
             array_access_node = ArrayAccessNode(identifier_node, array_indices)
             return SimpleAssignmentNode(array_access_node, right_expr)
+
         else:
+            # no indexing => unify the entire type
+            # e.g. 'int x = something'
+            right_type = self.infer_type(right_expr)
+            self.check_pointer_compatibility(full_type, right_type, line, pos)
+            if full_type in self.type_ranks and right_type in self.type_ranks:
+                if self.type_ranks[right_type] < self.type_ranks[full_type]:
+                    right_expr = CastNode(TypeNode(full_type), right_expr)
+                elif self.type_ranks[right_type] > self.type_ranks[full_type]:
+                    right_expr = CastNode(TypeNode(full_type), right_expr)
+
             return SimpleAssignmentNode(identifier_node, right_expr)
 
     # ------------------------------------------------
@@ -464,11 +476,7 @@ class CSTtoASTTransformer(GrammarVisitor):
     # ------------------------------------------------
 
     def visitDefinition(self, ctx: GrammarParser.DeclarationContext):
-        """
-        E.g.: int x = 10;  or  int arr[3] = {1,2,3};
-        We'll create a DefinitionNode(DeclarationNode, initializerNode)
-        """
-        dec_node = self.visit(ctx.getChild(0))   # The DeclarationNode
+        dec_node = self.visit(ctx.getChild(0))  # The DeclarationNode
         expr_node = self.visit(ctx.getChild(2))  # The expression or initializer
 
         line = ctx.start.line
@@ -479,16 +487,32 @@ class CSTtoASTTransformer(GrammarVisitor):
             self.check_identifier_defined(expr_node, line, pos)
 
         declared_type = dec_node.type.value
+        # remove const if present
         if declared_type.startswith("const "):
             declared_type = declared_type.replace("const ", "")
-            if self.current_function is not None:
-                st = self.symbol_tables[self.current_function]
-                st.define_constant(dec_node.identifier.value, expr_node.value)
+            # etc.
 
         expr_type = self.infer_type(expr_node)
+
+        # If it's an array type with an initializer, check shape & cast
+        base_t, dims = parse_array_type(declared_type)
+
+        if dims:
+            # we have an array type
+            if isinstance(expr_node, ArrayNode):
+                # check shape
+                check_array_initializer(expr_node, base_t, dims, self, line, pos)
+                # after this, the array node's children are casted as needed
+            else:
+                print(f'[ Error ] line {line}, pos {pos}: array definition requires brace initializer.')
+                raise Exception("Array definition mismatch")
+
+        # do pointer checks
         self.check_pointer_compatibility(declared_type, expr_type, line, pos)
 
-        if declared_type and expr_type and not ('*' in declared_type or '*' in expr_type):
+        # handle scalar if needed
+        if declared_type and expr_type and not dims and not ('*' in declared_type or '*' in expr_type):
+            # normal unify with int/float/char
             declared_rank = self.type_ranks.get(declared_type, -1)
             expr_rank = self.type_ranks.get(expr_type, -1)
             if expr_rank < declared_rank:
@@ -496,10 +520,12 @@ class CSTtoASTTransformer(GrammarVisitor):
             elif expr_rank > declared_rank:
                 expr_node = CastNode(TypeNode(declared_type), expr_node)
 
+        # If folding is on, etc.
         if self.folding and isinstance(expr_node, CastNode):
             expr_node = self.cast_to_literal(expr_node)
 
         return DefinitionNode(dec_node, expr_node)
+
 
     def visitDeclaration(self, ctx: GrammarParser.DeclarationContext):
         """
@@ -811,5 +837,135 @@ class CSTtoASTTransformer(GrammarVisitor):
                 return LiteralNode(const_val)
         return node
 
+    def unify_scalar(self, node: TreeNode, target_type: str) -> TreeNode:
+        """
+        If node is already the target_type, do nothing.
+        Otherwise cast node to that type, if possible.
+        """
+        node_type = self.infer_type(node)
+        if not node_type:
+            # fallback: cast
+            return CastNode(TypeNode(target_type), node)
+        if node_type == target_type:
+            return node  # no change
+        # if both in our type_ranks => cast
+        if (node_type in self.type_ranks) and (target_type in self.type_ranks):
+            return CastNode(TypeNode(target_type), node)
+        # else error or fallback
+        return CastNode(TypeNode(target_type), node)
+
+def parse_array_type(type_str: str):
+    """
+    Given a type string like 'int[2][3]', return (base_type='int', dimensions=[2,3]).
+    If there are no brackets, return (type_str, []).
+    """
+    base = []
+    dims = []
+    i = 0
+    while i < len(type_str):
+        if type_str[i] == '[':
+            # collect digits up to ']'
+            i += 1
+            size_str = []
+            while i < len(type_str) and type_str[i] != ']':
+                size_str.append(type_str[i])
+                i += 1
+            # skip ']'
+            # parse integer if possible
+            dim_val_str = "".join(size_str).strip()
+            if dim_val_str:  # e.g. '2'
+                dim_val = int(dim_val_str)  # if not int, might raise ValueError
+            else:
+                dim_val = 0  # or treat as unknown
+            dims.append(dim_val)
+        else:
+            base.append(type_str[i])
+        i += 1
+
+    base_type = "".join(base).strip()
+    if base_type.endswith('*'):
+        # If pointer star is possible, handle that if needed
+        # but we'll assume none here. Or parse them carefully.
+        pass
+
+    return base_type, dims
 
 
+def get_array_element_type(full_type: str, index_count: int) -> str:
+    """
+    E.g. full_type = 'int[2][3]', index_count=2 => 'int'
+         full_type = 'float[4]', index_count=1 => 'float'
+    If leftover dims remain, we might return something like 'int[3]' or an error if index_count is too large.
+    """
+    base_type, dims = parse_array_type(full_type)
+
+    if index_count > len(dims):
+        # e.g. we did matrix[0][0][0] with only 2 dims => error
+        # Return something to indicate mismatch
+        return None
+
+    leftover = dims[index_count:]
+    if not leftover:
+        # No more dims => base type
+        return base_type
+    else:
+        # Rebuild a partial type
+        sub = base_type
+        for d in leftover:
+            sub += f"[{d}]"
+        return sub
+def check_array_initializer(
+    arr_node: ArrayNode,
+    base_type: str,
+    dims: list[int],
+    transformer: "CSTtoASTTransformer",
+    line: int,
+    pos: int
+):
+    """
+    Recursively verify that arr_node has the correct number of elements
+    and shape for dims[0], and if dims > 1, each child must be another
+    ArrayNode of shape dims[1..].
+    Also cast leaf elements if needed (e.g. if base_type is 'int', cast them).
+    """
+    if not dims:
+        # If for some reason we have no dims, it's an error in the definition
+        print(f"[ Error ] line {line}, position {pos}: too many elements in initializer for non-array type '{base_type}'.")
+        raise Exception("Initializer shape mismatch")
+
+    # The top dimension count must match the child_nodes length
+    required_size = dims[0]
+    actual_size = len(arr_node.child_nodes)
+    if actual_size != required_size:
+        print(f"[ Error ] line {line}, position {pos}: array dimension mismatch, expected {required_size} but got {actual_size}.")
+        raise Exception("Array dimension mismatch")
+
+    # If dims == 1, then each child is a leaf that should unify with base_type
+    if len(dims) == 1:
+        # cast each child to base_type if needed
+        for i, child in enumerate(arr_node.child_nodes):
+            # child might be an expression node, literal, etc.
+            # unify or cast it to base_type
+            child_type = transformer.infer_type(child)
+            if child_type is not None and (base_type not in transformer.type_ranks or child_type not in transformer.type_ranks):
+                # e.g. pointer mismatch => error
+                # or other type. We'll do a simple approach: if 'int', we cast numeric, else error
+                if base_type in ("int", "float", "char"):
+                    # We'll forcibly cast
+                    arr_node.child_nodes[i] = CastNode(TypeNode(base_type), child)
+                else:
+                    print(f"[ Error ] line {line}, position {pos}: cannot cast initializer element to '{base_type}'.")
+                    raise Exception("Initializer type mismatch")
+            else:
+                # If it's e.g. a float or int, let's do normal unify
+                new_child = transformer.unify_scalar(child, base_type)
+                arr_node.child_nodes[i] = new_child
+    else:
+        # We have multiple dims, so each child must be an ArrayNode
+        sub_dims = dims[1:]
+        for child in arr_node.child_nodes:
+            if not isinstance(child, ArrayNode):
+                print(f"[ Error ] line {line}, position {pos}: initializer expects nested braces but got a scalar expression.")
+                raise Exception("Array dimension mismatch")
+
+            check_array_initializer(child, base_type, sub_dims, transformer, line, pos)
