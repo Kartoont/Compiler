@@ -1,6 +1,9 @@
 grammar Grammar;
 
-start : mainFunction EOF;
+start : includes? mainFunction EOF;
+
+includes
+    : '#include' '<' 'stdio.h' '>' ;
 
 mainFunction : 'int' 'main' '(' ')' '{' statement* '}' ;
 
@@ -9,12 +12,21 @@ statement
     | expr ';' inlineComment?
     | declaration ';' inlineComment?
     | assignment ';' inlineComment?
+    | functionCall ';' inlineComment?
     | standaloneComment
     ;
 
 standaloneComment : SINGLE_LINE_COMMENT | BLOCK_COMMENT;
 
 inlineComment : SINGLE_LINE_COMMENT;
+
+functionCall
+    : 'printf' '(' argumentList ')'               # PrintfCall
+    | 'scanf' '(' argumentList ')'                # ScanfCall
+    ;
+argumentList
+    : expr (',' expr)*
+    ;
 
 // EXPRESSION
 expr
@@ -40,6 +52,7 @@ literal
     : INTEGER
     | FLOAT
     | CHAR
+    | STRING_LITERAL
     ;
 
 
@@ -66,6 +79,12 @@ INTEGER : [0-9]+;
 FLOAT   : [0-9]+ ('.' [0-9]*)?;
 CHAR    : '\'' ( ~['\\] | '\\' . ) '\'';
 ID      : [a-zA-Z_][a-zA-Z0-9_]*;
+
+STRING_LITERAL
+
+    : '"' ( ~["\\] | '\\' . )* '"'
+
+    ;
 
 // Comment support
 SINGLE_LINE_COMMENT : '//' ~[\r\n]* ;

@@ -17,6 +17,15 @@ class GrammarListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by GrammarParser#includes.
+    def enterIncludes(self, ctx:GrammarParser.IncludesContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#includes.
+    def exitIncludes(self, ctx:GrammarParser.IncludesContext):
+        pass
+
+
     # Enter a parse tree produced by GrammarParser#mainFunction.
     def enterMainFunction(self, ctx:GrammarParser.MainFunctionContext):
         pass
@@ -50,6 +59,33 @@ class GrammarListener(ParseTreeListener):
 
     # Exit a parse tree produced by GrammarParser#inlineComment.
     def exitInlineComment(self, ctx:GrammarParser.InlineCommentContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#PrintfCall.
+    def enterPrintfCall(self, ctx:GrammarParser.PrintfCallContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#PrintfCall.
+    def exitPrintfCall(self, ctx:GrammarParser.PrintfCallContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#ScanfCall.
+    def enterScanfCall(self, ctx:GrammarParser.ScanfCallContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#ScanfCall.
+    def exitScanfCall(self, ctx:GrammarParser.ScanfCallContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#argumentList.
+    def enterArgumentList(self, ctx:GrammarParser.ArgumentListContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#argumentList.
+    def exitArgumentList(self, ctx:GrammarParser.ArgumentListContext):
         pass
 
 

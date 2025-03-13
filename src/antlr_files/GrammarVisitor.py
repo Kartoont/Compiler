@@ -14,6 +14,11 @@ class GrammarVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by GrammarParser#includes.
+    def visitIncludes(self, ctx:GrammarParser.IncludesContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by GrammarParser#mainFunction.
     def visitMainFunction(self, ctx:GrammarParser.MainFunctionContext):
         return self.visitChildren(ctx)
@@ -31,6 +36,21 @@ class GrammarVisitor(ParseTreeVisitor):
 
     # Visit a parse tree produced by GrammarParser#inlineComment.
     def visitInlineComment(self, ctx:GrammarParser.InlineCommentContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#PrintfCall.
+    def visitPrintfCall(self, ctx:GrammarParser.PrintfCallContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#ScanfCall.
+    def visitScanfCall(self, ctx:GrammarParser.ScanfCallContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#argumentList.
+    def visitArgumentList(self, ctx:GrammarParser.ArgumentListContext):
         return self.visitChildren(ctx)
 
 
