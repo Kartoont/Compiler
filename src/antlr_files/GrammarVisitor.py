@@ -154,6 +154,16 @@ class GrammarVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by GrammarParser#initList.
+    def visitInitList(self, ctx:GrammarParser.InitListContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#initElement.
+    def visitInitElement(self, ctx:GrammarParser.InitElementContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by GrammarParser#type.
     def visitType(self, ctx:GrammarParser.TypeContext):
         return self.visitChildren(ctx)

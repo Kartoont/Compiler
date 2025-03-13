@@ -269,6 +269,24 @@ class GrammarListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by GrammarParser#initList.
+    def enterInitList(self, ctx:GrammarParser.InitListContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#initList.
+    def exitInitList(self, ctx:GrammarParser.InitListContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#initElement.
+    def enterInitElement(self, ctx:GrammarParser.InitElementContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#initElement.
+    def exitInitElement(self, ctx:GrammarParser.InitElementContext):
+        pass
+
+
     # Enter a parse tree produced by GrammarParser#type.
     def enterType(self, ctx:GrammarParser.TypeContext):
         pass

@@ -10,85 +10,89 @@ else:
 
 def serializedATN():
     return [
-        4,1,48,221,2,0,7,0,2,1,7,1,2,2,7,2,2,3,7,3,2,4,7,4,2,5,7,5,2,6,7,
+        4,1,48,232,2,0,7,0,2,1,7,1,2,2,7,2,2,3,7,3,2,4,7,4,2,5,7,5,2,6,7,
         6,2,7,7,7,2,8,7,8,2,9,7,9,2,10,7,10,2,11,7,11,2,12,7,12,2,13,7,13,
-        2,14,7,14,2,15,7,15,1,0,3,0,34,8,0,1,0,1,0,1,0,1,1,1,1,1,1,1,1,1,
-        1,1,2,1,2,1,2,1,2,1,2,1,2,5,2,50,8,2,10,2,12,2,53,9,2,1,2,1,2,1,
-        3,1,3,1,3,3,3,60,8,3,1,3,1,3,1,3,3,3,65,8,3,1,3,1,3,1,3,3,3,70,8,
-        3,1,3,1,3,1,3,3,3,75,8,3,1,3,1,3,1,3,3,3,80,8,3,1,3,3,3,83,8,3,1,
-        4,1,4,1,5,1,5,1,6,1,6,1,6,1,6,1,6,1,6,1,6,1,6,1,6,1,6,3,6,99,8,6,
-        1,7,1,7,1,7,5,7,104,8,7,10,7,12,7,107,9,7,1,8,1,8,1,8,1,8,1,8,1,
+        2,14,7,14,2,15,7,15,2,16,7,16,2,17,7,17,1,0,3,0,38,8,0,1,0,1,0,1,
+        0,1,1,1,1,1,1,1,1,1,1,1,2,1,2,1,2,1,2,1,2,1,2,5,2,54,8,2,10,2,12,
+        2,57,9,2,1,2,1,2,1,3,1,3,1,3,3,3,64,8,3,1,3,1,3,1,3,3,3,69,8,3,1,
+        3,1,3,1,3,3,3,74,8,3,1,3,1,3,1,3,3,3,79,8,3,1,3,1,3,1,3,3,3,84,8,
+        3,1,3,3,3,87,8,3,1,4,1,4,1,5,1,5,1,6,1,6,1,6,1,6,1,6,1,6,1,6,1,6,
+        1,6,1,6,3,6,103,8,6,1,7,1,7,1,7,5,7,108,8,7,10,7,12,7,111,9,7,1,
         8,1,8,1,8,1,8,1,8,1,8,1,8,1,8,1,8,1,8,1,8,1,8,1,8,1,8,1,8,1,8,1,
-        8,3,8,131,8,8,1,8,1,8,1,8,1,8,1,8,1,8,1,8,1,8,1,8,1,8,1,8,1,8,1,
-        8,1,8,1,8,1,8,1,8,1,8,1,8,1,8,1,8,1,8,5,8,155,8,8,10,8,12,8,158,
-        9,8,1,9,1,9,1,10,3,10,163,8,10,1,10,1,10,1,10,1,10,3,10,169,8,10,
-        1,10,5,10,172,8,10,10,10,12,10,175,9,10,1,11,1,11,1,11,1,11,3,11,
-        181,8,11,1,12,1,12,1,12,1,12,5,12,187,8,12,10,12,12,12,190,9,12,
-        1,12,1,12,1,13,1,13,5,13,196,8,13,10,13,12,13,199,9,13,1,14,1,14,
-        1,15,1,15,1,15,1,15,1,15,5,15,208,8,15,10,15,12,15,211,9,15,1,15,
-        1,15,1,15,1,15,1,15,1,15,3,15,219,8,15,1,15,0,1,16,16,0,2,4,6,8,
-        10,12,14,16,18,20,22,24,26,28,30,0,11,1,0,46,47,1,0,30,31,2,0,17,
+        8,1,8,1,8,1,8,1,8,1,8,3,8,135,8,8,1,8,1,8,1,8,1,8,1,8,1,8,1,8,1,
+        8,1,8,1,8,1,8,1,8,1,8,1,8,1,8,1,8,1,8,1,8,1,8,1,8,1,8,1,8,5,8,159,
+        8,8,10,8,12,8,162,9,8,1,9,1,9,1,10,3,10,167,8,10,1,10,1,10,1,10,
+        1,10,3,10,173,8,10,1,10,5,10,176,8,10,10,10,12,10,179,9,10,1,11,
+        1,11,1,11,1,11,3,11,185,8,11,1,12,1,12,3,12,189,8,12,1,12,1,12,1,
+        13,1,13,1,13,5,13,196,8,13,10,13,12,13,199,9,13,1,14,1,14,3,14,203,
+        8,14,1,15,1,15,5,15,207,8,15,10,15,12,15,210,9,15,1,16,1,16,1,17,
+        1,17,1,17,1,17,1,17,5,17,219,8,17,10,17,12,17,222,9,17,1,17,1,17,
+        1,17,1,17,1,17,1,17,3,17,230,8,17,1,17,0,1,16,18,0,2,4,6,8,10,12,
+        14,16,18,20,22,24,26,28,30,32,34,0,11,1,0,46,47,1,0,30,31,2,0,17,
         18,32,33,2,0,15,16,40,40,1,0,17,18,1,0,19,20,1,0,21,23,3,0,2,2,4,
-        4,24,27,1,0,28,29,2,0,41,43,45,45,2,0,5,5,37,38,241,0,33,1,0,0,0,
-        2,38,1,0,0,0,4,43,1,0,0,0,6,82,1,0,0,0,8,84,1,0,0,0,10,86,1,0,0,
-        0,12,98,1,0,0,0,14,100,1,0,0,0,16,130,1,0,0,0,18,159,1,0,0,0,20,
-        162,1,0,0,0,22,176,1,0,0,0,24,182,1,0,0,0,26,193,1,0,0,0,28,200,
-        1,0,0,0,30,218,1,0,0,0,32,34,3,2,1,0,33,32,1,0,0,0,33,34,1,0,0,0,
-        34,35,1,0,0,0,35,36,3,4,2,0,36,37,5,0,0,1,37,1,1,0,0,0,38,39,5,1,
-        0,0,39,40,5,2,0,0,40,41,5,3,0,0,41,42,5,4,0,0,42,3,1,0,0,0,43,44,
-        5,5,0,0,44,45,5,6,0,0,45,46,5,7,0,0,46,47,5,8,0,0,47,51,5,9,0,0,
-        48,50,3,6,3,0,49,48,1,0,0,0,50,53,1,0,0,0,51,49,1,0,0,0,51,52,1,
-        0,0,0,52,54,1,0,0,0,53,51,1,0,0,0,54,55,5,10,0,0,55,5,1,0,0,0,56,
-        57,3,22,11,0,57,59,5,11,0,0,58,60,3,10,5,0,59,58,1,0,0,0,59,60,1,
-        0,0,0,60,83,1,0,0,0,61,62,3,16,8,0,62,64,5,11,0,0,63,65,3,10,5,0,
-        64,63,1,0,0,0,64,65,1,0,0,0,65,83,1,0,0,0,66,67,3,20,10,0,67,69,
-        5,11,0,0,68,70,3,10,5,0,69,68,1,0,0,0,69,70,1,0,0,0,70,83,1,0,0,
-        0,71,72,3,30,15,0,72,74,5,11,0,0,73,75,3,10,5,0,74,73,1,0,0,0,74,
-        75,1,0,0,0,75,83,1,0,0,0,76,77,3,12,6,0,77,79,5,11,0,0,78,80,3,10,
-        5,0,79,78,1,0,0,0,79,80,1,0,0,0,80,83,1,0,0,0,81,83,3,8,4,0,82,56,
-        1,0,0,0,82,61,1,0,0,0,82,66,1,0,0,0,82,71,1,0,0,0,82,76,1,0,0,0,
-        82,81,1,0,0,0,83,7,1,0,0,0,84,85,7,0,0,0,85,9,1,0,0,0,86,87,5,46,
-        0,0,87,11,1,0,0,0,88,89,5,12,0,0,89,90,5,7,0,0,90,91,3,14,7,0,91,
-        92,5,8,0,0,92,99,1,0,0,0,93,94,5,13,0,0,94,95,5,7,0,0,95,96,3,14,
-        7,0,96,97,5,8,0,0,97,99,1,0,0,0,98,88,1,0,0,0,98,93,1,0,0,0,99,13,
-        1,0,0,0,100,105,3,16,8,0,101,102,5,14,0,0,102,104,3,16,8,0,103,101,
-        1,0,0,0,104,107,1,0,0,0,105,103,1,0,0,0,105,106,1,0,0,0,106,15,1,
-        0,0,0,107,105,1,0,0,0,108,109,6,8,-1,0,109,110,7,1,0,0,110,131,5,
-        44,0,0,111,112,5,44,0,0,112,131,7,1,0,0,113,114,7,2,0,0,114,131,
-        3,16,8,7,115,116,5,7,0,0,116,117,3,16,8,0,117,118,5,8,0,0,118,131,
-        1,0,0,0,119,120,5,7,0,0,120,121,3,26,13,0,121,122,5,8,0,0,122,123,
-        3,16,8,5,123,131,1,0,0,0,124,125,5,21,0,0,125,131,5,44,0,0,126,127,
-        5,40,0,0,127,131,5,44,0,0,128,131,3,18,9,0,129,131,5,44,0,0,130,
-        108,1,0,0,0,130,111,1,0,0,0,130,113,1,0,0,0,130,115,1,0,0,0,130,
-        119,1,0,0,0,130,124,1,0,0,0,130,126,1,0,0,0,130,128,1,0,0,0,130,
-        129,1,0,0,0,131,156,1,0,0,0,132,133,10,16,0,0,133,134,5,40,0,0,134,
-        135,5,40,0,0,135,155,3,16,8,17,136,137,10,15,0,0,137,138,7,3,0,0,
-        138,155,3,16,8,16,139,140,10,14,0,0,140,141,7,4,0,0,141,155,3,16,
-        8,15,142,143,10,13,0,0,143,144,7,5,0,0,144,155,3,16,8,14,145,146,
-        10,12,0,0,146,147,7,6,0,0,147,155,3,16,8,13,148,149,10,11,0,0,149,
-        150,7,7,0,0,150,155,3,16,8,12,151,152,10,10,0,0,152,153,7,8,0,0,
-        153,155,3,16,8,11,154,132,1,0,0,0,154,136,1,0,0,0,154,139,1,0,0,
-        0,154,142,1,0,0,0,154,145,1,0,0,0,154,148,1,0,0,0,154,151,1,0,0,
-        0,155,158,1,0,0,0,156,154,1,0,0,0,156,157,1,0,0,0,157,17,1,0,0,0,
-        158,156,1,0,0,0,159,160,7,9,0,0,160,19,1,0,0,0,161,163,3,28,14,0,
-        162,161,1,0,0,0,162,163,1,0,0,0,163,164,1,0,0,0,164,165,3,26,13,
-        0,165,173,5,44,0,0,166,168,5,34,0,0,167,169,3,16,8,0,168,167,1,0,
-        0,0,168,169,1,0,0,0,169,170,1,0,0,0,170,172,5,35,0,0,171,166,1,0,
-        0,0,172,175,1,0,0,0,173,171,1,0,0,0,173,174,1,0,0,0,174,21,1,0,0,
-        0,175,173,1,0,0,0,176,177,3,20,10,0,177,180,5,36,0,0,178,181,3,16,
-        8,0,179,181,3,24,12,0,180,178,1,0,0,0,180,179,1,0,0,0,181,23,1,0,
-        0,0,182,183,5,9,0,0,183,188,3,16,8,0,184,185,5,14,0,0,185,187,3,
-        16,8,0,186,184,1,0,0,0,187,190,1,0,0,0,188,186,1,0,0,0,188,189,1,
-        0,0,0,189,191,1,0,0,0,190,188,1,0,0,0,191,192,5,10,0,0,192,25,1,
-        0,0,0,193,197,7,10,0,0,194,196,5,40,0,0,195,194,1,0,0,0,196,199,
-        1,0,0,0,197,195,1,0,0,0,197,198,1,0,0,0,198,27,1,0,0,0,199,197,1,
-        0,0,0,200,201,5,39,0,0,201,29,1,0,0,0,202,209,5,44,0,0,203,204,5,
-        34,0,0,204,205,3,16,8,0,205,206,5,35,0,0,206,208,1,0,0,0,207,203,
-        1,0,0,0,208,211,1,0,0,0,209,207,1,0,0,0,209,210,1,0,0,0,210,212,
-        1,0,0,0,211,209,1,0,0,0,212,213,5,36,0,0,213,219,3,16,8,0,214,215,
-        5,40,0,0,215,216,5,44,0,0,216,217,5,36,0,0,217,219,3,16,8,0,218,
-        202,1,0,0,0,218,214,1,0,0,0,219,31,1,0,0,0,21,33,51,59,64,69,74,
-        79,82,98,105,130,154,156,162,168,173,180,188,197,209,218
+        4,24,27,1,0,28,29,2,0,41,43,45,45,2,0,5,5,37,38,252,0,37,1,0,0,0,
+        2,42,1,0,0,0,4,47,1,0,0,0,6,86,1,0,0,0,8,88,1,0,0,0,10,90,1,0,0,
+        0,12,102,1,0,0,0,14,104,1,0,0,0,16,134,1,0,0,0,18,163,1,0,0,0,20,
+        166,1,0,0,0,22,180,1,0,0,0,24,186,1,0,0,0,26,192,1,0,0,0,28,202,
+        1,0,0,0,30,204,1,0,0,0,32,211,1,0,0,0,34,229,1,0,0,0,36,38,3,2,1,
+        0,37,36,1,0,0,0,37,38,1,0,0,0,38,39,1,0,0,0,39,40,3,4,2,0,40,41,
+        5,0,0,1,41,1,1,0,0,0,42,43,5,1,0,0,43,44,5,2,0,0,44,45,5,3,0,0,45,
+        46,5,4,0,0,46,3,1,0,0,0,47,48,5,5,0,0,48,49,5,6,0,0,49,50,5,7,0,
+        0,50,51,5,8,0,0,51,55,5,9,0,0,52,54,3,6,3,0,53,52,1,0,0,0,54,57,
+        1,0,0,0,55,53,1,0,0,0,55,56,1,0,0,0,56,58,1,0,0,0,57,55,1,0,0,0,
+        58,59,5,10,0,0,59,5,1,0,0,0,60,61,3,22,11,0,61,63,5,11,0,0,62,64,
+        3,10,5,0,63,62,1,0,0,0,63,64,1,0,0,0,64,87,1,0,0,0,65,66,3,16,8,
+        0,66,68,5,11,0,0,67,69,3,10,5,0,68,67,1,0,0,0,68,69,1,0,0,0,69,87,
+        1,0,0,0,70,71,3,20,10,0,71,73,5,11,0,0,72,74,3,10,5,0,73,72,1,0,
+        0,0,73,74,1,0,0,0,74,87,1,0,0,0,75,76,3,34,17,0,76,78,5,11,0,0,77,
+        79,3,10,5,0,78,77,1,0,0,0,78,79,1,0,0,0,79,87,1,0,0,0,80,81,3,12,
+        6,0,81,83,5,11,0,0,82,84,3,10,5,0,83,82,1,0,0,0,83,84,1,0,0,0,84,
+        87,1,0,0,0,85,87,3,8,4,0,86,60,1,0,0,0,86,65,1,0,0,0,86,70,1,0,0,
+        0,86,75,1,0,0,0,86,80,1,0,0,0,86,85,1,0,0,0,87,7,1,0,0,0,88,89,7,
+        0,0,0,89,9,1,0,0,0,90,91,5,46,0,0,91,11,1,0,0,0,92,93,5,12,0,0,93,
+        94,5,7,0,0,94,95,3,14,7,0,95,96,5,8,0,0,96,103,1,0,0,0,97,98,5,13,
+        0,0,98,99,5,7,0,0,99,100,3,14,7,0,100,101,5,8,0,0,101,103,1,0,0,
+        0,102,92,1,0,0,0,102,97,1,0,0,0,103,13,1,0,0,0,104,109,3,16,8,0,
+        105,106,5,14,0,0,106,108,3,16,8,0,107,105,1,0,0,0,108,111,1,0,0,
+        0,109,107,1,0,0,0,109,110,1,0,0,0,110,15,1,0,0,0,111,109,1,0,0,0,
+        112,113,6,8,-1,0,113,114,7,1,0,0,114,135,5,44,0,0,115,116,5,44,0,
+        0,116,135,7,1,0,0,117,118,7,2,0,0,118,135,3,16,8,7,119,120,5,7,0,
+        0,120,121,3,16,8,0,121,122,5,8,0,0,122,135,1,0,0,0,123,124,5,7,0,
+        0,124,125,3,30,15,0,125,126,5,8,0,0,126,127,3,16,8,5,127,135,1,0,
+        0,0,128,129,5,21,0,0,129,135,5,44,0,0,130,131,5,40,0,0,131,135,5,
+        44,0,0,132,135,3,18,9,0,133,135,5,44,0,0,134,112,1,0,0,0,134,115,
+        1,0,0,0,134,117,1,0,0,0,134,119,1,0,0,0,134,123,1,0,0,0,134,128,
+        1,0,0,0,134,130,1,0,0,0,134,132,1,0,0,0,134,133,1,0,0,0,135,160,
+        1,0,0,0,136,137,10,16,0,0,137,138,5,40,0,0,138,139,5,40,0,0,139,
+        159,3,16,8,17,140,141,10,15,0,0,141,142,7,3,0,0,142,159,3,16,8,16,
+        143,144,10,14,0,0,144,145,7,4,0,0,145,159,3,16,8,15,146,147,10,13,
+        0,0,147,148,7,5,0,0,148,159,3,16,8,14,149,150,10,12,0,0,150,151,
+        7,6,0,0,151,159,3,16,8,13,152,153,10,11,0,0,153,154,7,7,0,0,154,
+        159,3,16,8,12,155,156,10,10,0,0,156,157,7,8,0,0,157,159,3,16,8,11,
+        158,136,1,0,0,0,158,140,1,0,0,0,158,143,1,0,0,0,158,146,1,0,0,0,
+        158,149,1,0,0,0,158,152,1,0,0,0,158,155,1,0,0,0,159,162,1,0,0,0,
+        160,158,1,0,0,0,160,161,1,0,0,0,161,17,1,0,0,0,162,160,1,0,0,0,163,
+        164,7,9,0,0,164,19,1,0,0,0,165,167,3,32,16,0,166,165,1,0,0,0,166,
+        167,1,0,0,0,167,168,1,0,0,0,168,169,3,30,15,0,169,177,5,44,0,0,170,
+        172,5,34,0,0,171,173,3,16,8,0,172,171,1,0,0,0,172,173,1,0,0,0,173,
+        174,1,0,0,0,174,176,5,35,0,0,175,170,1,0,0,0,176,179,1,0,0,0,177,
+        175,1,0,0,0,177,178,1,0,0,0,178,21,1,0,0,0,179,177,1,0,0,0,180,181,
+        3,20,10,0,181,184,5,36,0,0,182,185,3,16,8,0,183,185,3,24,12,0,184,
+        182,1,0,0,0,184,183,1,0,0,0,185,23,1,0,0,0,186,188,5,9,0,0,187,189,
+        3,26,13,0,188,187,1,0,0,0,188,189,1,0,0,0,189,190,1,0,0,0,190,191,
+        5,10,0,0,191,25,1,0,0,0,192,197,3,28,14,0,193,194,5,14,0,0,194,196,
+        3,28,14,0,195,193,1,0,0,0,196,199,1,0,0,0,197,195,1,0,0,0,197,198,
+        1,0,0,0,198,27,1,0,0,0,199,197,1,0,0,0,200,203,3,16,8,0,201,203,
+        3,24,12,0,202,200,1,0,0,0,202,201,1,0,0,0,203,29,1,0,0,0,204,208,
+        7,10,0,0,205,207,5,40,0,0,206,205,1,0,0,0,207,210,1,0,0,0,208,206,
+        1,0,0,0,208,209,1,0,0,0,209,31,1,0,0,0,210,208,1,0,0,0,211,212,5,
+        39,0,0,212,33,1,0,0,0,213,220,5,44,0,0,214,215,5,34,0,0,215,216,
+        3,16,8,0,216,217,5,35,0,0,217,219,1,0,0,0,218,214,1,0,0,0,219,222,
+        1,0,0,0,220,218,1,0,0,0,220,221,1,0,0,0,221,223,1,0,0,0,222,220,
+        1,0,0,0,223,224,5,36,0,0,224,230,3,16,8,0,225,226,5,40,0,0,226,227,
+        5,44,0,0,227,228,5,36,0,0,228,230,3,16,8,0,229,213,1,0,0,0,229,225,
+        1,0,0,0,230,35,1,0,0,0,23,37,55,63,68,73,78,83,86,102,109,134,158,
+        160,166,172,177,184,188,197,202,208,220,229
     ]
 
 class GrammarParser ( Parser ):
@@ -135,14 +139,16 @@ class GrammarParser ( Parser ):
     RULE_declaration = 10
     RULE_definition = 11
     RULE_initializer = 12
-    RULE_type = 13
-    RULE_const = 14
-    RULE_assignment = 15
+    RULE_initList = 13
+    RULE_initElement = 14
+    RULE_type = 15
+    RULE_const = 16
+    RULE_assignment = 17
 
     ruleNames =  [ "start", "includes", "mainFunction", "statement", "standaloneComment", 
                    "inlineComment", "functionCall", "argumentList", "expr", 
                    "literal", "declaration", "definition", "initializer", 
-                   "type", "const", "assignment" ]
+                   "initList", "initElement", "type", "const", "assignment" ]
 
     EOF = Token.EOF
     T__0=1
@@ -248,17 +254,17 @@ class GrammarParser ( Parser ):
         self._la = 0 # Token type
         try:
             self.enterOuterAlt(localctx, 1)
-            self.state = 33
+            self.state = 37
             self._errHandler.sync(self)
             _la = self._input.LA(1)
             if _la==1:
-                self.state = 32
+                self.state = 36
                 self.includes()
 
 
-            self.state = 35
+            self.state = 39
             self.mainFunction()
-            self.state = 36
+            self.state = 40
             self.match(GrammarParser.EOF)
         except RecognitionException as re:
             localctx.exception = re
@@ -303,13 +309,13 @@ class GrammarParser ( Parser ):
         self.enterRule(localctx, 2, self.RULE_includes)
         try:
             self.enterOuterAlt(localctx, 1)
-            self.state = 38
+            self.state = 42
             self.match(GrammarParser.T__0)
-            self.state = 39
+            self.state = 43
             self.match(GrammarParser.T__1)
-            self.state = 40
+            self.state = 44
             self.match(GrammarParser.T__2)
-            self.state = 41
+            self.state = 45
             self.match(GrammarParser.T__3)
         except RecognitionException as re:
             localctx.exception = re
@@ -361,27 +367,27 @@ class GrammarParser ( Parser ):
         self._la = 0 # Token type
         try:
             self.enterOuterAlt(localctx, 1)
-            self.state = 43
-            self.match(GrammarParser.T__4)
-            self.state = 44
-            self.match(GrammarParser.T__5)
-            self.state = 45
-            self.match(GrammarParser.T__6)
-            self.state = 46
-            self.match(GrammarParser.T__7)
             self.state = 47
-            self.match(GrammarParser.T__8)
+            self.match(GrammarParser.T__4)
+            self.state = 48
+            self.match(GrammarParser.T__5)
+            self.state = 49
+            self.match(GrammarParser.T__6)
+            self.state = 50
+            self.match(GrammarParser.T__7)
             self.state = 51
+            self.match(GrammarParser.T__8)
+            self.state = 55
             self._errHandler.sync(self)
             _la = self._input.LA(1)
             while (((_la) & ~0x3f) == 0 and ((1 << _la) & 281353646387360) != 0):
-                self.state = 48
+                self.state = 52
                 self.statement()
-                self.state = 53
+                self.state = 57
                 self._errHandler.sync(self)
                 _la = self._input.LA(1)
 
-            self.state = 54
+            self.state = 58
             self.match(GrammarParser.T__9)
         except RecognitionException as re:
             localctx.exception = re
@@ -452,20 +458,20 @@ class GrammarParser ( Parser ):
         localctx = GrammarParser.StatementContext(self, self._ctx, self.state)
         self.enterRule(localctx, 6, self.RULE_statement)
         try:
-            self.state = 82
+            self.state = 86
             self._errHandler.sync(self)
             la_ = self._interp.adaptivePredict(self._input,7,self._ctx)
             if la_ == 1:
                 self.enterOuterAlt(localctx, 1)
-                self.state = 56
+                self.state = 60
                 self.definition()
-                self.state = 57
+                self.state = 61
                 self.match(GrammarParser.T__10)
-                self.state = 59
+                self.state = 63
                 self._errHandler.sync(self)
                 la_ = self._interp.adaptivePredict(self._input,2,self._ctx)
                 if la_ == 1:
-                    self.state = 58
+                    self.state = 62
                     self.inlineComment()
 
 
@@ -473,15 +479,15 @@ class GrammarParser ( Parser ):
 
             elif la_ == 2:
                 self.enterOuterAlt(localctx, 2)
-                self.state = 61
+                self.state = 65
                 self.expr(0)
-                self.state = 62
+                self.state = 66
                 self.match(GrammarParser.T__10)
-                self.state = 64
+                self.state = 68
                 self._errHandler.sync(self)
                 la_ = self._interp.adaptivePredict(self._input,3,self._ctx)
                 if la_ == 1:
-                    self.state = 63
+                    self.state = 67
                     self.inlineComment()
 
 
@@ -489,15 +495,15 @@ class GrammarParser ( Parser ):
 
             elif la_ == 3:
                 self.enterOuterAlt(localctx, 3)
-                self.state = 66
+                self.state = 70
                 self.declaration()
-                self.state = 67
+                self.state = 71
                 self.match(GrammarParser.T__10)
-                self.state = 69
+                self.state = 73
                 self._errHandler.sync(self)
                 la_ = self._interp.adaptivePredict(self._input,4,self._ctx)
                 if la_ == 1:
-                    self.state = 68
+                    self.state = 72
                     self.inlineComment()
 
 
@@ -505,15 +511,15 @@ class GrammarParser ( Parser ):
 
             elif la_ == 4:
                 self.enterOuterAlt(localctx, 4)
-                self.state = 71
+                self.state = 75
                 self.assignment()
-                self.state = 72
+                self.state = 76
                 self.match(GrammarParser.T__10)
-                self.state = 74
+                self.state = 78
                 self._errHandler.sync(self)
                 la_ = self._interp.adaptivePredict(self._input,5,self._ctx)
                 if la_ == 1:
-                    self.state = 73
+                    self.state = 77
                     self.inlineComment()
 
 
@@ -521,15 +527,15 @@ class GrammarParser ( Parser ):
 
             elif la_ == 5:
                 self.enterOuterAlt(localctx, 5)
-                self.state = 76
+                self.state = 80
                 self.functionCall()
-                self.state = 77
+                self.state = 81
                 self.match(GrammarParser.T__10)
-                self.state = 79
+                self.state = 83
                 self._errHandler.sync(self)
                 la_ = self._interp.adaptivePredict(self._input,6,self._ctx)
                 if la_ == 1:
-                    self.state = 78
+                    self.state = 82
                     self.inlineComment()
 
 
@@ -537,7 +543,7 @@ class GrammarParser ( Parser ):
 
             elif la_ == 6:
                 self.enterOuterAlt(localctx, 6)
-                self.state = 81
+                self.state = 85
                 self.standaloneComment()
                 pass
 
@@ -591,7 +597,7 @@ class GrammarParser ( Parser ):
         self._la = 0 # Token type
         try:
             self.enterOuterAlt(localctx, 1)
-            self.state = 84
+            self.state = 88
             _la = self._input.LA(1)
             if not(_la==46 or _la==47):
                 self._errHandler.recoverInline(self)
@@ -643,7 +649,7 @@ class GrammarParser ( Parser ):
         self.enterRule(localctx, 10, self.RULE_inlineComment)
         try:
             self.enterOuterAlt(localctx, 1)
-            self.state = 86
+            self.state = 90
             self.match(GrammarParser.SINGLE_LINE_COMMENT)
         except RecognitionException as re:
             localctx.exception = re
@@ -727,31 +733,31 @@ class GrammarParser ( Parser ):
         localctx = GrammarParser.FunctionCallContext(self, self._ctx, self.state)
         self.enterRule(localctx, 12, self.RULE_functionCall)
         try:
-            self.state = 98
+            self.state = 102
             self._errHandler.sync(self)
             token = self._input.LA(1)
             if token in [12]:
                 localctx = GrammarParser.PrintfCallContext(self, localctx)
                 self.enterOuterAlt(localctx, 1)
-                self.state = 88
+                self.state = 92
                 self.match(GrammarParser.T__11)
-                self.state = 89
+                self.state = 93
                 self.match(GrammarParser.T__6)
-                self.state = 90
+                self.state = 94
                 self.argumentList()
-                self.state = 91
+                self.state = 95
                 self.match(GrammarParser.T__7)
                 pass
             elif token in [13]:
                 localctx = GrammarParser.ScanfCallContext(self, localctx)
                 self.enterOuterAlt(localctx, 2)
-                self.state = 93
+                self.state = 97
                 self.match(GrammarParser.T__12)
-                self.state = 94
+                self.state = 98
                 self.match(GrammarParser.T__6)
-                self.state = 95
+                self.state = 99
                 self.argumentList()
-                self.state = 96
+                self.state = 100
                 self.match(GrammarParser.T__7)
                 pass
             else:
@@ -807,17 +813,17 @@ class GrammarParser ( Parser ):
         self._la = 0 # Token type
         try:
             self.enterOuterAlt(localctx, 1)
-            self.state = 100
+            self.state = 104
             self.expr(0)
-            self.state = 105
+            self.state = 109
             self._errHandler.sync(self)
             _la = self._input.LA(1)
             while _la==14:
-                self.state = 101
+                self.state = 105
                 self.match(GrammarParser.T__13)
-                self.state = 102
+                self.state = 106
                 self.expr(0)
-                self.state = 107
+                self.state = 111
                 self._errHandler.sync(self)
                 _la = self._input.LA(1)
 
@@ -1285,7 +1291,7 @@ class GrammarParser ( Parser ):
         self._la = 0 # Token type
         try:
             self.enterOuterAlt(localctx, 1)
-            self.state = 130
+            self.state = 134
             self._errHandler.sync(self)
             la_ = self._interp.adaptivePredict(self._input,10,self._ctx)
             if la_ == 1:
@@ -1293,14 +1299,14 @@ class GrammarParser ( Parser ):
                 self._ctx = localctx
                 _prevctx = localctx
 
-                self.state = 109
+                self.state = 113
                 _la = self._input.LA(1)
                 if not(_la==30 or _la==31):
                     self._errHandler.recoverInline(self)
                 else:
                     self._errHandler.reportMatch(self)
                     self.consume()
-                self.state = 110
+                self.state = 114
                 self.match(GrammarParser.ID)
                 pass
 
@@ -1308,9 +1314,9 @@ class GrammarParser ( Parser ):
                 localctx = GrammarParser.PostfixIncDecContext(self, localctx)
                 self._ctx = localctx
                 _prevctx = localctx
-                self.state = 111
+                self.state = 115
                 self.match(GrammarParser.ID)
-                self.state = 112
+                self.state = 116
                 _la = self._input.LA(1)
                 if not(_la==30 or _la==31):
                     self._errHandler.recoverInline(self)
@@ -1323,14 +1329,14 @@ class GrammarParser ( Parser ):
                 localctx = GrammarParser.UnaryContext(self, localctx)
                 self._ctx = localctx
                 _prevctx = localctx
-                self.state = 113
+                self.state = 117
                 _la = self._input.LA(1)
                 if not((((_la) & ~0x3f) == 0 and ((1 << _la) & 12885295104) != 0)):
                     self._errHandler.recoverInline(self)
                 else:
                     self._errHandler.reportMatch(self)
                     self.consume()
-                self.state = 114
+                self.state = 118
                 self.expr(7)
                 pass
 
@@ -1338,11 +1344,11 @@ class GrammarParser ( Parser ):
                 localctx = GrammarParser.ParensContext(self, localctx)
                 self._ctx = localctx
                 _prevctx = localctx
-                self.state = 115
+                self.state = 119
                 self.match(GrammarParser.T__6)
-                self.state = 116
+                self.state = 120
                 self.expr(0)
-                self.state = 117
+                self.state = 121
                 self.match(GrammarParser.T__7)
                 pass
 
@@ -1350,13 +1356,13 @@ class GrammarParser ( Parser ):
                 localctx = GrammarParser.CastContext(self, localctx)
                 self._ctx = localctx
                 _prevctx = localctx
-                self.state = 119
+                self.state = 123
                 self.match(GrammarParser.T__6)
-                self.state = 120
+                self.state = 124
                 self.type_()
-                self.state = 121
+                self.state = 125
                 self.match(GrammarParser.T__7)
-                self.state = 122
+                self.state = 126
                 self.expr(5)
                 pass
 
@@ -1364,9 +1370,9 @@ class GrammarParser ( Parser ):
                 localctx = GrammarParser.AddressOfContext(self, localctx)
                 self._ctx = localctx
                 _prevctx = localctx
-                self.state = 124
+                self.state = 128
                 self.match(GrammarParser.T__20)
-                self.state = 125
+                self.state = 129
                 self.match(GrammarParser.ID)
                 pass
 
@@ -1374,9 +1380,9 @@ class GrammarParser ( Parser ):
                 localctx = GrammarParser.DerefenceOfContext(self, localctx)
                 self._ctx = localctx
                 _prevctx = localctx
-                self.state = 126
+                self.state = 130
                 self.match(GrammarParser.STAR)
-                self.state = 127
+                self.state = 131
                 self.match(GrammarParser.ID)
                 pass
 
@@ -1384,7 +1390,7 @@ class GrammarParser ( Parser ):
                 localctx = GrammarParser.LiteralSupportContext(self, localctx)
                 self._ctx = localctx
                 _prevctx = localctx
-                self.state = 128
+                self.state = 132
                 self.literal()
                 pass
 
@@ -1392,13 +1398,13 @@ class GrammarParser ( Parser ):
                 localctx = GrammarParser.IdentifierContext(self, localctx)
                 self._ctx = localctx
                 _prevctx = localctx
-                self.state = 129
+                self.state = 133
                 self.match(GrammarParser.ID)
                 pass
 
 
             self._ctx.stop = self._input.LT(-1)
-            self.state = 156
+            self.state = 160
             self._errHandler.sync(self)
             _alt = self._interp.adaptivePredict(self._input,12,self._ctx)
             while _alt!=2 and _alt!=ATN.INVALID_ALT_NUMBER:
@@ -1406,134 +1412,134 @@ class GrammarParser ( Parser ):
                     if self._parseListeners is not None:
                         self.triggerExitRuleEvent()
                     _prevctx = localctx
-                    self.state = 154
+                    self.state = 158
                     self._errHandler.sync(self)
                     la_ = self._interp.adaptivePredict(self._input,11,self._ctx)
                     if la_ == 1:
                         localctx = GrammarParser.PowerContext(self, GrammarParser.ExprContext(self, _parentctx, _parentState))
                         self.pushNewRecursionContext(localctx, _startState, self.RULE_expr)
-                        self.state = 132
+                        self.state = 136
                         if not self.precpred(self._ctx, 16):
                             from antlr4.error.Errors import FailedPredicateException
                             raise FailedPredicateException(self, "self.precpred(self._ctx, 16)")
-                        self.state = 133
+                        self.state = 137
                         self.match(GrammarParser.STAR)
-                        self.state = 134
+                        self.state = 138
                         self.match(GrammarParser.STAR)
-                        self.state = 135
+                        self.state = 139
                         self.expr(17)
                         pass
 
                     elif la_ == 2:
                         localctx = GrammarParser.MulDivContext(self, GrammarParser.ExprContext(self, _parentctx, _parentState))
                         self.pushNewRecursionContext(localctx, _startState, self.RULE_expr)
-                        self.state = 136
+                        self.state = 140
                         if not self.precpred(self._ctx, 15):
                             from antlr4.error.Errors import FailedPredicateException
                             raise FailedPredicateException(self, "self.precpred(self._ctx, 15)")
-                        self.state = 137
+                        self.state = 141
                         _la = self._input.LA(1)
                         if not((((_la) & ~0x3f) == 0 and ((1 << _la) & 1099511726080) != 0)):
                             self._errHandler.recoverInline(self)
                         else:
                             self._errHandler.reportMatch(self)
                             self.consume()
-                        self.state = 138
+                        self.state = 142
                         self.expr(16)
                         pass
 
                     elif la_ == 3:
                         localctx = GrammarParser.AddSubContext(self, GrammarParser.ExprContext(self, _parentctx, _parentState))
                         self.pushNewRecursionContext(localctx, _startState, self.RULE_expr)
-                        self.state = 139
+                        self.state = 143
                         if not self.precpred(self._ctx, 14):
                             from antlr4.error.Errors import FailedPredicateException
                             raise FailedPredicateException(self, "self.precpred(self._ctx, 14)")
-                        self.state = 140
+                        self.state = 144
                         _la = self._input.LA(1)
                         if not(_la==17 or _la==18):
                             self._errHandler.recoverInline(self)
                         else:
                             self._errHandler.reportMatch(self)
                             self.consume()
-                        self.state = 141
+                        self.state = 145
                         self.expr(15)
                         pass
 
                     elif la_ == 4:
                         localctx = GrammarParser.ShiftContext(self, GrammarParser.ExprContext(self, _parentctx, _parentState))
                         self.pushNewRecursionContext(localctx, _startState, self.RULE_expr)
-                        self.state = 142
+                        self.state = 146
                         if not self.precpred(self._ctx, 13):
                             from antlr4.error.Errors import FailedPredicateException
                             raise FailedPredicateException(self, "self.precpred(self._ctx, 13)")
-                        self.state = 143
+                        self.state = 147
                         _la = self._input.LA(1)
                         if not(_la==19 or _la==20):
                             self._errHandler.recoverInline(self)
                         else:
                             self._errHandler.reportMatch(self)
                             self.consume()
-                        self.state = 144
+                        self.state = 148
                         self.expr(14)
                         pass
 
                     elif la_ == 5:
                         localctx = GrammarParser.BitwiseContext(self, GrammarParser.ExprContext(self, _parentctx, _parentState))
                         self.pushNewRecursionContext(localctx, _startState, self.RULE_expr)
-                        self.state = 145
+                        self.state = 149
                         if not self.precpred(self._ctx, 12):
                             from antlr4.error.Errors import FailedPredicateException
                             raise FailedPredicateException(self, "self.precpred(self._ctx, 12)")
-                        self.state = 146
+                        self.state = 150
                         _la = self._input.LA(1)
                         if not((((_la) & ~0x3f) == 0 and ((1 << _la) & 14680064) != 0)):
                             self._errHandler.recoverInline(self)
                         else:
                             self._errHandler.reportMatch(self)
                             self.consume()
-                        self.state = 147
+                        self.state = 151
                         self.expr(13)
                         pass
 
                     elif la_ == 6:
                         localctx = GrammarParser.RelationalContext(self, GrammarParser.ExprContext(self, _parentctx, _parentState))
                         self.pushNewRecursionContext(localctx, _startState, self.RULE_expr)
-                        self.state = 148
+                        self.state = 152
                         if not self.precpred(self._ctx, 11):
                             from antlr4.error.Errors import FailedPredicateException
                             raise FailedPredicateException(self, "self.precpred(self._ctx, 11)")
-                        self.state = 149
+                        self.state = 153
                         _la = self._input.LA(1)
                         if not((((_la) & ~0x3f) == 0 and ((1 << _la) & 251658260) != 0)):
                             self._errHandler.recoverInline(self)
                         else:
                             self._errHandler.reportMatch(self)
                             self.consume()
-                        self.state = 150
+                        self.state = 154
                         self.expr(12)
                         pass
 
                     elif la_ == 7:
                         localctx = GrammarParser.AndOrContext(self, GrammarParser.ExprContext(self, _parentctx, _parentState))
                         self.pushNewRecursionContext(localctx, _startState, self.RULE_expr)
-                        self.state = 151
+                        self.state = 155
                         if not self.precpred(self._ctx, 10):
                             from antlr4.error.Errors import FailedPredicateException
                             raise FailedPredicateException(self, "self.precpred(self._ctx, 10)")
-                        self.state = 152
+                        self.state = 156
                         _la = self._input.LA(1)
                         if not(_la==28 or _la==29):
                             self._errHandler.recoverInline(self)
                         else:
                             self._errHandler.reportMatch(self)
                             self.consume()
-                        self.state = 153
+                        self.state = 157
                         self.expr(11)
                         pass
 
              
-                self.state = 158
+                self.state = 162
                 self._errHandler.sync(self)
                 _alt = self._interp.adaptivePredict(self._input,12,self._ctx)
 
@@ -1592,7 +1598,7 @@ class GrammarParser ( Parser ):
         self._la = 0 # Token type
         try:
             self.enterOuterAlt(localctx, 1)
-            self.state = 159
+            self.state = 163
             _la = self._input.LA(1)
             if not((((_la) & ~0x3f) == 0 and ((1 << _la) & 50577534877696) != 0)):
                 self._errHandler.recoverInline(self)
@@ -1660,35 +1666,35 @@ class GrammarParser ( Parser ):
         self._la = 0 # Token type
         try:
             self.enterOuterAlt(localctx, 1)
-            self.state = 162
+            self.state = 166
             self._errHandler.sync(self)
             _la = self._input.LA(1)
             if _la==39:
-                self.state = 161
+                self.state = 165
                 self.const()
 
 
-            self.state = 164
+            self.state = 168
             self.type_()
-            self.state = 165
+            self.state = 169
             self.match(GrammarParser.ID)
-            self.state = 173
+            self.state = 177
             self._errHandler.sync(self)
             _la = self._input.LA(1)
             while _la==34:
-                self.state = 166
+                self.state = 170
                 self.match(GrammarParser.T__33)
-                self.state = 168
+                self.state = 172
                 self._errHandler.sync(self)
                 _la = self._input.LA(1)
                 if (((_la) & ~0x3f) == 0 and ((1 << _la) & 69285341167744) != 0):
-                    self.state = 167
+                    self.state = 171
                     self.expr(0)
 
 
-                self.state = 170
+                self.state = 174
                 self.match(GrammarParser.T__34)
-                self.state = 175
+                self.state = 179
                 self._errHandler.sync(self)
                 _la = self._input.LA(1)
 
@@ -1746,20 +1752,20 @@ class GrammarParser ( Parser ):
         self.enterRule(localctx, 22, self.RULE_definition)
         try:
             self.enterOuterAlt(localctx, 1)
-            self.state = 176
+            self.state = 180
             self.declaration()
 
-            self.state = 177
+            self.state = 181
             self.match(GrammarParser.T__35)
-            self.state = 180
+            self.state = 184
             self._errHandler.sync(self)
             token = self._input.LA(1)
             if token in [7, 17, 18, 21, 30, 31, 32, 33, 40, 41, 42, 43, 44, 45]:
-                self.state = 178
+                self.state = 182
                 self.expr(0)
                 pass
             elif token in [9]:
-                self.state = 179
+                self.state = 183
                 self.initializer()
                 pass
             else:
@@ -1781,11 +1787,8 @@ class GrammarParser ( Parser ):
             super().__init__(parent, invokingState)
             self.parser = parser
 
-        def expr(self, i:int=None):
-            if i is None:
-                return self.getTypedRuleContexts(GrammarParser.ExprContext)
-            else:
-                return self.getTypedRuleContext(GrammarParser.ExprContext,i)
+        def initList(self):
+            return self.getTypedRuleContext(GrammarParser.InitListContext,0)
 
 
         def getRuleIndex(self):
@@ -1815,24 +1818,147 @@ class GrammarParser ( Parser ):
         self._la = 0 # Token type
         try:
             self.enterOuterAlt(localctx, 1)
-            self.state = 182
+            self.state = 186
             self.match(GrammarParser.T__8)
-            self.state = 183
-            self.expr(0)
             self.state = 188
             self._errHandler.sync(self)
             _la = self._input.LA(1)
+            if (((_la) & ~0x3f) == 0 and ((1 << _la) & 69285341168256) != 0):
+                self.state = 187
+                self.initList()
+
+
+            self.state = 190
+            self.match(GrammarParser.T__9)
+        except RecognitionException as re:
+            localctx.exception = re
+            self._errHandler.reportError(self, re)
+            self._errHandler.recover(self, re)
+        finally:
+            self.exitRule()
+        return localctx
+
+
+    class InitListContext(ParserRuleContext):
+        __slots__ = 'parser'
+
+        def __init__(self, parser, parent:ParserRuleContext=None, invokingState:int=-1):
+            super().__init__(parent, invokingState)
+            self.parser = parser
+
+        def initElement(self, i:int=None):
+            if i is None:
+                return self.getTypedRuleContexts(GrammarParser.InitElementContext)
+            else:
+                return self.getTypedRuleContext(GrammarParser.InitElementContext,i)
+
+
+        def getRuleIndex(self):
+            return GrammarParser.RULE_initList
+
+        def enterRule(self, listener:ParseTreeListener):
+            if hasattr( listener, "enterInitList" ):
+                listener.enterInitList(self)
+
+        def exitRule(self, listener:ParseTreeListener):
+            if hasattr( listener, "exitInitList" ):
+                listener.exitInitList(self)
+
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitInitList" ):
+                return visitor.visitInitList(self)
+            else:
+                return visitor.visitChildren(self)
+
+
+
+
+    def initList(self):
+
+        localctx = GrammarParser.InitListContext(self, self._ctx, self.state)
+        self.enterRule(localctx, 26, self.RULE_initList)
+        self._la = 0 # Token type
+        try:
+            self.enterOuterAlt(localctx, 1)
+            self.state = 192
+            self.initElement()
+            self.state = 197
+            self._errHandler.sync(self)
+            _la = self._input.LA(1)
             while _la==14:
-                self.state = 184
+                self.state = 193
                 self.match(GrammarParser.T__13)
-                self.state = 185
-                self.expr(0)
-                self.state = 190
+                self.state = 194
+                self.initElement()
+                self.state = 199
                 self._errHandler.sync(self)
                 _la = self._input.LA(1)
 
-            self.state = 191
-            self.match(GrammarParser.T__9)
+        except RecognitionException as re:
+            localctx.exception = re
+            self._errHandler.reportError(self, re)
+            self._errHandler.recover(self, re)
+        finally:
+            self.exitRule()
+        return localctx
+
+
+    class InitElementContext(ParserRuleContext):
+        __slots__ = 'parser'
+
+        def __init__(self, parser, parent:ParserRuleContext=None, invokingState:int=-1):
+            super().__init__(parent, invokingState)
+            self.parser = parser
+
+        def expr(self):
+            return self.getTypedRuleContext(GrammarParser.ExprContext,0)
+
+
+        def initializer(self):
+            return self.getTypedRuleContext(GrammarParser.InitializerContext,0)
+
+
+        def getRuleIndex(self):
+            return GrammarParser.RULE_initElement
+
+        def enterRule(self, listener:ParseTreeListener):
+            if hasattr( listener, "enterInitElement" ):
+                listener.enterInitElement(self)
+
+        def exitRule(self, listener:ParseTreeListener):
+            if hasattr( listener, "exitInitElement" ):
+                listener.exitInitElement(self)
+
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitInitElement" ):
+                return visitor.visitInitElement(self)
+            else:
+                return visitor.visitChildren(self)
+
+
+
+
+    def initElement(self):
+
+        localctx = GrammarParser.InitElementContext(self, self._ctx, self.state)
+        self.enterRule(localctx, 28, self.RULE_initElement)
+        try:
+            self.state = 202
+            self._errHandler.sync(self)
+            token = self._input.LA(1)
+            if token in [7, 17, 18, 21, 30, 31, 32, 33, 40, 41, 42, 43, 44, 45]:
+                self.enterOuterAlt(localctx, 1)
+                self.state = 200
+                self.expr(0)
+                pass
+            elif token in [9]:
+                self.enterOuterAlt(localctx, 2)
+                self.state = 201
+                self.initializer()
+                pass
+            else:
+                raise NoViableAltException(self)
+
         except RecognitionException as re:
             localctx.exception = re
             self._errHandler.reportError(self, re)
@@ -1878,24 +2004,24 @@ class GrammarParser ( Parser ):
     def type_(self):
 
         localctx = GrammarParser.TypeContext(self, self._ctx, self.state)
-        self.enterRule(localctx, 26, self.RULE_type)
+        self.enterRule(localctx, 30, self.RULE_type)
         self._la = 0 # Token type
         try:
             self.enterOuterAlt(localctx, 1)
-            self.state = 193
+            self.state = 204
             _la = self._input.LA(1)
             if not((((_la) & ~0x3f) == 0 and ((1 << _la) & 412316860448) != 0)):
                 self._errHandler.recoverInline(self)
             else:
                 self._errHandler.reportMatch(self)
                 self.consume()
-            self.state = 197
+            self.state = 208
             self._errHandler.sync(self)
             _la = self._input.LA(1)
             while _la==40:
-                self.state = 194
+                self.state = 205
                 self.match(GrammarParser.STAR)
-                self.state = 199
+                self.state = 210
                 self._errHandler.sync(self)
                 _la = self._input.LA(1)
 
@@ -1939,10 +2065,10 @@ class GrammarParser ( Parser ):
     def const(self):
 
         localctx = GrammarParser.ConstContext(self, self._ctx, self.state)
-        self.enterRule(localctx, 28, self.RULE_const)
+        self.enterRule(localctx, 32, self.RULE_const)
         try:
             self.enterOuterAlt(localctx, 1)
-            self.state = 200
+            self.state = 211
             self.match(GrammarParser.T__38)
         except RecognitionException as re:
             localctx.exception = re
@@ -2033,46 +2159,46 @@ class GrammarParser ( Parser ):
     def assignment(self):
 
         localctx = GrammarParser.AssignmentContext(self, self._ctx, self.state)
-        self.enterRule(localctx, 30, self.RULE_assignment)
+        self.enterRule(localctx, 34, self.RULE_assignment)
         self._la = 0 # Token type
         try:
-            self.state = 218
+            self.state = 229
             self._errHandler.sync(self)
             token = self._input.LA(1)
             if token in [44]:
                 localctx = GrammarParser.SimpleAssignmentContext(self, localctx)
                 self.enterOuterAlt(localctx, 1)
-                self.state = 202
+                self.state = 213
                 self.match(GrammarParser.ID)
-                self.state = 209
+                self.state = 220
                 self._errHandler.sync(self)
                 _la = self._input.LA(1)
                 while _la==34:
-                    self.state = 203
+                    self.state = 214
                     self.match(GrammarParser.T__33)
-                    self.state = 204
+                    self.state = 215
                     self.expr(0)
-                    self.state = 205
+                    self.state = 216
                     self.match(GrammarParser.T__34)
-                    self.state = 211
+                    self.state = 222
                     self._errHandler.sync(self)
                     _la = self._input.LA(1)
 
-                self.state = 212
+                self.state = 223
                 self.match(GrammarParser.T__35)
-                self.state = 213
+                self.state = 224
                 self.expr(0)
                 pass
             elif token in [40]:
                 localctx = GrammarParser.DereferenceAssignmentContext(self, localctx)
                 self.enterOuterAlt(localctx, 2)
-                self.state = 214
+                self.state = 225
                 self.match(GrammarParser.STAR)
-                self.state = 215
+                self.state = 226
                 self.match(GrammarParser.ID)
-                self.state = 216
+                self.state = 227
                 self.match(GrammarParser.T__35)
-                self.state = 217
+                self.state = 228
                 self.expr(0)
                 pass
             else:
