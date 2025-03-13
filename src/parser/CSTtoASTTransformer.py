@@ -128,12 +128,20 @@ class CSTtoASTTransformer(GrammarVisitor):
 
     def visitLiteralSupport(self, ctx: GrammarParser.LiteralSupportContext):
         node_text = ctx.getText()
-        node = LiteralNode(node_text)
+
+        # If it's enclosed in double-quotes, remove them:
+        if len(node_text) >= 2 and node_text.startswith('"') and node_text.endswith('"'):
+            # For a string literal like "Hello, World!"
+            unquoted = node_text[1:-1]
+            node = LiteralNode(unquoted)
+        else:
+            # Otherwise, e.g. a numeric literal, char literal, etc.
+            node = LiteralNode(node_text)
 
         # Attempt to infer type from textual value
         t = self.infer_type(node)
 
-        # Convert the string to the actual python type if needed
+        # Convert the string to an actual python type if needed (for numbers, chars, etc.)
         if isinstance(node.value, int):
             if t == 'float':
                 node.value = float(node.value)
@@ -145,6 +153,7 @@ class CSTtoASTTransformer(GrammarVisitor):
             elif t == 'char':
                 node.value = chr(int(node.value))
         elif isinstance(node.value, str):
+            # If e.g. t == 'int' or 'float' or 'char', attempt conversion if desired
             if t == 'int':
                 try:
                     node.value = int(node.value)
@@ -156,8 +165,7 @@ class CSTtoASTTransformer(GrammarVisitor):
                 except ValueError:
                     pass
             elif t == 'char':
-                # If it's something like 'x'
-                node.value = node.value
+                pass
 
         # If it's a ConstNode, define in symbol table
         if isinstance(node, ConstNode):
@@ -487,28 +495,48 @@ class CSTtoASTTransformer(GrammarVisitor):
             self.check_identifier_defined(expr_node, line, pos)
 
         declared_type = dec_node.type.value
-        # remove const if present
         if declared_type.startswith("const "):
             declared_type = declared_type.replace("const ", "")
-            # etc.
 
         expr_type = self.infer_type(expr_node)
 
-        # If it's an array type with an initializer, check shape & cast
+        # Parse out base type + dimensions, e.g. 'char[ ]'
         base_t, dims = parse_array_type(declared_type)
 
-        if dims:
-            # we have an array type
-            if isinstance(expr_node, ArrayNode):
-                # check shape
-                check_array_initializer(expr_node, base_t, dims, self, line, pos)
-                # after this, the array node's children are casted as needed
-            else:
-                print(f'[ Error ] line {line}, pos {pos}: array definition requires brace initializer.')
-                raise Exception("Array definition mismatch")
+        # -- Special Case: char str[] = "Hello..."
+        # If base_t == 'char', we have exactly 1 dimension that is 0 or empty,
+        # and the initializer is a string-literal, deduce length from string-literal:
+        if base_t == 'char' and (len(dims) == 1 and dims[0] == 0) and isinstance(expr_node, LiteralNode):
+            # interpret this as 'char str[some_length]'
+            # The stored value is the unquoted string
+            string_val = expr_node.value
+            # length for the array: typically add 1 for the null terminator
+            array_len = len(string_val) + 1
+            # Build a new type string 'char[14]' for example
+            new_type_str = f"char[{array_len}]"
 
-        # do pointer checks
-        self.check_pointer_compatibility(declared_type, expr_type, line, pos)
+            # Modify the type in the symbol table
+            dec_node.type.value = new_type_str
+            # Also update the symbol table for 'str'
+            if self.current_function is not None:
+                st = self.symbol_tables[self.current_function]
+                st.symbols[dec_node.identifier.value] = new_type_str
+
+            # We'll skip the brace-based checks
+            # => no 'check_array_initializer' call here
+            # done with pointer checks below if needed
+
+        else:
+            # If we do have dims, and the initializer is an ArrayNode, do the usual checks
+            if dims:
+                if isinstance(expr_node, ArrayNode):
+                    check_array_initializer(expr_node, base_t, dims, self, line, pos)
+                else:
+                    print(f'[ Error ] line {line}, pos {pos}: array definition requires brace initializer.')
+                    raise Exception("Array definition mismatch")
+
+        # Then do pointer checks (if you want to enforce something)
+        self.check_pointer_compatibility(dec_node.type.value, expr_type, line, pos)
 
         # handle scalar if needed
         if declared_type and expr_type and not dims and not ('*' in declared_type or '*' in expr_type):
