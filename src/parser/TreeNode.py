@@ -88,6 +88,11 @@ class TreeNode:
         return None
 
 
+class ProgramNode(TreeNode):
+    def __init__(self):
+        super().__init__()
+
+
 class IdentifierNode(TreeNode):
     def __init__(self, value):
         super().__init__()
@@ -213,8 +218,9 @@ class BitwiseNotNode(TreeNode):
 
 
 
+
 class SimpleAssignmentNode(TreeNode):
-    def __init__(self, identifier, expression: TreeNode):
+    def __init__(self, identifier: IdentifierNode, expression: TreeNode):
         super().__init__()
         self.identifier = self.append_child(identifier)
         self.expression = self.append_child(expression)
@@ -292,7 +298,7 @@ class pDefinitionNode(TreeNode):
 class DefinitionNode(TreeNode):
     def __init__(self, defNode, literalNode):
         super().__init__()
-        self.definition = self.append_child(defNode)
+        self.declaration = self.append_child(defNode)
         self.literal = self.append_child(literalNode)
         self.value = '='
 
@@ -334,22 +340,5 @@ class ArrayAccessNode(TreeNode):
         self.value = "ArrayAccess"
 
 
-class MallocNode(TreeNode):
-    """
-    If you want to parse malloc calls specially:
-    e.g. (int*)malloc(5 * sizeof(int))
-    """
-    def __init__(self, size_expr: TreeNode):
-        super().__init__()
-        self.size_expr = self.append_child(size_expr)
-        self.value = "Malloc"
 
 
-class FreeNode(TreeNode):
-    """
-    If you want to parse free(...) calls specially.
-    """
-    def __init__(self, pointer_expr: TreeNode):
-        super().__init__()
-        self.pointer_expr = self.append_child(pointer_expr)
-        self.value = "Free"

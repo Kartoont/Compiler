@@ -53,7 +53,7 @@ class CSTtoASTTransformer(GrammarVisitor):
 
     def transform(self, tree, folding=False):
         self.folding = folding
-        ast = TreeNode()
+        ast = ProgramNode()
         ast.value = "Program"
         result = self.visit(tree)
         [ast.append_child(child) for child in result]
@@ -172,6 +172,14 @@ class CSTtoASTTransformer(GrammarVisitor):
             self.symbol_tables[self.current_function].define_constant(node_text, node.value)
 
         return node
+
+    # ------------------------------------------------
+    # Identifier Node
+    # ------------------------------------------------
+
+    def visitIdentifier(self, ctx:GrammarParser.IdentifierContext):
+        identifier_node = IdentifierNode(ctx.getText())
+        return identifier_node
 
     # ------------------------------------------------
     # Address & Dereference
