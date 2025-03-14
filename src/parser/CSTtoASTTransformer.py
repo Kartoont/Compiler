@@ -530,6 +530,10 @@ class CSTtoASTTransformer(GrammarVisitor):
                 st = self.symbol_tables[self.current_function]
                 st.symbols[dec_node.identifier.value] = new_type_str
 
+        if ('*' in declared_type and isinstance(expr_node, LiteralNode) and expr_node.value == 0):
+            expr_type = declared_type
+            expr_node.value = 'nullptr'
+
         else:
             # If we do have dims, and the initializer is an ArrayNode, do the usual checks
             if dims:
@@ -539,7 +543,6 @@ class CSTtoASTTransformer(GrammarVisitor):
                     print(f'[ Error ] line {line}, pos {pos}: array definition requires brace initializer.')
                     raise Exception("Array definition mismatch")
 
-        # Then do pointer checks, unify, etc. as you already do
 
         self.check_pointer_compatibility(dec_node.type.value, expr_type, line, pos)
 
@@ -705,11 +708,14 @@ class CSTtoASTTransformer(GrammarVisitor):
             return cast_type.replace("const ", "")
         # Binary ops
         if isinstance(node, (AddSubNode, MulDivNode, PowerNode,
-                             RelationalNode, AndOrNode, ShiftNode,
+                              AndOrNode, ShiftNode,
                              BitwiseNode)):
             lt = self.infer_type(node.leftChild)
             rt = self.infer_type(node.rightChild)
+
             return self.richer_type(lt, rt)
+        if isinstance(node, RelationalNode):
+            return 'int'
         # Unary
         if isinstance(node, UnaryNode):
             op = node.value
