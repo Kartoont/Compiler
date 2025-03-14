@@ -4,6 +4,8 @@ from antlr4 import *
 from src.antlr_files.GrammarLexer import GrammarLexer
 from src.parser.CSTtoASTTransformer import *
 from src.parser.AST import *
+from src.llvm_target.LLVMCodeGenerator import LLVMCodeGenerator
+
 
 def main(argv):
     input_stream = FileStream(argv[1])
@@ -27,6 +29,12 @@ def main(argv):
         astVisitor.toDot("ast-" + argv[1].split('/')[-1].split('.')[0] + ".dot")
         print(f"AST exported to ast-{argv[1].split('/')[-1].split('.')[0]}.dot")
 
+        # AST -> LLVM conversie
+        llvm_file_name = argv[1].split('/')[-1].split('.')[0] + ".ll"
+
+        llvm_generator = LLVMCodeGenerator(ast, llvm_file_name)
+        llvm_generator.generate()
+        print(f"LLVM code exported to {argv[1].split('/')[-1].split('.')[0]}.ll")
 
 
 

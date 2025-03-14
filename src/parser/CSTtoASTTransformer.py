@@ -53,7 +53,7 @@ class CSTtoASTTransformer(GrammarVisitor):
 
     def transform(self, tree, folding=False):
         self.folding = folding
-        ast = TreeNode()
+        ast = ProgramNode()
         ast.value = "Program"
         result = self.visit(tree)
         [ast.append_child(child) for child in result]
