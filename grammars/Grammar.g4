@@ -56,7 +56,7 @@ literal
     ;
 
 
-declaration : (const)? type ID ('[' expr? ']')* ;
+declaration : (const)? type (const)? ID ('[' expr? ']')* ;
 
 definition : declaration ('=' (expr | initializer)) ;
 

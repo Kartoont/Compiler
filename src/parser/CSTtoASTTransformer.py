@@ -560,10 +560,6 @@ class CSTtoASTTransformer(GrammarVisitor):
                 st = self.symbol_tables[self.current_function]
                 st.symbols[dec_node.identifier.value] = new_type_str
 
-        if ('*' in declared_type and isinstance(expr_node, LiteralNode) and expr_node.value == 0):
-            expr_type = declared_type
-            expr_node.value = 'nullptr'
-
         else:
             # If we do have dims, and the initializer is an ArrayNode, do the usual checks
             if dims:
@@ -575,7 +571,7 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         if ('*' in declared_type and isinstance(expr_node, LiteralNode) and expr_node.value == 0):
             expr_type = declared_type
-            expr_node.value = 'nullptr'
+            expr_node.value = 0
 
         # Then do pointer checks, unify, etc. as you already do
 
@@ -833,7 +829,6 @@ class CSTtoASTTransformer(GrammarVisitor):
         return tuple(processed)
 
     def parse_literal(self, text):
-        # Helper for folding
         try:
             return int(text)
         except ValueError:
@@ -842,7 +837,7 @@ class CSTtoASTTransformer(GrammarVisitor):
             return float(text)
         except ValueError:
             pass
-        # possibly a char literal
+        # mogelijk char literal of een andere string
         return text
 
     def change_type(self, node, new_type):
@@ -909,9 +904,32 @@ class CSTtoASTTransformer(GrammarVisitor):
     def replace_with_constant(self, node):
         if isinstance(node, IdentifierNode):
             st = self.symbol_tables[self.current_function]
-            const_val = st.get_constant(node.value)
-            if const_val is not None:
-                return LiteralNode(const_val)
+            var_name = node.value
+            if var_name in st.symbols:
+                var_type = st.symbols[var_name]
+                # Bepaal of de variabele een pointer zelf is, en of deze pointer constant is
+                # Of de variabele zelf is een gewone const (zonder pointer)
+
+                base_type, pointer_level = self.split_base_and_pointerlevel(var_type)
+                # Verwijder eventuele spaties om makkelijker te zoeken
+                normalized_type = var_type.replace(" ", "")
+
+                # Controleer of we te maken hebben met een pointervariabele
+                if pointer_level > 0:
+                    # Pointer.
+                    # Als de pointer zelf constant is, staat ergens iets als `*const` in de declaratie,
+                    # bijvoorbeeld "int*const" of "constint*const".
+                    if "*const" in normalized_type:
+                        # Dan is het een constant pointervariabele
+                        const_val = st.get_constant(var_name)
+                        if const_val is not None:
+                            return LiteralNode(const_val)
+                else:
+                    # Gewone niet-pointer variabele
+                    if var_type.strip().startswith("const"):
+                        const_val = st.get_constant(var_name)
+                        if const_val is not None:
+                            return LiteralNode(const_val)
         return node
 
     def unify_scalar(self, node: TreeNode, target_type: str) -> TreeNode:
