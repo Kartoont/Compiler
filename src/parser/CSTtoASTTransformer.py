@@ -31,7 +31,7 @@ class SymbolTable:
         if name in self.constants:
             return self.constants[name]
         else:
-            # print(f"[Warning] Constant '{name}' not found in the symbol table.")
+            print(f"[Warning] Constant '{name}' not found in the symbol table.")
             return None
 
 
@@ -173,13 +173,8 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         return node
 
-    # ------------------------------------------------
-    # Identifier Node
-    # ------------------------------------------------
-
-    def visitIdentifier(self, ctx:GrammarParser.IdentifierContext):
-        identifier_node = IdentifierNode(ctx.getText())
-        return identifier_node
+    def visitIdentifier(self, ctx: GrammarParser.IdentifierContext):
+        return IdentifierNode(ctx.getText())
 
     # ------------------------------------------------
     # Address & Dereference
@@ -535,6 +530,10 @@ class CSTtoASTTransformer(GrammarVisitor):
                 st = self.symbol_tables[self.current_function]
                 st.symbols[dec_node.identifier.value] = new_type_str
 
+        if ('*' in declared_type and isinstance(expr_node, LiteralNode) and expr_node.value == 0):
+            expr_type = declared_type
+            expr_node.value = 'nullptr'
+
         else:
             # If we do have dims, and the initializer is an ArrayNode, do the usual checks
             if dims:
@@ -544,7 +543,6 @@ class CSTtoASTTransformer(GrammarVisitor):
                     print(f'[ Error ] line {line}, pos {pos}: array definition requires brace initializer.')
                     raise Exception("Array definition mismatch")
 
-        # Then do pointer checks, unify, etc. as you already do
 
         self.check_pointer_compatibility(dec_node.type.value, expr_type, line, pos)
 
@@ -582,14 +580,11 @@ class CSTtoASTTransformer(GrammarVisitor):
         type_node = self.visit(type_ctx)
         if is_const:
             type_node.value = 'const ' + type_node.value
-        id_or_const_ctx = ctx.getChild(2)
+
+        # Next child is the ID or a const
+        id_or_const_ctx = ctx.getChild(offset + 1)
         if isinstance(id_or_const_ctx, GrammarParser.ConstContext):
             id_node = self.visitConst(id_or_const_ctx)
-        elif ctx.getChild(2).getText() == '[':
-            array_node = self.visit(ctx.getChild(3))
-            type_node = self.visit(ctx.getChild(0))
-            type_node.value += '[' + str(array_node.value) + ']'
-            id_node = IdentifierNode(ctx.ID().getText())
         else:
             # Might be ID
             id_node = IdentifierNode(id_or_const_ctx.getText())
@@ -713,11 +708,14 @@ class CSTtoASTTransformer(GrammarVisitor):
             return cast_type.replace("const ", "")
         # Binary ops
         if isinstance(node, (AddSubNode, MulDivNode, PowerNode,
-                             RelationalNode, AndOrNode, ShiftNode,
+                              AndOrNode, ShiftNode,
                              BitwiseNode)):
             lt = self.infer_type(node.leftChild)
             rt = self.infer_type(node.rightChild)
+
             return self.richer_type(lt, rt)
+        if isinstance(node, RelationalNode):
+            return 'int'
         # Unary
         if isinstance(node, UnaryNode):
             op = node.value
