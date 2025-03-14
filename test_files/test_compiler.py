@@ -30,7 +30,7 @@ def test_compiler_detects_errors(c_file):
 
     try:
         result = subprocess.run(
-            ["python3", "-m", "src.main", c_file_relative],
+            ["python", "-m", "src.main", c_file_relative],
             cwd=ROOT_DIR,          # Voer uit in de rootdir
             capture_output=True,
             text=True,
