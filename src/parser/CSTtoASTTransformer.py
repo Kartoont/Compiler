@@ -23,15 +23,14 @@ class SymbolTable:
         return f"SymbolTable({self.function_name}): {self.symbols}"
 
     def define_constant(self, name, value):
-        if name in self.constants:
-            print(f"[Warning] Constant {name} is already defined, overwriting.")
-        self.constants[name] = value
+        if name in self.constants: #print(f"[Warning] Constant {name} is already defined, overwriting.")
+            self.constants[name] = value
 
     def get_constant(self, name):
         if name in self.constants:
             return self.constants[name]
         else:
-            print(f"[Warning] Constant '{name}' not found in the symbol table.")
+            # print(f"[Warning] Constant '{name}' not found in the symbol table.")
             return None
 
 
@@ -175,6 +174,26 @@ class CSTtoASTTransformer(GrammarVisitor):
 
     def visitIdentifier(self, ctx: GrammarParser.IdentifierContext):
         return IdentifierNode(ctx.getText())
+
+    def visitPrefixIncDec(self, ctx: GrammarParser.PrefixIncDecContext):
+        line = ctx.start.line
+        pos = ctx.start.column
+        identifier = IdentifierNode(ctx.ID().getText())
+
+        # Voor de zekerheid ook checken of hij gedeclareerd is
+        self.check_identifier_defined(identifier, line, pos)
+
+        return PrefixIncDecNode(ctx.getChild(0).getText(), identifier)
+
+    def visitPostfixIncDec(self, ctx: GrammarParser.PostfixIncDecContext):
+        line = ctx.start.line
+        pos = ctx.start.column
+        identifier = IdentifierNode(ctx.ID().getText())
+
+        self.check_identifier_defined(identifier, line, pos)
+
+        return PostfixIncDecNode(ctx.getChild(1).getText(), identifier)
+
 
     # ------------------------------------------------
     # Address & Dereference
@@ -543,6 +562,7 @@ class CSTtoASTTransformer(GrammarVisitor):
                     print(f'[ Error ] line {line}, pos {pos}: array definition requires brace initializer.')
                     raise Exception("Array definition mismatch")
 
+        # Then do pointer checks, unify, etc. as you already do
 
         self.check_pointer_compatibility(dec_node.type.value, expr_type, line, pos)
 
@@ -648,12 +668,25 @@ class CSTtoASTTransformer(GrammarVisitor):
                       f"use of undefined variable '{var_name}' in function '{self.current_function}'")
                 raise Exception("Undefined variable")
             else:
-                # If the symbol is const, disallow assignment
+                # Haal het type op uit de symbol table
                 var_type = st.symbols[var_name]
+                # Als het type "const" bevat, voeren we een extra check uit
                 if "const" in var_type:
-                    print(f"[ Error ] line {line}, position {pos}: "
-                          f"assignment to constant variable '{var_name}' is not allowed")
-                    raise Exception("Assignment to constant variable")
+                    # Kijk of het om een pointer gaat
+                    if "*" in var_type:
+                        # Split op '*' om te bepalen waar "const" voorkomt
+                        parts = var_type.split("*")
+                        # Als er iets na '*' staat en daarin 'const' voorkomt, dan is de pointer constant
+                        if len(parts) > 1 and "const" in parts[1]:
+                            print(f"[ Error ] line {line}, position {pos}: "
+                                  f"assignment to constant pointer variable '{var_name}' is not allowed")
+                            raise Exception("Assignment to constant pointer variable")
+                        # Anders is het een pointer naar een const waarde, en mag de pointer wel aangepast worden
+                    else:
+                        # Niet-pointer, dus de variabele zelf is constant
+                        print(f"[ Error ] line {line}, position {pos}: "
+                              f"assignment to constant variable '{var_name}' is not allowed")
+                        raise Exception("Assignment to constant variable")
 
     def get_symbol_type_for_id(self, var_name):
         if self.current_function in self.symbol_tables:
