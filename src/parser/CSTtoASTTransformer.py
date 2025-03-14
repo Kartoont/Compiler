@@ -23,22 +23,16 @@ class SymbolTable:
         return f"SymbolTable({self.function_name}): {self.symbols}"
 
     def define_constant(self, name, value):
-
         if name in self.constants:
             print(f"[Warning] Constant {name} is already defined, overwriting.")
-
         self.constants[name] = value
 
     def get_constant(self, name):
 
         if name in self.constants:
-
             return self.constants[name]
-
         else:
-
-            print(f"[Warning] Constant '{name}' not found in the symbol table.")
-
+            # print(f"[Warning] Constant '{name}' not found in the symbol table.")
             return None
 
 
@@ -499,11 +493,6 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
             type_node = self.visit(ctx.getChild(1))
             type_node.value = 'const ' + type_node.value
             id_node = self.visitConst(ctx.getChild(2))
-        elif ctx.getChild(2).getText() == '[':
-            array_node = self.visit(ctx.getChild(3))
-            type_node = self.visit(ctx.getChild(0))
-            type_node.value += '[' + str(array_node.value) + ']'
-            id_node = IdentifierNode(ctx.ID().getText())
         else:
             id_node = IdentifierNode(ctx.ID().getText())
             type_node = self.visit(ctx.getChild(0))
