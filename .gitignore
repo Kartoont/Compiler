@@ -1,2 +1,10 @@
 .idea
 venv*
+.DS_Store
+src/.DS_Store
+src/antlr_files/__pycache__/*
+src/main/__pycache__/
+src/parser/.DS_Store
+src/parser/__pycache__/
+test_files/.DS_Store
+test_files/parser_tests/test_set_1/main
