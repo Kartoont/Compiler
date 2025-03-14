@@ -23,7 +23,7 @@ class SymbolTable:
         return f"SymbolTable({self.function_name}): {self.symbols}"
 
     def define_constant(self, name, value):
-        if name in self.constants: #print(f"[Warning] Constant {name} is already defined, overwriting.")
+        if not name in self.constants:
             self.constants[name] = value
 
     def get_constant(self, name):
@@ -519,6 +519,10 @@ class CSTtoASTTransformer(GrammarVisitor):
         declared_type = dec_node.type.value
         if declared_type.startswith("const "):
             declared_type = declared_type.replace("const ", "")
+            if self.current_function is not None:
+                constant_value = expr_node.value
+                st = self.symbol_tables[self.current_function]
+                st.define_constant(dec_node.identifier.value, constant_value)
 
         expr_type = self.infer_type(expr_node)
 
@@ -549,10 +553,6 @@ class CSTtoASTTransformer(GrammarVisitor):
                 st = self.symbol_tables[self.current_function]
                 st.symbols[dec_node.identifier.value] = new_type_str
 
-        if ('*' in declared_type and isinstance(expr_node, LiteralNode) and expr_node.value == 0):
-            expr_type = declared_type
-            expr_node.value = 'nullptr'
-
         else:
             # If we do have dims, and the initializer is an ArrayNode, do the usual checks
             if dims:
@@ -579,7 +579,6 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         return DefinitionNode(dec_node, expr_node)
 
-
     def visitDeclaration(self, ctx: GrammarParser.DeclarationContext):
         """
         E.g.:
@@ -598,12 +597,9 @@ class CSTtoASTTransformer(GrammarVisitor):
         # Next child is the type
         type_ctx = ctx.getChild(offset)
         type_node = self.visit(type_ctx)
+        id_or_const_ctx = ctx.getChild(offset + 1)
         if is_const:
             type_node.value = 'const ' + type_node.value
-
-        # Next child is the ID or a const
-        id_or_const_ctx = ctx.getChild(offset + 1)
-        if isinstance(id_or_const_ctx, GrammarParser.ConstContext):
             id_node = self.visitConst(id_or_const_ctx)
         else:
             # Might be ID
@@ -616,12 +612,10 @@ class CSTtoASTTransformer(GrammarVisitor):
         array_dimensions = []
         while child_idx < ctx.getChildCount():
             if ctx.getChild(child_idx).getText() == '[':
-                # The next might be an expr or ']'
                 expr_node = None
-                if ctx.getChild(child_idx+1).getText() != ']':
-                    expr_node = self.visit(ctx.getChild(child_idx+1))
-                child_idx += 2  # skip expr
-                # skip ']'
+                if ctx.getChild(child_idx + 1).getText() != ']':
+                    expr_node = self.visit(ctx.getChild(child_idx + 1))
+                child_idx += 2
                 child_idx += 1
                 array_dimensions.append(expr_node)
             else:
@@ -640,7 +634,6 @@ class CSTtoASTTransformer(GrammarVisitor):
             self.check_identifier_defined(id_node, line, pos)
 
         return DeclarationNode(type_node, id_node)
-
     def visitType(self, ctx: GrammarParser.TypeContext):
         return TypeNode(ctx.getText())
 
