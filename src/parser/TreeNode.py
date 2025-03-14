@@ -213,7 +213,6 @@ class BitwiseNotNode(TreeNode):
 
 
 
-
 class SimpleAssignmentNode(TreeNode):
     def __init__(self, identifier, expression: TreeNode):
         super().__init__()
