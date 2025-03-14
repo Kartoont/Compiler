@@ -60,8 +60,18 @@ declaration : (const)? type ID ('[' expr? ']')* ;
 
 definition : declaration ('=' (expr | initializer)) ;
 
-initializer : '{' expr (',' expr)* '}';
+initializer
+    : '{' initList? '}'
+    ;
 
+initList
+    : initElement (',' initElement)*
+    ;
+
+initElement
+    : expr
+    | initializer
+    ;
 type
     : ('char' | 'int' | 'float') STAR*;
 

@@ -28,7 +28,6 @@ class SymbolTable:
         self.constants[name] = value
 
     def get_constant(self, name):
-
         if name in self.constants:
             return self.constants[name]
         else:
@@ -36,7 +35,7 @@ class SymbolTable:
             return None
 
 
-class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
+class CSTtoASTTransformer(GrammarVisitor):
     def __init__(self):
         self.ast = None
         self.folding = None
@@ -45,8 +44,7 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
         self.symbol_tables = {}
         self.current_function = None
 
-        # Let op: ranks voor char/int/float.
-        # Voor pointers moeten we apart iets doen.
+        # Let op: ranks voor char/int/float. Pointers must be handled separately.
         self.type_ranks = {
             'char': 0,
             'int': 1,
@@ -55,46 +53,95 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
 
     def transform(self, tree, folding=False):
         self.folding = folding
-
         ast = TreeNode()
         ast.value = "Program"
         result = self.visit(tree)
         [ast.append_child(child) for child in result]
         self.ast = AST(ast)
 
-        # Toon de symbooltabellen als debug
+        # Debug: Print the symbol tables
         for func, table in self.symbol_tables.items():
             print(f"Symbol Table for function '{func}': {table}")
 
         return self.ast
 
+    # ------------------------------------------------
+    # Grammar start
+    # ------------------------------------------------
+
     def visitStart(self, ctx: GrammarParser.StartContext):
-        # Voorbeeld: we noemen de main function "main" en maken een symbol table aan.
+        # Example: we treat the entire parse as "main" function
         self.current_function = "main"
         self.symbol_tables[self.current_function] = SymbolTable(self.current_function)
 
-        result = self.visit(ctx.mainFunction())
-        return result
+        return self.visit(ctx.mainFunction())
 
     def visitMainFunction(self, ctx: GrammarParser.MainFunctionContext):
         statements = []
-        for statement in ctx.statement():
-            statements.append(self.visit(statement))
+        for statement_ctx in ctx.statement():
+            statements.append(self.visit(statement_ctx))
         return statements
+
+    # ------------------------------------------------
+    # Comments
+    # ------------------------------------------------
 
     def visitStandaloneComment(self, ctx: GrammarParser.StandaloneCommentContext):
         return CommentNode(ctx.getText(), is_standalone=True)
 
-    def visitInitializer(self, ctx:GrammarParser.InitializerContext):
-        return ArrayNode(ctx.getText())
-
     def visitInlineComment(self, ctx: GrammarParser.InlineCommentContext):
         return CommentNode(ctx.getText(), is_standalone=False)
 
+    def visitStatement(self, ctx: GrammarParser.StatementContext):
+        statement_node = self.visit(ctx.getChild(0))
+        # If there's an inline comment, attach it
+        for i in range(1, ctx.getChildCount()):
+            if isinstance(ctx.getChild(i), GrammarParser.InlineCommentContext):
+                statement_node.append_child(self.visit(ctx.getChild(i)))
+        return statement_node
+
+    # ------------------------------------------------
+    # Initializer (array initializer block)
+    # ------------------------------------------------
+
+    def visitInitializer(self, ctx: GrammarParser.InitializerContext):
+        arr_node = ArrayNode()  # We'll store sub-initializers or expressions as children.
+
+        if ctx.initList() is not None:
+            for elem in ctx.initList().initElement():
+                if elem.initializer():
+                    # Nested initializer: e.g. {1,2,3} inside bigger braces
+                    nested = self.visitInitializer(elem.initializer())
+                    arr_node.append_child(nested)
+                else:
+                    # It's an expression
+                    expr_node = self.visit(elem.expr())
+                    arr_node.append_child(expr_node)
+
+        # Set the value to the current size of the array (number of child nodes)
+        arr_node.value = arr_node.value + '[' + str(len(arr_node.child_nodes)) + ']'
+        return arr_node
+
+    # ------------------------------------------------
+    # Literals
+    # ------------------------------------------------
+
     def visitLiteralSupport(self, ctx: GrammarParser.LiteralSupportContext):
-        node = LiteralNode(ctx.getText())
+        node_text = ctx.getText()
+
+        # If it's enclosed in double-quotes, remove them:
+        if len(node_text) >= 2 and node_text.startswith('"') and node_text.endswith('"'):
+            # For a string literal like "Hello, World!"
+            unquoted = node_text[1:-1]
+            node = LiteralNode(unquoted)
+        else:
+            # Otherwise, e.g. a numeric literal, char literal, etc.
+            node = LiteralNode(node_text)
+
+        # Attempt to infer type from textual value
         t = self.infer_type(node)
 
+        # Convert the string to an actual python type if needed (for numbers, chars, etc.)
         if isinstance(node.value, int):
             if t == 'float':
                 node.value = float(node.value)
@@ -106,57 +153,64 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
             elif t == 'char':
                 node.value = chr(int(node.value))
         elif isinstance(node.value, str):
+            # If e.g. t == 'int' or 'float' or 'char', attempt conversion if desired
             if t == 'int':
-                node.value = int(node.value)
+                try:
+                    node.value = int(node.value)
+                except ValueError:
+                    pass
             elif t == 'float':
-                node.value = float(node.value)
+                try:
+                    node.value = float(node.value)
+                except ValueError:
+                    pass
             elif t == 'char':
-                node.value = node.value
+                pass
 
+        # If it's a ConstNode, define in symbol table
         if isinstance(node, ConstNode):
-            self.symbol_tables[self.current_function].define_constant(ctx.getText(), node.value)
+            self.symbol_tables[self.current_function].define_constant(node_text, node.value)
 
         return node
 
-    def visitStatement(self, ctx: GrammarParser.StatementContext):
-        statement_node = self.visit(ctx.getChild(0))
-
-        for i in range(1, ctx.getChildCount()):
-            if isinstance(ctx.getChild(i), GrammarParser.InlineCommentContext):
-                statement_node.append_child(self.visit(ctx.getChild(i)))
-        return statement_node
+    # ------------------------------------------------
+    # Address & Dereference
+    # ------------------------------------------------
 
     def visitAddressOf(self, ctx: GrammarParser.AddressOfContext):
-        varNode = IdentifierNode(ctx.ID().getText())
-        return AddressOfNode(varNode)
+        var_node = IdentifierNode(ctx.ID().getText())
+        return AddressOfNode(var_node)
 
     def visitDerefenceOf(self, ctx: GrammarParser.DerefenceOfContext):
-        varNode = IdentifierNode(ctx.ID().getText())
+        var_node = IdentifierNode(ctx.ID().getText())
+        self.check_identifier_defined(var_node, ctx.start.line, ctx.start.column)
 
-        self.check_identifier_defined(varNode, ctx.start.line, ctx.start.column)
-
-        if not self.symbol_tables[self.current_function].symbols[varNode.value].endswith("*"):
+        # Ensure it is indeed a pointer type
+        symbol_table = self.symbol_tables[self.current_function]
+        if not symbol_table.symbols[var_node.value].endswith("*"):
             print(f"[ Error ] line {ctx.start.line}, position {ctx.start.column}: "
-                  f"variable '{varNode.value}' is not a pointer")
+                  f"variable '{var_node.value}' is not a pointer")
             raise Exception("Dereferencing non-pointer variable")
 
-        return DereferenceOfNode(varNode)
+        return DereferenceOfNode(var_node)
+
+    # ------------------------------------------------
+    # Expression Visitors (AddSub, MulDiv, etc.)
+    # ------------------------------------------------
 
     def visitAddSub(self, ctx: GrammarParser.AddSubContext):
         left = self.visit(ctx.expr(0))
         right = self.visit(ctx.expr(1))
-
         left, right = self.unify_types(left, right)
 
         node = None
         if self.folding:
             left, right = self.process_cast_and_fold(left, right)
-
             if isinstance(left, LiteralNode) and isinstance(right, LiteralNode):
-                operator = ctx.getChild(1).getText()
-                if operator == '+':
+                op = ctx.getChild(1).getText()
+                if op == '+':
                     node = LiteralNode(left.value + right.value)
-                elif operator == '-':
+                else:
                     node = LiteralNode(left.value - right.value)
 
         if node is None:
@@ -166,30 +220,43 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
     def visitMulDiv(self, ctx: GrammarParser.MulDivContext):
         left = self.visit(ctx.expr(0))
         right = self.visit(ctx.expr(1))
-
         left, right = self.unify_types(left, right)
 
         node = None
         if self.folding:
             left, right = self.process_cast_and_fold(left, right)
-
             if isinstance(left, LiteralNode) and isinstance(right, LiteralNode):
-                operator = ctx.getChild(1).getText()
-                if operator == '*':
+                op = ctx.getChild(1).getText()
+                if op == '*':
                     node = LiteralNode(left.value * right.value)
-                elif operator == '%':
+                elif op == '%':
                     node = LiteralNode(left.value % right.value)
-                elif operator == '/':
+                elif op == '/':
                     if right.value != 0:
-                        # In Python is '/' floatdeling, '//' integerdeling
                         node = LiteralNode(left.value // right.value)
                     else:
                         line = ctx.start.line
                         pos = ctx.start.column
                         print(f"[ Error ] line {line}, position {pos}: division by zero not allowed.")
                         raise Exception("Division by zero")
+
         if node is None:
             node = MulDivNode(ctx.getChild(1).getText(), left, right)
+        return node
+
+    def visitPower(self, ctx: GrammarParser.PowerContext):
+        left = self.visit(ctx.expr(0))
+        right = self.visit(ctx.expr(1))
+        left, right = self.unify_types(left, right)
+
+        node = None
+        if self.folding:
+            left, right = self.process_cast_and_fold(left, right)
+            if isinstance(left, LiteralNode) and isinstance(right, LiteralNode):
+                node = LiteralNode(left.value ** right.value)
+
+        if node is None:
+            node = PowerNode(ctx.getChild(1).getText(), left, right)
         return node
 
     def visitParens(self, ctx: GrammarParser.ParensContext):
@@ -197,7 +264,6 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
         node = None
         if self.folding:
             (child,) = self.process_cast_and_fold(child)
-
             node = child
         if node is None:
             node = ParensNode(child)
@@ -209,67 +275,43 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
         node = None
         if self.folding:
             (child,) = self.process_cast_and_fold(child)
-
             if isinstance(child, LiteralNode):
-                if ctx.getChild(0).getText() == '-':
+                op = ctx.getChild(0).getText()
+                if op == '-':
                     node = LiteralNode(-child.value)
-                elif ctx.getChild(0).getText() == '~':
+                elif op == '~':
                     node = LiteralNode(~child.value)
-                elif ctx.getChild(0).getText() == '!':
+                elif op == '!':
                     node = LiteralNode(not child.value)
                 else:
                     node = child
         if node is None:
             if isinstance(child, LiteralNode):
-                if ctx.getChild(0).getText() == '-':
-                    node = UnaryNode("-", child)
-                elif ctx.getChild(0).getText() == '~':
-                    node = UnaryNode("~", child)
-                elif ctx.getChild(0).getText() == '!':
-                    node = UnaryNode("!", child)
-                else:
-                    node = UnaryNode("+", child)
-        return node
-
-    def visitPower(self, ctx: GrammarParser.PowerContext):
-        left = self.visit(ctx.expr(0))
-        right = self.visit(ctx.expr(1))
-
-        left, right = self.unify_types(left, right)
-
-        node = None
-        if self.folding:
-            left, right = self.process_cast_and_fold(left, right)
-
-            if isinstance(left, LiteralNode) and isinstance(right, LiteralNode):
-                node = LiteralNode(left.value ** right.value)
-        if node is None:
-            node = PowerNode(ctx.getChild(1).getText(), left, right)
+                op = ctx.getChild(0).getText()
+                node = UnaryNode(op, child)
         return node
 
     def visitRelational(self, ctx: GrammarParser.RelationalContext):
         left = self.visit(ctx.getChild(0))
         right = self.visit(ctx.getChild(2))
-
         left, right = self.unify_types(left, right)
 
         node = None
         if self.folding:
             left, right = self.process_cast_and_fold(left, right)
-
             if isinstance(left, LiteralNode) and isinstance(right, LiteralNode):
-                operator = ctx.getChild(1).getText()
-                if operator == '<':
+                op = ctx.getChild(1).getText()
+                if op == '<':
                     node = LiteralNode(left.value < right.value)
-                elif operator == '>':
+                elif op == '>':
                     node = LiteralNode(left.value > right.value)
-                elif operator == '<=':
+                elif op == '<=':
                     node = LiteralNode(left.value <= right.value)
-                elif operator == '>=':
+                elif op == '>=':
                     node = LiteralNode(left.value >= right.value)
-                elif operator == '==':
+                elif op == '==':
                     node = LiteralNode(left.value == right.value)
-                elif operator == '!=':
+                elif op == '!=':
                     node = LiteralNode(left.value != right.value)
         if node is None:
             node = RelationalNode(ctx.getChild(1).getText(), left, right)
@@ -278,18 +320,16 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
     def visitAndOr(self, ctx: GrammarParser.AndOrContext):
         left = self.visit(ctx.expr(0))
         right = self.visit(ctx.expr(1))
-
         left, right = self.unify_types(left, right)
 
         node = None
         if self.folding:
             left, right = self.process_cast_and_fold(left, right)
-
             if isinstance(left, LiteralNode) and isinstance(right, LiteralNode):
-                operator = ctx.getChild(1).getText()
-                if operator == "&&":
+                op = ctx.getChild(1).getText()
+                if op == '&&':
                     node = LiteralNode(True if left.value and right.value else False)
-                elif operator == "||":
+                else:
                     node = LiteralNode(True if left.value or right.value else False)
         if node is None:
             node = AndOrNode(ctx.getChild(1).getText(), left, right)
@@ -298,18 +338,16 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
     def visitShift(self, ctx: GrammarParser.ShiftContext):
         left = self.visit(ctx.expr(0))
         right = self.visit(ctx.expr(1))
-
         left, right = self.unify_types(left, right)
 
         node = None
         if self.folding:
             left, right = self.process_cast_and_fold(left, right)
-
             if isinstance(left, LiteralNode) and isinstance(right, LiteralNode):
-                operator = ctx.getChild(1).getText()
-                if operator == '<<':
+                op = ctx.getChild(1).getText()
+                if op == '<<':
                     node = LiteralNode(left.value << right.value)
-                elif operator == '>>':
+                else:
                     node = LiteralNode(left.value >> right.value)
         if node is None:
             node = ShiftNode(ctx.getChild(1).getText(), left, right)
@@ -319,92 +357,118 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
     def visitBitwise(self, ctx: GrammarParser.BitwiseContext):
         left = self.visit(ctx.expr(0))
         right = self.visit(ctx.expr(1))
-
         left, right = self.unify_types(left, right)
 
         node = None
         if self.folding:
             left, right = self.process_cast_and_fold(left, right)
-
             if isinstance(left, LiteralNode) and isinstance(right, LiteralNode):
-                operator = ctx.getChild(1).getText()
-                if operator == '&':
+                op = ctx.getChild(1).getText()
+                if op == '&':
                     node = LiteralNode(left.value & right.value)
-                elif operator == '|':
+                elif op == '|':
                     node = LiteralNode(left.value | right.value)
-                elif operator == '^':
+                elif op == '^':
                     node = LiteralNode(left.value ^ right.value)
         if node is None:
             node = BitwiseNode(ctx.getChild(1).getText(), left, right)
         self.ast = node
         return node
 
+    # ------------------------------------------------
+    # Array Access Node
+    # ------------------------------------------------
+
     def visitSimpleAssignment(self, ctx: GrammarParser.SimpleAssignmentContext):
         line = ctx.start.line
         pos = ctx.start.column
-        identifier = IdentifierNode(ctx.ID().getText())
 
-        # Check of variabele bestaat en niet const is
-        self.check_identifier_defined(identifier, line, pos)
+        identifier_node = IdentifierNode(ctx.ID().getText())
+        self.check_identifier_defined(identifier_node, line, pos)
 
-        expression = self.visit(ctx.expr())
+        # Collect array indices
+        array_indices = []
+        i = 1
+        while i < ctx.getChildCount():
+            if ctx.getChild(i).getText() == '[':
+                idx_expr = self.visit(ctx.getChild(i + 1))  # expr inside brackets
+                array_indices.append(idx_expr)
+                i += 3
+            else:
+                break
 
-        # Check type-compatibiliteit (inclusief pointer-check)
-        var_type = self.get_symbol_type_for_id(identifier.value)
-        expr_type = self.infer_type(expression)
+        right_expr = self.visit(ctx.getChild(i + 1))  # after '='
 
-        # Roep een extra check-functie aan voor pointerlevels:
-        self.check_pointer_compatibility(var_type, expr_type, line, pos)
+        # Suppose 'matrix' is stored as 'int[2][3]'
+        full_type = self.get_symbol_type_for_id(identifier_node.value)
+        if array_indices:
+            # e.g. matrix[0][0], so we have 2 indices
+            final_type = get_array_element_type(full_type, len(array_indices))
+            if final_type is None:
+                print(f"[ Error ] line {line}, position {pos}: invalid indexing for type '{full_type}'.")
+                raise Exception("Indexing mismatch")
 
-        # Kleinere/grotere type-cast (int->float, float->int, etc.)
-        if var_type and expr_type and not ('*' in var_type or '*' in expr_type):
-            if self.type_ranks[expr_type] < self.type_ranks[var_type]:
-                expression = CastNode(TypeNode(var_type), expression)
-            elif self.type_ranks[expr_type] > self.type_ranks[var_type]:
-                expression = CastNode(TypeNode(var_type), expression)
+            # unify final_type with right_expr
+            right_type = self.infer_type(right_expr)
+            # e.g. if final_type='int' and right_type='float', we cast
+            if final_type in self.type_ranks and right_type in self.type_ranks:
+                if self.type_ranks[right_type] < self.type_ranks[final_type]:
+                    right_expr = CastNode(TypeNode(final_type), right_expr)
+                elif self.type_ranks[right_type] > self.type_ranks[final_type]:
+                    right_expr = CastNode(TypeNode(final_type), right_expr)
+            else:
+                # pointer or mismatch?
+                # do an error or fallback
+                pass
 
-        return SimpleAssignmentNode(identifier, expression)
+            # Build array access node
+            array_access_node = ArrayAccessNode(identifier_node, array_indices)
+            return SimpleAssignmentNode(array_access_node, right_expr)
+
+        else:
+            # no indexing => unify the entire type
+            # e.g. 'int x = something'
+            right_type = self.infer_type(right_expr)
+            self.check_pointer_compatibility(full_type, right_type, line, pos)
+            if full_type in self.type_ranks and right_type in self.type_ranks:
+                if self.type_ranks[right_type] < self.type_ranks[full_type]:
+                    right_expr = CastNode(TypeNode(full_type), right_expr)
+                elif self.type_ranks[right_type] > self.type_ranks[full_type]:
+                    right_expr = CastNode(TypeNode(full_type), right_expr)
+
+            return SimpleAssignmentNode(identifier_node, right_expr)
+
+    # ------------------------------------------------
+    # Dereference assignment
+    # ------------------------------------------------
 
     def visitDereferenceAssignment(self, ctx: GrammarParser.DereferenceAssignmentContext):
         line = ctx.start.line
         pos = ctx.start.column
-        identifier = IdentifierNode(ctx.ID().getText())
 
-        # Check if the variable is defined
-        self.check_identifier_defined(identifier, line, pos)
+        id_node = IdentifierNode(ctx.ID().getText())
+        self.check_identifier_defined(id_node, line, pos)
 
-        # Verify it's a pointer type
-        var_type = self.get_symbol_type_for_id(identifier.value)
-        if not var_type.endswith('*'):
-            print(f"[ Error ] line {line}, position {pos}: "
-                  f"variable '{identifier.value}' is not a pointer")
+        var_type = self.get_symbol_type_for_id(id_node.value)
+        if not var_type.endswith("*"):
+            print(f"[ Error ] line {line}, position {pos}: variable '{id_node.value}' is not a pointer")
             raise Exception("Dereferencing non-pointer variable")
 
-        # Get the base type (remove the '*')
         pointed_type = var_type[:-1].strip()
-
-        # Check if the pointed type is constant
         if "const" in pointed_type:
-            print(f"[ Error ] line {line}, position {pos}: "
-                  f"assignment to read-only location '*{identifier.value}'")
+            print(f"[ Error ] line {line}, position {pos}: assignment to read-only location '*{id_node.value}'")
             raise Exception("Assignment to read-only location")
 
-        # Create the dereference node
-        starNode = DereferenceOfNode(identifier)
-
-        # Process the expression on the right side
-        expression = self.visit(ctx.expr())
+        star_node = DereferenceOfNode(id_node)
+        right_expr = self.visit(ctx.expr())
 
         # Check type compatibility
-        expr_type = self.infer_type(expression)
+        expr_type = self.infer_type(right_expr)
         if expr_type:
-            # Handle type compatibility (enkel basistypen 'char','int','float')
             if pointed_type in self.type_ranks and expr_type in self.type_ranks:
                 if self.type_ranks[expr_type] != self.type_ranks[pointed_type]:
-                    # Need to cast
-                    expression = CastNode(TypeNode(pointed_type), expression)
+                    right_expr = CastNode(TypeNode(pointed_type), right_expr)
             else:
-                # Voor pointertypes o.i.d. -> als mismatch, raise error
                 base_expr, pl_expr = self.split_base_and_pointerlevel(expr_type)
                 base_pointed, pl_pointed = self.split_base_and_pointerlevel(pointed_type)
                 if base_expr != base_pointed or pl_expr != pl_pointed:
@@ -413,93 +477,140 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
                           f"cannot assign '{expr_type}' to '{pointed_type}'")
                     raise Exception("Type mismatch in dereference assignment")
 
-        return DereferenceAssignmentNode(starNode, expression)
+        return DereferenceAssignmentNode(star_node, right_expr)
 
-    def visitIdentifier(self, ctx: GrammarParser.IdentifierContext):
-        return IdentifierNode(ctx.getText())
-
-    def visitPrefixIncDec(self, ctx: GrammarParser.PrefixIncDecContext):
-        line = ctx.start.line
-        pos = ctx.start.column
-        identifier = IdentifierNode(ctx.ID().getText())
-
-        # Voor de zekerheid ook checken of hij gedeclareerd is
-        self.check_identifier_defined(identifier, line, pos)
-
-        return PrefixIncDecNode(ctx.getChild(0).getText(), identifier)
-
-    def visitPostfixIncDec(self, ctx: GrammarParser.PostfixIncDecContext):
-        line = ctx.start.line
-        pos = ctx.start.column
-        identifier = IdentifierNode(ctx.ID().getText())
-
-        self.check_identifier_defined(identifier, line, pos)
-
-        return PostfixIncDecNode(ctx.getChild(1).getText(), identifier)
+    # ------------------------------------------------
+    # Declaration & Definition
+    # ------------------------------------------------
 
     def visitDefinition(self, ctx: GrammarParser.DeclarationContext):
-        # decNode = DeclarationNode(type_node, id_node)
-        decNode = self.visit(ctx.getChild(0))  # e.g. "int d"
-        exprNode = self.visit(ctx.getChild(2))  # b.v. "10", "d", of een uitdrukking
+        dec_node = self.visit(ctx.getChild(0))  # The DeclarationNode
+        expr_node = self.visit(ctx.getChild(2))  # The expression or initializer
 
         line = ctx.start.line
         pos = ctx.start.column
 
-        # Als de exprNode een identifier is, check of die gedefinieerd is
-        if isinstance(exprNode, IdentifierNode):
-            self.check_identifier_defined(exprNode, line, pos)
+        # If the expr_node is an identifier, ensure it's defined
+        if isinstance(expr_node, IdentifierNode):
+            self.check_identifier_defined(expr_node, line, pos)
 
-        declared_type = decNode.type.value
+        declared_type = dec_node.type.value
         if declared_type.startswith("const "):
             declared_type = declared_type.replace("const ", "")
 
-            # Store the constant in the symbol table
+        expr_type = self.infer_type(expr_node)
 
+        # Parse out base type + dimensions, e.g. 'char[ ]'
+        base_t, dims = parse_array_type(declared_type)
+
+        # -- Check for invalid: char var = "String"
+        if (
+                base_t == 'char'
+                and len(dims) == 0  # single char
+                and isinstance(expr_node, LiteralNode)
+                and isinstance(expr_node.value, str)
+                and len(expr_node.value) > 1  # e.g. "Hello, World!"
+        ):
+            print(f"[ Error ] line {line}, pos {pos}: cannot assign string literal to a single 'char'")
+            raise Exception("Invalid initialization")
+
+        # -- Special Case: char str[] = "Hello..."
+        # (already in your code)
+        if base_t == 'char' and (len(dims) == 1 and dims[0] == 0) and isinstance(expr_node, LiteralNode):
+            # handle dynamic array-len based on string-literal
+            string_val = expr_node.value
+            array_len = len(string_val) + 1
+            new_type_str = f"char[{array_len}]"
+
+            dec_node.type.value = new_type_str
             if self.current_function is not None:
-                # Assuming exprNode is a LiteralNode or has a value that can be stored as a constant
-
-                constant_value = exprNode.value
-
                 st = self.symbol_tables[self.current_function]
+                st.symbols[dec_node.identifier.value] = new_type_str
 
-                st.define_constant(decNode.identifier.value, constant_value)  # Add constant to symbol table
+        else:
+            # If we do have dims, and the initializer is an ArrayNode, do the usual checks
+            if dims:
+                if isinstance(expr_node, ArrayNode):
+                    check_array_initializer(expr_node, base_t, dims, self, line, pos)
+                else:
+                    print(f'[ Error ] line {line}, pos {pos}: array definition requires brace initializer.')
+                    raise Exception("Array definition mismatch")
 
-        expr_type = self.infer_type(exprNode)
+        # Then do pointer checks, unify, etc. as you already do
 
-        # Check op pointer-compatibiliteit (bv. int** vs &p)
-        self.check_pointer_compatibility(declared_type, expr_type, line, pos)
+        self.check_pointer_compatibility(dec_node.type.value, expr_type, line, pos)
 
-        # Zo niet-pointer, voer int-float-char promoties/casts uit
-        if declared_type and expr_type and not ('*' in declared_type or '*' in expr_type):
-            declared_rank = self.type_ranks[declared_type]
-            expr_rank = self.type_ranks[expr_type]
+        if declared_type and expr_type and not dims and not ('*' in declared_type or '*' in expr_type):
+            declared_rank = self.type_ranks.get(declared_type, -1)
+            expr_rank = self.type_ranks.get(expr_type, -1)
             if expr_rank < declared_rank:
-                exprNode = CastNode(TypeNode(declared_type), exprNode)
+                expr_node = CastNode(TypeNode(declared_type), expr_node)
             elif expr_rank > declared_rank:
-                exprNode = CastNode(TypeNode(declared_type), exprNode)
+                expr_node = CastNode(TypeNode(declared_type), expr_node)
 
-        if self.folding:
-            if isinstance(exprNode, CastNode):
-                exprNode = self.cast_to_literal(exprNode)
+        if self.folding and isinstance(expr_node, CastNode):
+            expr_node = self.cast_to_literal(expr_node)
 
-        # Nieuw DefinitionNode
-        return DefinitionNode(decNode, exprNode)
+        return DefinitionNode(dec_node, expr_node)
+
 
     def visitDeclaration(self, ctx: GrammarParser.DeclarationContext):
+        """
+        E.g.:
+          int x
+          float matrix[3][4]
+        We'll build a DeclarationNode(TypeNode(...), IdentifierNode(...))
+        and store them in the symbol table.
+        """
         line = ctx.start.line
         pos = ctx.start.column
 
-        if ctx.getChild(0).getText() == 'const':
-            type_node = self.visit(ctx.getChild(1))
-            type_node.value = 'const ' + type_node.value
-            id_node = self.visitConst(ctx.getChild(2))
-        else:
-            id_node = IdentifierNode(ctx.ID().getText())
-            type_node = self.visit(ctx.getChild(0))
+        # Detect if it's 'const'
+        is_const = (ctx.getChild(0).getText() == 'const')
+        offset = 1 if is_const else 0
 
-        if self.current_function is not None and (
-                isinstance(id_node, IdentifierNode) or isinstance(id_node, ConstNode)
-        ):
+        # Next child is the type
+        type_ctx = ctx.getChild(offset)
+        type_node = self.visit(type_ctx)
+        if is_const:
+            type_node.value = 'const ' + type_node.value
+        id_or_const_ctx = ctx.getChild(2)
+        if isinstance(id_or_const_ctx, GrammarParser.ConstContext):
+            id_node = self.visitConst(id_or_const_ctx)
+        elif ctx.getChild(2).getText() == '[':
+            array_node = self.visit(ctx.getChild(3))
+            type_node = self.visit(ctx.getChild(0))
+            type_node.value += '[' + str(array_node.value) + ']'
+            id_node = IdentifierNode(ctx.ID().getText())
+        else:
+            # Might be ID
+            id_node = IdentifierNode(id_or_const_ctx.getText())
+
+        # Now handle repeated `[ expr? ]` for arrays
+        # The grammar: declaration : (const)? type ID ('[' expr? ']')*
+        # So after offset+2, we may have multiple bracket pairs
+        child_idx = offset + 2
+        array_dimensions = []
+        while child_idx < ctx.getChildCount():
+            if ctx.getChild(child_idx).getText() == '[':
+                # The next might be an expr or ']'
+                expr_node = None
+                if ctx.getChild(child_idx+1).getText() != ']':
+                    expr_node = self.visit(ctx.getChild(child_idx+1))
+                child_idx += 2  # skip expr
+                # skip ']'
+                child_idx += 1
+                array_dimensions.append(expr_node)
+            else:
+                break
+
+        if array_dimensions:
+            # Build the dimension string
+            dim_str = "".join("[" + (str(dim.value) if dim else "") + "]" for dim in array_dimensions)
+            type_node.value += dim_str
+
+        # Symbol table: store
+        if self.current_function is not None:
             st = self.symbol_tables[self.current_function]
             st.define_symbol(id_node.value, type_node.value, line, pos)
         else:
@@ -526,10 +637,6 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
     # ------------------------------------------------
 
     def check_identifier_defined(self, identifier_node, line, pos):
-        """
-        Checkt of de variabele al gedefinieerd is in de huidige functie.
-        Checkt ook of het geen 'const' is bij assignment.
-        """
         if self.current_function is not None:
             st = self.symbol_tables[self.current_function]
             var_name = identifier_node.value
@@ -538,19 +645,14 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
                       f"use of undefined variable '{var_name}' in function '{self.current_function}'")
                 raise Exception("Undefined variable")
             else:
-                # Check of het een const is
+                # If the symbol is const, disallow assignment
                 var_type = st.symbols[var_name]
                 if "const" in var_type:
-                    # Als je hier onderscheid wilt maken tussen lezen en schrijven,
-                    # kun je die check verder toespitsen.
                     print(f"[ Error ] line {line}, position {pos}: "
                           f"assignment to constant variable '{var_name}' is not allowed")
                     raise Exception("Assignment to constant variable")
 
     def get_symbol_type_for_id(self, var_name):
-        """
-        Haal het type uit de symbooltabel (en strip 'const ' prefix als die er is).
-        """
         if self.current_function in self.symbol_tables:
             st = self.symbol_tables[self.current_function]
             if var_name in st.symbols:
@@ -561,15 +663,9 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
         return None
 
     def split_base_and_pointerlevel(self, type_str):
-        """
-        Haal het basistype en pointerniveau uit een type als 'int***' -> ('int', 3).
-        Negeert 'const ' prefix.
-        """
         if not type_str:
             return None, 0
-
-        type_str = type_str.strip()
-        type_str = type_str.replace("const ", "")  # even negeren voor pointer-check
+        type_str = type_str.strip().replace("const ", "")
         pointer_level = 0
         base = []
         for c in type_str:
@@ -582,268 +678,324 @@ class CSTtoASTTransformer(GrammarVisitor):  # new Visitor
 
     def infer_type(self, node):
         """
-        Bepaalt of node 'char', 'int', 'float' of bijvoorbeeld 'int*', 'int**' is.
-        Geeft None als het niet te achterhalen is.
+        Best-effort guess for 'char','int','float','int*','int**', etc.
         """
+        # Literal
         if isinstance(node, LiteralNode):
-            if type(node.value) is str:
-                text = node.value
-                # Check op char-literal ('a')
-                if len(text) >= 2 and text.startswith("'") and text.endswith("'"):
-                    return 'char'
-                # Check op float
-                if '.' in text:
-                    return 'float'
-                # Anders gaan we uit van int
+            # Heuristic: check if it's `'x'`, a float, or an int
+            val = node.value
+            if isinstance(val, int):
                 return 'int'
-            else:
-                if type(node.value) is int:
-                    return 'int'
-                if type(node.value) is float:
+            if isinstance(val, float):
+                return 'float'
+            if isinstance(val, str):
+                s = val.strip()
+                if len(s) >= 2 and s.startswith("'") and s.endswith("'"):
+                    return 'char'
+                if '.' in s:
                     return 'float'
-
+                return 'int'
+        # Identifiers
         if isinstance(node, IdentifierNode):
             return self.get_symbol_type_for_id(node.value)
-
+        if isinstance(node, ConstNode):
+            return self.get_symbol_type_for_id(node.value)  # or treat as e.g. int
         if isinstance(node, CastNode):
             cast_type = node.type.value
-            if cast_type.startswith("const "):
-                cast_type = cast_type.replace("const ", "")
-            return cast_type
-
+            return cast_type.replace("const ", "")
+        # Binary ops
         if isinstance(node, (AddSubNode, MulDivNode, PowerNode,
                              RelationalNode, AndOrNode, ShiftNode,
                              BitwiseNode)):
-            left_type = self.infer_type(node.leftChild)
-            right_type = self.infer_type(node.rightChild)
-            return self.richer_type(left_type, right_type)
-
+            lt = self.infer_type(node.leftChild)
+            rt = self.infer_type(node.rightChild)
+            return self.richer_type(lt, rt)
+        # Unary
         if isinstance(node, UnaryNode):
-            op = node.operator
-            child_type = self.infer_type(node.operand)
+            op = node.value
+            child_t = self.infer_type(node.child)
             if op == '!':
-                # logische operator -> resulteert in int
                 return 'int'
-            return child_type
-
+            return child_t
+        # Parens
         if isinstance(node, ParensNode):
-            # Let op: in jouw code lijkt de ParensNode meerdere children te
-            # bevatten, maar meestal heeft '(expr)' er maar één.
-            # Pas dit indien nodig aan.
-            if len(node.child_nodes) == 1:
+            if node.child_nodes:
+                # Typically one child
                 return self.infer_type(node.child_nodes[0])
-            elif len(node.child_nodes) >= 2:
-                left_type = self.infer_type(node.child_nodes[0])
-                right_type = self.infer_type(node.child_nodes[1])
-                return self.richer_type(left_type, right_type)
-            return None
-
+        # AddressOf
         if isinstance(node, AddressOfNode):
-            # Bepaal het type van de variabele waar we het adres van nemen
-            var_type = self.infer_type(node.child_nodes[0])
-            if var_type is None:
-                return None
-            base, pl = self.split_base_and_pointerlevel(var_type)
-            # &var -> pointer level met 1 verhogen
-            return base + '*' * (pl + 1)
-
+            child_t = self.infer_type(node.child_nodes[0])
+            if child_t:
+                base, pl = self.split_base_and_pointerlevel(child_t)
+                return base + "*" * (pl + 1)
+        # DereferenceOf
         if isinstance(node, DereferenceOfNode):
-            # Bepaal het type van de pointer die we dereferencen
-            var_type = self.infer_type(node.child_nodes[0])
-            if var_type is None:
-                return None
-            base, pl = self.split_base_and_pointerlevel(var_type)
-            if pl > 0:
-                # * (pointer - 1)
-                return base + '*' * (pl - 1)
-            else:
-                # Als het geen pointer was, kan het in principe niet
-                return None
-
+            child_t = self.infer_type(node.child_nodes[0])
+            if child_t:
+                base, pl = self.split_base_and_pointerlevel(child_t)
+                if pl > 0:
+                    return base + "*" * (pl - 1)
+                else:
+                    return None
         return None
 
     def richer_type(self, t1, t2):
-        """
-        Geeft het 'rijkere' type terug (bv. 'float' wint van 'int').
-        Bij pointers is dit lastiger, dus als een van beide pointers is en de andere niet,
-        laten we de return op None (of we doen geen promotie).
-        """
         if not t1:
             return t2
         if not t2:
             return t1
-
-        # Als één of beide pointertypes zijn, geen scalaire promotie
+        # If either is pointer
         if '*' in t1 or '*' in t2:
-            # Pointers niet mengen met int/float
-            # Doe evt. strengere checks, maar hier laten we het
             if t1 == t2:
                 return t1
             return None
-
-        # Anders gaat het om char/int/float:
-        if self.type_ranks[t1] >= self.type_ranks[t2]:
-            return t1
-        else:
-            return t2
+        # Among 'char','int','float', pick the bigger rank
+        r1 = self.type_ranks.get(t1, -1)
+        r2 = self.type_ranks.get(t2, -1)
+        return t1 if r1 >= r2 else t2
 
     def unify_types(self, left_node, right_node):
-        """
-        Probeert left_node en right_node op hetzelfde type te brengen (char->int->float promotie).
-        Voor pointertypes doet deze code geen echte conversie, enkel check op mismatch.
-        """
-        left_type = self.infer_type(left_node)
-        right_type = self.infer_type(right_node)
-
-        if not left_type or not right_type:
+        lt = self.infer_type(left_node)
+        rt = self.infer_type(right_node)
+        if not lt or not rt:
             return left_node, right_node
-
-        # Promoot 'char' direct naar 'int' (C-like integer promotion)
-        if left_type == 'char':
+        # promote char -> int
+        if lt == 'char':
             left_node = CastNode(TypeNode('int'), left_node)
-            left_type = 'int'
-        if right_type == 'char':
+            lt = 'int'
+        if rt == 'char':
             right_node = CastNode(TypeNode('int'), right_node)
-            right_type = 'int'
-
-        # Als beide niet-pointer zijn, kun je ranks vergelijken
-        if not ('*' in left_type or '*' in right_type):
-            left_rank = self.type_ranks[left_type]
-            right_rank = self.type_ranks[right_type]
-
-            if left_rank < right_rank:
-                left_node = CastNode(TypeNode(right_type), left_node)
-            elif left_rank > right_rank:
-                right_node = CastNode(TypeNode(left_type), right_node)
-
+            rt = 'int'
+        if ('*' not in lt) and ('*' not in rt):
+            r1 = self.type_ranks.get(lt, -1)
+            r2 = self.type_ranks.get(rt, -1)
+            if r1 < r2:
+                left_node = CastNode(TypeNode(rt), left_node)
+            elif r1 > r2:
+                right_node = CastNode(TypeNode(lt), right_node)
         return left_node, right_node
 
+    def process_cast_and_fold(self, *nodes):
+        processed = []
+        for n in nodes:
+            if n:
+                n = self.replace_with_constant(n)
+                n = self.cast_to_literal(n)
+                n = self.const_to_literal(n)
+                processed.append(n)
+        return tuple(processed)
+
     def parse_literal(self, text):
-        """
-        Helper voor folding.
-        """
-        if isinstance(text, str):
-            text = text.strip()
-            if len(text) >= 2 and text.startswith("'") and text.endswith("'"):
-                c = text[1:-1]
-                return ord(c)
-        elif isinstance(text, float):
-            try:
-                return float(text)
-            except ValueError:
-                pass
+        # Helper for folding
         try:
             return int(text)
         except ValueError:
-            return 0
+            pass
+        try:
+            return float(text)
+        except ValueError:
+            pass
+        # possibly a char literal
+        return text
 
     def change_type(self, node, new_type):
-        """
-        Verander type van een LiteralNode of CastNode (gebruikt in folding).
-        """
         if isinstance(node, LiteralNode):
-            new_value = self.parse_literal(node.value)
+            new_val = self.parse_literal(node.value)
             if new_type == 'char':
-                new_value = chr(new_value)
-            if new_type == 'int':
-                new_value = int(new_value)
-            if new_type == 'float':
-                new_value = float(new_value)
-            node.value = new_value
+                if isinstance(new_val, int):
+                    new_val = chr(new_val)
+                else:
+                    # best effort
+                    pass
+            elif new_type == 'int':
+                try:
+                    new_val = int(new_val)
+                except ValueError:
+                    new_val = 0
+            elif new_type == 'float':
+                try:
+                    new_val = float(new_val)
+                except ValueError:
+                    new_val = 0.0
+            node.value = new_val
         elif isinstance(node, CastNode):
             node.type.value = new_type
         return node
 
     def cast_to_literal(self, node):
-        """
-        Converteer CastNode -> LiteralNode als de cast child een LiteralNode is.
-        """
         while isinstance(node, CastNode) and isinstance(node.child_nodes[1], CastNode):
             node = node.child_nodes[1]
-
         if isinstance(node, CastNode) and isinstance(node.child_nodes[1], LiteralNode):
             literal_node = node.child_nodes[1]
-            cast = node.child_nodes[0].value
-            return self.change_type(literal_node, cast)
-
+            cast_type = node.child_nodes[0].value
+            return self.change_type(literal_node, cast_type)
         return node
 
     def const_to_literal(self, node):
-        """
-        maakt van const node een literal zodat folding hierop werkt
-        """
-        while isinstance(node, ConstNode) and isinstance(node.child_nodes[1], ConstNode):
-            node = node.child_nodes[1]
-
-        if isinstance(node, ConstNode) and isinstance(node.child_nodes[1], ConstNode):
-            literal_node = node.child_nodes[1]
-            cast = node.child_nodes[0].value
-            return self.change_type(literal_node, cast)
-
+        if isinstance(node, ConstNode):
+            # We can transform it to a literal if we know its value
+            symbol_table = self.symbol_tables[self.current_function]
+            val = symbol_table.get_constant(node.value)
+            if val is not None:
+                return LiteralNode(val)
         return node
 
-    def process_cast_and_fold(self, *nodes):
-        """
-        helper functie om casting en folding te doen (zodat je niet elke keer 4 lines moet typen)
-        """
-        processed_nodes = []
-        for node in nodes:
-            if node:
-                node = self.replace_with_constant(node)
-                node = self.cast_to_literal(node)
-                node = self.const_to_literal(node)
-                processed_nodes.append(node)
-        return tuple(processed_nodes)
-
     def check_pointer_compatibility(self, declared_type, expr_type, line, pos):
-        """
-        Controleer of pointerniveau (en basistype) van beide types overeenkomen
-        als het pointers zijn. Anders raise je een error.
-        Voorbeeld:
-          declared_type: "int**"
-          expr_type:     "int***"
-        mismatch -> error
-        """
-
         if not declared_type or not expr_type:
-            return  # We kunnen niet verder checken
-
-        # Haal base & pointer level
+            return
         base_decl, pl_decl = self.split_base_and_pointerlevel(declared_type)
         base_expr, pl_expr = self.split_base_and_pointerlevel(expr_type)
 
-        # Als één van beide geen pointer is, maar er is wel een '*'
+        # no pointer => no check
         if pl_decl == 0 and pl_expr == 0:
-            # Beide geen pointer -> hier niets doen
             return
 
-        # Als het basistype verschilt (int vs float vs char enz.)
-        # maar let op: in C kun je int* en float* niet zomaar casten
-        # zonder expliciete melding. Hier dus strict handhaven.
         if base_decl != base_expr:
             print(f"[ Error ] line {line}, position {pos}: "
                   f"pointer base mismatch: '{declared_type}' vs '{expr_type}'")
             raise Exception("Pointer base mismatch")
-
-        # Check pointer-level
         if pl_decl != pl_expr:
             print(f"[ Error ] line {line}, position {pos}: "
                   f"pointer level mismatch: '{declared_type}' vs '{expr_type}'")
             raise Exception("Pointer level mismatch")
 
     def replace_with_constant(self, node):
-
         if isinstance(node, IdentifierNode):
-
-            # print(f"Checking if {node.value} is a constant")
-
-            symbol_table = self.symbol_tables[self.current_function]
-
-            constant_value = symbol_table.get_constant(node.value)
-
-            # print(constant_value)
-
-            if constant_value is not None:
-                return LiteralNode(constant_value)
-
+            st = self.symbol_tables[self.current_function]
+            const_val = st.get_constant(node.value)
+            if const_val is not None:
+                return LiteralNode(const_val)
         return node
+
+    def unify_scalar(self, node: TreeNode, target_type: str) -> TreeNode:
+        """
+        If node is already the target_type, do nothing.
+        Otherwise cast node to that type, if possible.
+        """
+        node_type = self.infer_type(node)
+        if not node_type:
+            # fallback: cast
+            return CastNode(TypeNode(target_type), node)
+        if node_type == target_type:
+            return node  # no change
+        # if both in our type_ranks => cast
+        if (node_type in self.type_ranks) and (target_type in self.type_ranks):
+            return CastNode(TypeNode(target_type), node)
+        # else error or fallback
+        return CastNode(TypeNode(target_type), node)
+
+def parse_array_type(type_str: str):
+    """
+    Given a type string like 'int[2][3]', return (base_type='int', dimensions=[2,3]).
+    If there are no brackets, return (type_str, []).
+    """
+    base = []
+    dims = []
+    i = 0
+    while i < len(type_str):
+        if type_str[i] == '[':
+            # collect digits up to ']'
+            i += 1
+            size_str = []
+            while i < len(type_str) and type_str[i] != ']':
+                size_str.append(type_str[i])
+                i += 1
+            # skip ']'
+            # parse integer if possible
+            dim_val_str = "".join(size_str).strip()
+            if dim_val_str:  # e.g. '2'
+                dim_val = int(dim_val_str)  # if not int, might raise ValueError
+            else:
+                dim_val = 0  # or treat as unknown
+            dims.append(dim_val)
+        else:
+            base.append(type_str[i])
+        i += 1
+
+    base_type = "".join(base).strip()
+    if base_type.endswith('*'):
+        # If pointer star is possible, handle that if needed
+        # but we'll assume none here. Or parse them carefully.
+        pass
+
+    return base_type, dims
+
+
+def get_array_element_type(full_type: str, index_count: int) -> str:
+    """
+    E.g. full_type = 'int[2][3]', index_count=2 => 'int'
+         full_type = 'float[4]', index_count=1 => 'float'
+    If leftover dims remain, we might return something like 'int[3]' or an error if index_count is too large.
+    """
+    base_type, dims = parse_array_type(full_type)
+
+    if index_count > len(dims):
+        # e.g. we did matrix[0][0][0] with only 2 dims => error
+        # Return something to indicate mismatch
+        return None
+
+    leftover = dims[index_count:]
+    if not leftover:
+        # No more dims => base type
+        return base_type
+    else:
+        # Rebuild a partial type
+        sub = base_type
+        for d in leftover:
+            sub += f"[{d}]"
+        return sub
+def check_array_initializer(
+    arr_node: ArrayNode,
+    base_type: str,
+    dims: list[int],
+    transformer: "CSTtoASTTransformer",
+    line: int,
+    pos: int
+):
+    """
+    Recursively verify that arr_node has the correct number of elements
+    and shape for dims[0], and if dims > 1, each child must be another
+    ArrayNode of shape dims[1..].
+    Also cast leaf elements if needed (e.g. if base_type is 'int', cast them).
+    """
+    if not dims:
+        # If for some reason we have no dims, it's an error in the definition
+        print(f"[ Error ] line {line}, position {pos}: too many elements in initializer for non-array type '{base_type}'.")
+        raise Exception("Initializer shape mismatch")
+
+    # The top dimension count must match the child_nodes length
+    required_size = dims[0]
+    actual_size = len(arr_node.child_nodes)
+    if actual_size != required_size:
+        print(f"[ Error ] line {line}, position {pos}: array dimension mismatch, expected {required_size} but got {actual_size}.")
+        raise Exception("Array dimension mismatch")
+
+    # If dims == 1, then each child is a leaf that should unify with base_type
+    if len(dims) == 1:
+        # cast each child to base_type if needed
+        for i, child in enumerate(arr_node.child_nodes):
+            # child might be an expression node, literal, etc.
+            # unify or cast it to base_type
+            child_type = transformer.infer_type(child)
+            if child_type is not None and (base_type not in transformer.type_ranks or child_type not in transformer.type_ranks):
+                # e.g. pointer mismatch => error
+                # or other type. We'll do a simple approach: if 'int', we cast numeric, else error
+                if base_type in ("int", "float", "char"):
+                    # We'll forcibly cast
+                    arr_node.child_nodes[i] = CastNode(TypeNode(base_type), child)
+                else:
+                    print(f"[ Error ] line {line}, position {pos}: cannot cast initializer element to '{base_type}'.")
+                    raise Exception("Initializer type mismatch")
+            else:
+                # If it's e.g. a float or int, let's do normal unify
+                new_child = transformer.unify_scalar(child, base_type)
+                arr_node.child_nodes[i] = new_child
+    else:
+        # We have multiple dims, so each child must be an ArrayNode
+        sub_dims = dims[1:]
+        for child in arr_node.child_nodes:
+            if not isinstance(child, ArrayNode):
+                print(f"[ Error ] line {line}, position {pos}: initializer expects nested braces but got a scalar expression.")
+                raise Exception("Array dimension mismatch")
+
+            check_array_initializer(child, base_type, sub_dims, transformer, line, pos)

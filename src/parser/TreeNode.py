@@ -213,9 +213,8 @@ class BitwiseNotNode(TreeNode):
 
 
 
-
 class SimpleAssignmentNode(TreeNode):
-    def __init__(self, identifier: IdentifierNode, expression: TreeNode):
+    def __init__(self, identifier, expression: TreeNode):
         super().__init__()
         self.identifier = self.append_child(identifier)
         self.expression = self.append_child(expression)
@@ -308,13 +307,49 @@ class CommentNode(TreeNode):
         return f"Comment: {self.text}"
 
 class ArrayNode(TreeNode):
-    def __init__(self, arrayText):  # arrayText van de vorm '{1,2,3,4}'
+    """
+    Represents a brace-enclosed initializer block.
+    We just store child nodes, each of which might be:
+      - a LiteralNode
+      - an ArrayNode (nested braces)
+      - any expression
+    """
+    def __init__(self):
         super().__init__()
-        inner_text = arrayText.strip('{}')
-        elementen = inner_text.split(',')
-        for element in elementen:
-            waarde = int(element.strip())
-            self.append_child(LiteralNode(waarde))
-        self.value = str(len(self.child_nodes))
+        self.value = "ArrayInit "  # or "Initializer"
 
 
+class ArrayAccessNode(TreeNode):
+    """
+    Represents array indexing, e.g. arr[1], arr[1][2], etc.
+    'identifier' is the array name (IdentifierNode),
+    'indices' is a list of index expressions (TreeNode).
+    """
+    def __init__(self, identifier: IdentifierNode, indices: List[TreeNode]):
+        super().__init__()
+        self.identifier = self.append_child(identifier)
+        self.indices = []
+        for idx_expr in indices:
+            self.indices.append(self.append_child(idx_expr))
+        self.value = "ArrayAccess"
+
+
+class MallocNode(TreeNode):
+    """
+    If you want to parse malloc calls specially:
+    e.g. (int*)malloc(5 * sizeof(int))
+    """
+    def __init__(self, size_expr: TreeNode):
+        super().__init__()
+        self.size_expr = self.append_child(size_expr)
+        self.value = "Malloc"
+
+
+class FreeNode(TreeNode):
+    """
+    If you want to parse free(...) calls specially.
+    """
+    def __init__(self, pointer_expr: TreeNode):
+        super().__init__()
+        self.pointer_expr = self.append_child(pointer_expr)
+        self.value = "Free"
