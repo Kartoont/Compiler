@@ -318,6 +318,12 @@ class CSTtoASTTransformer(GrammarVisitor):
         right = self.visit(ctx.getChild(2))
         left, right = self.unify_types(left, right)
 
+        # Controleer of identifiers bestaan, zo niet, geef een error
+        if isinstance(left, IdentifierNode):
+            self.check_identifier_defined(left, ctx.start.line, ctx.start.column)
+        if isinstance(right, IdentifierNode):
+            self.check_identifier_defined(right, ctx.start.line, ctx.start.column)
+
         node = None
         if self.folding:
             left, right = self.process_cast_and_fold(left, right)
@@ -524,6 +530,7 @@ class CSTtoASTTransformer(GrammarVisitor):
                 st = self.symbol_tables[self.current_function]
                 st.define_constant(dec_node.identifier.value, constant_value)
 
+
         expr_type = self.infer_type(expr_node)
 
         # Parse out base type + dimensions, e.g. 'char[ ]'
@@ -553,6 +560,10 @@ class CSTtoASTTransformer(GrammarVisitor):
                 st = self.symbol_tables[self.current_function]
                 st.symbols[dec_node.identifier.value] = new_type_str
 
+        if ('*' in declared_type and isinstance(expr_node, LiteralNode) and expr_node.value == 0):
+            expr_type = declared_type
+            expr_node.value = 'nullptr'
+
         else:
             # If we do have dims, and the initializer is an ArrayNode, do the usual checks
             if dims:
@@ -561,6 +572,10 @@ class CSTtoASTTransformer(GrammarVisitor):
                 else:
                     print(f'[ Error ] line {line}, pos {pos}: array definition requires brace initializer.')
                     raise Exception("Array definition mismatch")
+
+        if ('*' in declared_type and isinstance(expr_node, LiteralNode) and expr_node.value == 0):
+            expr_type = declared_type
+            expr_node.value = 'nullptr'
 
         # Then do pointer checks, unify, etc. as you already do
 

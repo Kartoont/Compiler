@@ -5,7 +5,7 @@ import pytest
 # Pad naar de root directory van het project (waar 'src/' en 'test_files/' staan)
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 
-# Pad naar test_files.txt
+# Pad naar test_files.txt (zorg dat dit bestand in dezelfde directory staat als dit pytest-bestand)
 TEST_FILES_PATH = os.path.join(os.path.dirname(__file__), "test_files.txt")
 
 def get_test_files():
@@ -20,17 +20,17 @@ def get_test_files():
 
 @pytest.mark.parametrize("c_file", get_test_files())
 def test_compiler_detects_errors(c_file):
-    """Controleert of de compiler geen Python-fouten (tracebacks) geeft."""
+    """Controleert of de compiler geen Python-fouten (tracebacks) geeft en een correcte exitcode heeft."""
     if not os.path.exists(c_file):
         pytest.fail(f"Testbestand niet gevonden: {c_file}")
 
     # Maak een pad dat relatief is ten opzichte van de rootdir
-    # (zodat het commando overeenkomt met "python3 -m src.main test_files/...").
+    # (zodat het commando overeenkomt met "python3 -m src.main --input test_files/...")
     c_file_relative = os.path.relpath(c_file, ROOT_DIR)
 
     try:
         result = subprocess.run(
-            ["python", "-m", "src.main", c_file_relative],
+            ["python", "-m", "src.main", "--input", c_file_relative],
             cwd=ROOT_DIR,          # Voer uit in de rootdir
             capture_output=True,
             text=True,
