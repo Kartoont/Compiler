@@ -174,6 +174,14 @@ class CSTtoASTTransformer(GrammarVisitor):
         return node
 
     # ------------------------------------------------
+    # Identifier Node
+    # ------------------------------------------------
+
+    def visitIdentifier(self, ctx:GrammarParser.IdentifierContext):
+        identifier_node = IdentifierNode(ctx.getText())
+        return identifier_node
+
+    # ------------------------------------------------
     # Address & Dereference
     # ------------------------------------------------
 
