@@ -128,19 +128,28 @@ class CSTtoASTTransformer(GrammarVisitor):
     def visitLiteralSupport(self, ctx: GrammarParser.LiteralSupportContext):
         node_text = ctx.getText()
 
-        # If it's enclosed in double-quotes, remove them:
+        # Strings met dubbele quotes: "Hello world"
         if len(node_text) >= 2 and node_text.startswith('"') and node_text.endswith('"'):
-            # For a string literal like "Hello, World!"
+            # Verwijder de omringende dubbele quotes
             unquoted = node_text[1:-1]
             node = LiteralNode(unquoted)
+
+        # Karakter-literals met enkele quotes: 'x'
+        elif len(node_text) >= 2 and node_text.startswith("'") and node_text.endswith("'"):
+            # Verwijder de omringende enkele quotes
+            content = node_text[1:-1]
+            # Decode C-escape-sequenties zoals '\\n' -> '\n'
+            decoded_char = decode_char_literal(content)
+            node = LiteralNode(decoded_char)
+
         else:
-            # Otherwise, e.g. a numeric literal, char literal, etc.
+            # Anders (e.g. numerieke literal, etc.)
             node = LiteralNode(node_text)
 
-        # Attempt to infer type from textual value
+        # Inferred type
         t = self.infer_type(node)
 
-        # Convert the string to an actual python type if needed (for numbers, chars, etc.)
+        # Indien het literal een getal is of iets anders, probeer te converteren
         if isinstance(node.value, int):
             if t == 'float':
                 node.value = float(node.value)
@@ -152,7 +161,7 @@ class CSTtoASTTransformer(GrammarVisitor):
             elif t == 'char':
                 node.value = chr(int(node.value))
         elif isinstance(node.value, str):
-            # If e.g. t == 'int' or 'float' or 'char', attempt conversion if desired
+            # Bijv. t == 'int' of 'float' of 'char'
             if t == 'int':
                 try:
                     node.value = int(node.value)
@@ -163,10 +172,9 @@ class CSTtoASTTransformer(GrammarVisitor):
                     node.value = float(node.value)
                 except ValueError:
                     pass
-            elif t == 'char':
-                pass
+            # Bij t == 'char' laten we het gewoon zo; 'x' is dan 1 karakter
 
-        # If it's a ConstNode, define in symbol table
+        # Als het een ConstNode is, registreren in symbol table (optioneel)
         if isinstance(node, ConstNode):
             self.symbol_tables[self.current_function].define_constant(node_text, node.value)
 
@@ -948,6 +956,19 @@ class CSTtoASTTransformer(GrammarVisitor):
             return CastNode(TypeNode(target_type), node)
         # else error or fallback
         return CastNode(TypeNode(target_type), node)
+
+def decode_char_literal(c_str: str) -> str:
+    """
+    Zet een C-achtige escape-sequentie om naar het bijbehorende python-karakter.
+    Voorbeelden:
+      '\\n' -> '\n'
+      '\\t' -> '\t'
+      '\\0' -> '\x00' (NUL-char)
+    """
+    # Met unicode_escape decode je de standaard backslash-escapes van Python.
+    # Daardoor wordt '\\n' -> '\n', '\\t' -> '\t', etc.
+    decoded = c_str.encode('utf-8').decode('unicode_escape')
+    return decoded
 
 def parse_array_type(type_str: str):
     """
