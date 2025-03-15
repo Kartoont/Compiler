@@ -104,33 +104,45 @@ class CSTtoASTTransformer(GrammarVisitor):
 
     def visitIncludes(self, ctx: GrammarParser.IncludesContext):
         # Check if there is an include directive and extract only the header name
-        includes = []
-        header_name = ctx.children[2].getText()
-        includes.append(header_name)
-        self.includes = includes
+        if ctx:
+            includes = []
+            header_name = ctx.children[2].getText()
+            includes.append(header_name)
+            self.includes = includes
 
     #-------------------------------------------------
     #Function Call
     #-------------------------------------------------
 
+    def check_stdio_included(self):
+        if "stdio.h" not in self.includes:
+            raise Exception("Error: #include <stdio.h> is required for printf/scanf.")
+
     def visitPrintfCall(self, ctx: GrammarParser.PrintfCallContext):
+        # Check if stdio.h has been included
+        self.check_stdio_included()
+
         # Extract the argument list from the context
         argument_list = []
         for expr_ctx in ctx.argumentList().expr():
             argument_list.append(self.visit(expr_ctx))
+
         format_string = argument_list[0]
         printf_node = PrintfNode(format_string, argument_list[1:])
         return printf_node
 
     def visitScanfCall(self, ctx: GrammarParser.ScanfCallContext):
+        # Check if stdio.h has been included
+        self.check_stdio_included()
+
         # Extract the argument list from the context
         argument_list = []
         for expr_ctx in ctx.argumentList().expr():
             argument_list.append(self.visit(expr_ctx))
+
         format_string = argument_list[0]
         scanf_node = ScanfNode(format_string, argument_list[1:])
         return scanf_node
-
     # ------------------------------------------------
     # Comments
     # ------------------------------------------------
