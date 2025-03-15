@@ -91,6 +91,7 @@ class TreeNode:
 class ProgramNode(TreeNode):
     def __init__(self):
         super().__init__()
+        self.stdio_include = False
 
 
 class IdentifierNode(TreeNode):
@@ -311,6 +312,45 @@ class CommentNode(TreeNode):
 
     def __str__(self):
         return f"Comment: {self.text}"
+
+
+class IncludeNode(TreeNode):
+    def __init__(self, header_name: str):
+        super().__init__()
+        # Set the value of the root node to "include"
+        self.value = "include"
+        header_node = TreeNode()
+        header_node.value = header_name
+        self.append_child(header_node)
+
+class PrintfNode(TreeNode):
+    def __init__(self, format_string: LiteralNode, arguments: List[TreeNode]):
+        super().__init__()
+        self.value = "printf"
+        self.format_string = self.append_child(format_string)
+        for arg in arguments:
+            self.append_child(arg)
+
+class ScanfNode(TreeNode):
+    def __init__(self, format_string: LiteralNode, arguments: List[TreeNode]):
+        super().__init__()
+        self.value = "scanf"
+        self.format_string = self.append_child(format_string)
+        for arg in arguments:
+            self.append_child(arg)
+
+class ArgumentNode(TreeNode):
+    def __init__(self, expression: TreeNode):
+        super().__init__()
+        self.expression = self.append_child(expression)
+
+class FunctionCallNode:
+    def __init__(self, function_name, arguments):
+        self.function_name = function_name
+        self.arguments = arguments
+
+    def __repr__(self):
+        return f"FunctionCallNode({self.function_name}, {self.arguments})"
 
 class ArrayNode(TreeNode):
     """

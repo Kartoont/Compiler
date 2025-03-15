@@ -43,6 +43,9 @@ class CSTtoASTTransformer(GrammarVisitor):
         self.symbol_tables = {}
         self.current_function = None
 
+        # Include headers tracking
+        self.includes = set()
+
         # Let op: ranks voor char/int/float. Pointers must be handled separately.
         self.type_ranks = {
             'char': 0,
@@ -54,11 +57,22 @@ class CSTtoASTTransformer(GrammarVisitor):
         self.folding = folding
         ast = ProgramNode()
         ast.value = "Program"
+
+        # Visit the tree and collect result
         result = self.visit(tree)
-        [ast.append_child(child) for child in result]
+
+        # Append the includes to the AST
+        for include in self.includes:
+            include_node = IncludeNode(include)
+            ast.append_child(include_node)
+
+        for child in result:
+            ast.append_child(child)
+
+        # Store the final AST
         self.ast = AST(ast)
 
-        # Debug: Print the symbol tables
+        # Debug: Print the symbol tables for each function
         for func, table in self.symbol_tables.items():
             print(f"Symbol Table for function '{func}': {table}")
 
@@ -69,10 +83,13 @@ class CSTtoASTTransformer(GrammarVisitor):
     # ------------------------------------------------
 
     def visitStart(self, ctx: GrammarParser.StartContext):
-        # Example: we treat the entire parse as "main" function
+        # Collect the includes first
+        self.visitIncludes(ctx.includes())  # Explicitly visit includes
+
         self.current_function = "main"
         self.symbol_tables[self.current_function] = SymbolTable(self.current_function)
 
+        # Now visit the main function (after collecting the includes)
         return self.visit(ctx.mainFunction())
 
     def visitMainFunction(self, ctx: GrammarParser.MainFunctionContext):
@@ -80,6 +97,39 @@ class CSTtoASTTransformer(GrammarVisitor):
         for statement_ctx in ctx.statement():
             statements.append(self.visit(statement_ctx))
         return statements
+
+    #-------------------------------------------------
+    #Inludes
+    #-------------------------------------------------
+
+    def visitIncludes(self, ctx: GrammarParser.IncludesContext):
+        # Check if there is an include directive and extract only the header name
+        includes = []
+        header_name = ctx.children[2].getText()
+        includes.append(header_name)
+        self.includes = includes
+
+    #-------------------------------------------------
+    #Function Call
+    #-------------------------------------------------
+
+    def visitPrintfCall(self, ctx: GrammarParser.PrintfCallContext):
+        # Extract the argument list from the context
+        argument_list = []
+        for expr_ctx in ctx.argumentList().expr():
+            argument_list.append(self.visit(expr_ctx))
+        format_string = argument_list[0]
+        printf_node = PrintfNode(format_string, argument_list[1:])
+        return printf_node
+
+    def visitScanfCall(self, ctx: GrammarParser.ScanfCallContext):
+        # Extract the argument list from the context
+        argument_list = []
+        for expr_ctx in ctx.argumentList().expr():
+            argument_list.append(self.visit(expr_ctx))
+        format_string = argument_list[0]
+        scanf_node = ScanfNode(format_string, argument_list[1:])
+        return scanf_node
 
     # ------------------------------------------------
     # Comments
