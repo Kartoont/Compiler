@@ -32,6 +32,7 @@ def main():
     tree = parser.start()
     if parser.getNumberOfSyntaxErrors() > 0:
         print("Syntax errors found.")
+        sys.exit(1)
     else:
         CST = tree.toStringTree(recog=parser)
         print("Tree: ", CST)

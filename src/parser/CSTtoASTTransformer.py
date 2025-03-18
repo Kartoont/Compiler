@@ -244,7 +244,22 @@ class CSTtoASTTransformer(GrammarVisitor):
         return node
 
     def visitIdentifier(self, ctx: GrammarParser.IdentifierContext):
-        return IdentifierNode(ctx.getText())
+        line = ctx.start.line
+        pos = ctx.start.column
+        var_name = ctx.getText()
+
+        if self.current_function not in self.symbol_tables:
+            print(f"[ Error ] line {line}, position {pos}: "
+                  f"use of undefined variable '{var_name}' (no current symbol table).")
+            raise Exception("Undefined variable")
+
+        st = self.symbol_tables[self.current_function]
+        if not st.is_defined(var_name):
+            print(f"[ Error ] line {line}, position {pos}: "
+                  f"use of undefined variable '{var_name}' in function '{self.current_function}'")
+            raise Exception("Undefined variable")
+
+        return IdentifierNode(var_name)
 
     def visitPrefixIncDec(self, ctx: GrammarParser.PrefixIncDecContext):
         line = ctx.start.line

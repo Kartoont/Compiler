@@ -10,6 +10,12 @@ TEST_FILES_PATH = os.path.join(os.path.dirname(__file__), "test_files.txt")
 
 # Lijst met testbestanden waarvoor de compiler juist moet falen
 EXPECTED_FAILURE_FILES = {
+    "test_file_0.c",
+    "test_file_1.c",
+    "test_file_2.c",
+    "test_file_3.c",
+    "test_file_4.c",
+    "test_file_5.c",
     "test_file_23.c",
     "test_file_24.c",
     "test_file_25.c", #zelf toegevoegd
@@ -24,6 +30,7 @@ EXPECTED_FAILURE_FILES = {
     "test_file_34.c",
     "test_file_35.c",
     "test_file_37.c",
+    "test_file_38.c",
     "test_file_39.c",
     "test_file_40.c",
     "test_file_41.c",
@@ -31,8 +38,10 @@ EXPECTED_FAILURE_FILES = {
     "test_file_43.c",
     "test_file_44.c",
     "test_file_45.c",
+    "test_file_46.c",
     "test_file_48.c",
     "test_file_49.c",
+    "test_file_54.c",
     "test_file_55.c",
     "test_file_56.c",
     "test_file_57.c",
