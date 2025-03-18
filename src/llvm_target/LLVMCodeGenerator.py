@@ -4,6 +4,8 @@ import llvmlite.ir as ir
 import llvmlite.binding as llvm
 import os
 
+from src.parser.CSTtoASTTransformer import parse_array_type
+
 
 class LLVMCodeGenerator:
     """Generates LLVM IR code from an AST using llvmlite"""
@@ -16,6 +18,9 @@ class LLVMCodeGenerator:
         self.module = ir.Module(name=input_file)
         self.module.triple = "x86_64-pc-linux-gnu"
         self.module.data_layout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-f80:128-n8:16:32:64-S128"
+
+        # Get target data from the module
+        self.target_data = llvm.create_target_data(self.module.data_layout)
 
         # Create builder (will be set in function contexts)
         self.builder = None
@@ -181,34 +186,87 @@ class LLVMCodeGenerator:
     def visit_DeclarationNode(self, node):
         """Visit a variable declaration with proper alignment"""
         var_name = node.identifier.value
-        var_type = self._get_llvm_type(node.type.value)
-        is_const = hasattr(node, 'is_const') and node.is_const
+        var_type_str = node.type.value
+        is_const = node.type.value.startswith("const")
 
-        # Get appropriate alignment based on type
-        if isinstance(var_type, ir.IntType):
-            align = var_type.width // 8
-        elif isinstance(var_type, ir.PointerType):
-            align = 8  # Pointers are typically 8-byte aligned on x86_64
+        # Parse array type if it's an array
+        base_type_str, array_dims = parse_array_type(var_type_str)
+        base_llvm_type = self._get_llvm_type(base_type_str)
+
+        if array_dims:
+            # Create the array type
+            array_type = base_llvm_type
+            for dim in reversed(array_dims):
+                array_type = ir.ArrayType(array_type, dim)
+
+            # Get appropriate alignment based on type
+            if isinstance(base_llvm_type, ir.IntType):
+                align = base_llvm_type.width // 8
+            elif isinstance(base_llvm_type, ir.PointerType):
+                align = 8  # Pointers are typically 8-byte aligned on x86_64
+            else:
+                align = 4  # Default alignment
+
+            # Allocate space with alignment
+            alloca = self.builder.alloca(array_type)
+            alloca.align = align
+
+            # Initialize the array if there is an initializer
+            if type(node.parent_node.literal).__name__ == "ArrayNode":
+                # Create a constant array with the initializer values
+                initializer = node.parent_node.literal
+                init_values = [self.visit(item) for item in initializer.child_nodes]
+                constant_array = ir.Constant(array_type, init_values)
+
+                # Create a temporary alloca for the constant array
+                temp_array = self.builder.alloca(array_type)
+                self.builder.store(constant_array, temp_array)
+
+                # Bitcast both pointers to i8*
+                dest_ptr = self.builder.bitcast(alloca, ir.IntType(8).as_pointer())
+                src_ptr = self.builder.bitcast(temp_array, ir.IntType(8).as_pointer())
+
+                # Calculate the size of the array
+                array_size = array_type.get_abi_size(self.target_data)
+                array_size_const = ir.Constant(ir.IntType(64), array_size)
+
+                # Call llvm.memcpy with explicit type parameters
+                i8_ptr_type = ir.IntType(8).as_pointer()
+                memcpy = self.module.declare_intrinsic('llvm.memcpy',
+                                                       [i8_ptr_type, i8_ptr_type, ir.IntType(64)])
+                self.builder.call(memcpy, [dest_ptr, src_ptr, array_size_const, ir.Constant(ir.IntType(1), 1)])
+
+
+            # Store the variable information including mapping to temp name
+            self.variables[var_name] = {
+                'ptr': alloca,
+                'type': array_type,
+                'base_type': base_llvm_type,
+                'dims': array_dims,
+                'is_const': is_const,
+                'align': align
+            }
         else:
-            align = 4  # Default alignment
+            # It's a scalar variable
+            var_type = base_llvm_type
 
-        # Allocate space with alignment
-        alloca = self.builder.alloca(var_type)
-        alloca.align = align
+            # Get appropriate alignment based on type
+            if isinstance(var_type, ir.IntType):
+                align = var_type.width // 8
+            elif isinstance(var_type, ir.PointerType):
+                align = 8  # Pointers are typically 8-byte aligned on x86_64
+            else:
+                align = 4  # Default alignment
 
-        # Store the variable information including mapping to temp name
-        self.variables[var_name] = {
-            'ptr': alloca,
-            'type': var_type,
-            'is_const': is_const,
-            'align': align
-        }
+            alloca = self.builder.alloca(var_type)
+            alloca.align = align
 
-        # Initialize if there's an initializer
-        if hasattr(node, 'initializer') and node.initializer:
-            init_value = self.visit(node.initializer)
-            store_instr = self.builder.store(init_value, alloca)
-            store_instr.align = align
+            self.variables[var_name] = {
+                'ptr': alloca,
+                'type': var_type,
+                'is_const': is_const,
+                'align': align
+            }
 
         return alloca
 
@@ -238,7 +296,8 @@ class LLVMCodeGenerator:
                 # Convert 0 to nullptr
                 expr_value = ir.Constant(var_info['ptr'].type.pointee, None)
             # Hanlde boolean to integer conversion
-            elif isinstance(var_info['ptr'].type.pointee, ir.IntType) and var_info['ptr'].type.pointee.width == 32 and isinstance(expr_value.type, ir.IntType) and expr_value.type.width == 1:
+            elif (isinstance(var_info['ptr'].type.pointee, ir.IntType) and var_info['ptr'].type.pointee.width == 32 and
+                    isinstance(expr_value.type, ir.IntType) and expr_value.type.width == 1):
                 # Convert boolean to integer
                 expr_value = self.builder.zext(expr_value, ir.IntType(32))
 
@@ -320,20 +379,59 @@ class LLVMCodeGenerator:
 
     def visit_SimpleAssignmentNode(self, node):
         """Visit a SimpleAssignment node"""
-        var_name = node.identifier.value
-        var_info = self.variables.get(var_name)
+        # Handle regular variable assignment
+        if type(node.identifier).__name__ == "IdentifierNode":
+            var_name = node.identifier.value
+            var_info = self.variables.get(var_name)
 
-        if not var_info:
-            print(f"Error: Variable '{var_name}' is not declared.")
+            if not var_info:
+                print(f"Error: Variable '{var_name}' is not declared.")
+                return None
+
+            # Evaluate the expression
+            expr_value = self.visit(node.expression)
+
+            # Check if we need type conversion (boolean to integer)
+            if (isinstance(expr_value.type, ir.IntType) and expr_value.type.width == 1 and
+                isinstance(var_info['ptr'].type.pointee, ir.IntType) and var_info['ptr'].type.pointee.width > 1):
+                # Convert boolean to integer
+                expr_value = self.builder.zext(expr_value, var_info['ptr'].type.pointee)
+
+
+            # Store the value in the variable
+            self.builder.store(expr_value, var_info['ptr'])
+            return expr_value
+
+        # Handle array element assignment
+        elif type(node.identifier).__name__ == "ArrayAccessNode":
+            array_access_node = node.identifier
+            var_name = node.identifier.identifier.value
+            var_info = self.variables.get(var_name)
+
+            if not var_info:
+                print(f"Error: Variable '{var_name}' is not declared.")
+                return None
+
+            # Evaluate the expression
+            expr_value = self.visit(node.expression)
+
+            # Get the index value
+            index_values = []
+            if isinstance(array_access_node.indices, list):
+                for index_node in array_access_node.indices:
+                    index_values.append(self.visit(index_node))
+            else:
+                index_values.append(self.visit(array_access_node.indices))
+            # Get pointer to the specific array element
+            element_ptr = self.get_array_element_ptr(var_info['ptr'], index_values)
+
+            # Store the value at that element
+            self.builder.store(expr_value, element_ptr)
+            return expr_value
+
+        else:
+            print(f"Error: Unsupported assignment target {type(node.identifier).__name__}")
             return None
-
-        # Evaluate the expression
-        expr_value = self.visit(node.expression)
-
-        # Store the value in the variable
-        self.builder.store(expr_value, var_info['ptr'])
-
-        return expr_value
 
     def visit_AddSubNode(self, node):
         """Visit an AddSub node"""
@@ -461,59 +559,67 @@ class LLVMCodeGenerator:
 
     def visit_ParensNode(self, node):
         """Visit a Parentheses node"""
-        if hasattr(node, 'leftChild') and hasattr(node, 'rightChild'):
-            # This is likely a binary operation within parentheses
-            left = self.visit(node.leftChild)
-            right = self.visit(node.rightChild)
+        return self.visit(node.child)
 
-            # Since we don't know the operation, we need to determine it from the parent node
-            # This is a simplification and assumes the parent node is the actual operation
-            if hasattr(node, 'value'):
-                if node.value == '+':
-                    return self.builder.add(left, right)
-                elif node.value == '-':
-                    return self.builder.sub(left, right)
-                elif node.value == '*':
-                    return self.builder.mul(left, right)
-                elif node.value == '/':
-                    return self.builder.sdiv(left, right)
-                elif node.value == '<<':
-                    return self.builder.shl(left, right)
-                elif node.value == '>>':
-                    return self.builder.ashr(left, right)
-                elif node.value == '&':
-                    return self.builder.and_(left, right)
-                elif node.value == '|':
-                    return self.builder.or_(left, right)
-                elif node.value == '^':
-                    return self.builder.xor(left, right)
-                elif node.value == '<':
-                    return self.builder.icmp_signed('<', left, right)
-                elif node.value == '>':
-                    return self.builder.icmp_signed('>', left, right)
-                elif node.value == '<=':
-                    return self.builder.icmp_signed('<=', left, right)
-                elif node.value == '>=':
-                    return self.builder.icmp_signed('>=', left, right)
-                elif node.value == '==':
-                    return self.builder.icmp_signed('==', left, right)
-                elif node.value == '!=':
-                    return self.builder.icmp_signed('!=', left, right)
+    def visit_CastNode(self, node): # TODO: check
+        """Visit a Cast node"""
+        new_type = node.type.value
 
-            return None  # Or handle the error as appropriate
-        elif hasattr(node, 'child'):
-            # This is a simple parenthesized expression
-            child = self.visit(node.child)
-            return child
-        else:
+        # Get the expression value
+        expr_value = self.visit(node.child)
+
+        # Check if we need to convert the type
+        if expr_value.type != self._get_llvm_type(new_type):
+            # Handle boolean to integer conversion
+            if (isinstance(self._get_llvm_type(new_type), ir.IntType) and self._get_llvm_type(new_type).width == 32 and
+                    isinstance(expr_value.type, ir.IntType) and expr_value.type.width == 1):
+                # Convert boolean to integer
+                return self.builder.zext(expr_value, ir.IntType(32))
+
+            # Handle integer to float conversion
+            if (isinstance(self._get_llvm_type(new_type), ir.FloatType) and
+                    isinstance(expr_value.type, ir.IntType)):
+                return self.builder.sitofp(expr_value, ir.FloatType())
+
+    def visit_ArrayNode(self,node):
+        """Visit and Array node"""
+        var_name = node.parent_node.declaration.identifier.value
+        var_info = self.variables.get(var_name)
+
+        if not var_info:
+            print(f"Error: Array '{var_name}' is not declared.")
             return None
 
+        return self.builder.load(var_info['ptr'])
+
+    def visit_ArrayAccessNode(self, node):
+        """Visit an array access node (e.g. array[index])"""
+        # get the array info
+        array_name = node.identifier.value
+        array_info = self.variables.get(array_name)
+
+        if not array_info:
+            print(f"Error: Array '{array_name}' is not declared.")
+            return None
+
+        # get the index value
+        index_value = self.visit(node.index)
+
+        # create a pointer to the element
+        element_ptr = self.get_array_element_ptr(array_info['ptr'], index_value)
+        return self.builder.load(element_ptr)
 
 
 
+    def get_array_element_ptr(self, array_ptr, index):
+        """Helper method to get the pointer to an array element"""
+        # Create a GEP instruction to get the pointer to the element
+        zero = ir.Constant(ir.IntType(32), 0)
+        indices = [zero]
+        for i in range(len(index)):
+            indices.append(index[i])
 
-
-
+        return self.builder.gep(array_ptr, indices)
 
     def _get_llvm_type(self, c_type):
         """Convert C type to LLVM type"""
@@ -567,3 +673,4 @@ class LLVMCodeGenerator:
         binding_module = llvm.parse_assembly(str(self.module))
 
         pass_manager.run(binding_module)
+

@@ -25,7 +25,7 @@ functionCall
     | 'scanf' '(' argumentList ')'                # ScanfCall
     ;
 argumentList
-    : expr (',' expr)*
+    : expr (',' (expr | ID ('[' expr ']')* ) )*
     ;
 
 // EXPRESSION

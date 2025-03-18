@@ -148,6 +148,7 @@ class ParensNode(TreeNode):
         else:
             self.value = '( expr )'
             self.child = node
+            self.child_nodes.append(node)
 
 
 class AndOrNode(TreeNode):

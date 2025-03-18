@@ -144,6 +144,7 @@ class CSTtoASTTransformer(GrammarVisitor):
         format_string = argument_list[0]
         scanf_node = ScanfNode(format_string, argument_list[1:])
         return scanf_node
+
     # ------------------------------------------------
     # Comments
     # ------------------------------------------------
@@ -280,7 +281,6 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         return PostfixIncDecNode(ctx.getChild(1).getText(), identifier)
 
-
     # ------------------------------------------------
     # Address & Dereference
     # ------------------------------------------------
@@ -296,7 +296,6 @@ class CSTtoASTTransformer(GrammarVisitor):
         amount_of_dereferences = 0;
         while ctx.getChild(amount_of_dereferences).getText() == '*':
             amount_of_dereferences += 1
-
 
         # Ensure it is indeed a pointer type
         symbol_table = self.symbol_tables[self.current_function]
@@ -734,7 +733,6 @@ class CSTtoASTTransformer(GrammarVisitor):
                 st = self.symbol_tables[self.current_function]
                 st.define_constant(dec_node.identifier.value, constant_value)
 
-
         expr_type = self.infer_type(expr_node)
 
         # Parse out base type + dimensions, e.g. 'char[ ]'
@@ -849,6 +847,7 @@ class CSTtoASTTransformer(GrammarVisitor):
             self.check_identifier_defined(id_node, line, pos)
 
         return DeclarationNode(type_node, id_node)
+
     def visitType(self, ctx: GrammarParser.TypeContext):
         return TypeNode(ctx.getText())
 
@@ -949,7 +948,7 @@ class CSTtoASTTransformer(GrammarVisitor):
             return cast_type.replace("const ", "")
         # Binary ops
         if isinstance(node, (AddSubNode, MulDivNode, PowerNode,
-                              AndOrNode, ShiftNode,
+                             AndOrNode, ShiftNode,
                              BitwiseNode)):
             lt = self.infer_type(node.leftChild)
             rt = self.infer_type(node.rightChild)
@@ -1155,6 +1154,7 @@ class CSTtoASTTransformer(GrammarVisitor):
         # else error or fallback
         return CastNode(TypeNode(target_type), node)
 
+
 def decode_char_literal(c_str: str) -> str:
     """
     Zet een C-achtige escape-sequentie om naar het bijbehorende python-karakter.
@@ -1167,6 +1167,7 @@ def decode_char_literal(c_str: str) -> str:
     # Daardoor wordt '\\n' -> '\n', '\\t' -> '\t', etc.
     decoded = c_str.encode('utf-8').decode('unicode_escape')
     return decoded
+
 
 def parse_array_type(type_str: str):
     """
@@ -1228,13 +1229,15 @@ def get_array_element_type(full_type: str, index_count: int) -> str:
         for d in leftover:
             sub += f"[{d}]"
         return sub
+
+
 def check_array_initializer(
-    arr_node: ArrayNode,
-    base_type: str,
-    dims: list[int],
-    transformer: "CSTtoASTTransformer",
-    line: int,
-    pos: int
+        arr_node: ArrayNode,
+        base_type: str,
+        dims: list[int],
+        transformer: "CSTtoASTTransformer",
+        line: int,
+        pos: int
 ):
     """
     Recursively verify that arr_node has the correct number of elements
@@ -1244,14 +1247,16 @@ def check_array_initializer(
     """
     if not dims:
         # If for some reason we have no dims, it's an error in the definition
-        print(f"[ Error ] line {line}, position {pos}: too many elements in initializer for non-array type '{base_type}'.")
+        print(
+            f"[ Error ] line {line}, position {pos}: too many elements in initializer for non-array type '{base_type}'.")
         raise Exception("Initializer shape mismatch")
 
     # The top dimension count must match the child_nodes length
     required_size = dims[0]
     actual_size = len(arr_node.child_nodes)
     if actual_size != required_size:
-        print(f"[ Error ] line {line}, position {pos}: array dimension mismatch, expected {required_size} but got {actual_size}.")
+        print(
+            f"[ Error ] line {line}, position {pos}: array dimension mismatch, expected {required_size} but got {actual_size}.")
         raise Exception("Array dimension mismatch")
 
     # If dims == 1, then each child is a leaf that should unify with base_type
@@ -1261,7 +1266,8 @@ def check_array_initializer(
             # child might be an expression node, literal, etc.
             # unify or cast it to base_type
             child_type = transformer.infer_type(child)
-            if child_type is not None and (base_type not in transformer.type_ranks or child_type not in transformer.type_ranks):
+            if child_type is not None and (
+                    base_type not in transformer.type_ranks or child_type not in transformer.type_ranks):
                 # e.g. pointer mismatch => error
                 # or other type. We'll do a simple approach: if 'int', we cast numeric, else error
                 if base_type in ("int", "float", "char"):
@@ -1279,7 +1285,8 @@ def check_array_initializer(
         sub_dims = dims[1:]
         for child in arr_node.child_nodes:
             if not isinstance(child, ArrayNode):
-                print(f"[ Error ] line {line}, position {pos}: initializer expects nested braces but got a scalar expression.")
+                print(
+                    f"[ Error ] line {line}, position {pos}: initializer expects nested braces but got a scalar expression.")
                 raise Exception("Array dimension mismatch")
 
             check_array_initializer(child, base_type, sub_dims, transformer, line, pos)

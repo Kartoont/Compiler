@@ -1,8 +1,23 @@
 int main() {
-    int a = 5;
-    int b = 6;
+    int x = 4;
+    int y = 5;
 
-    int* a_ptr = &a;
-    b = (*a_ptr) + b;
+    const int* ptr = &x;
+    ptr++;
+    ptr--;
+
+    int is_x = (ptr == &x);
+    int is_y = (ptr == &y);
+    is_y = (&x != ptr);
+
+    float* ptr2 = 0;
+
+    ptr2 >= ptr;
+    ptr2 <= ptr;
+    ptr > &x;
+    ptr < 32;
+
+    int num_skip_elements = 4;
+
+    ptr = ptr + 4*num_skip_elements;
 }
-

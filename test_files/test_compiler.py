@@ -84,7 +84,7 @@ def test_compiler_detects_errors(c_file):
 
     try:
         result = subprocess.run(
-            ["python", "-m", "src.main", "--input", c_file_relative],
+            ["python", "-m", "src.main", "--input", c_file_relative, "--llvm_target", "output.ll"],
             cwd=ROOT_DIR,          # Voer uit in de rootdir
             capture_output=True,
             text=True,
