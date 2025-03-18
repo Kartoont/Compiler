@@ -14,6 +14,7 @@ class SymbolTable:
         if self.is_defined(var_name):
             print(f"[ Error ] line {line}, position {pos}: "
                   f"redefinition of existing variable '{var_name}' in function '{self.function_name}'")
+            raise Exception("Redeclaration error")
         self.symbols[var_name] = var_type
 
     def is_defined(self, var_name):
