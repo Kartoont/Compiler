@@ -126,11 +126,11 @@ class CSTtoASTTransformer(GrammarVisitor):
         # Extract the argument list from the context
         argument_list = []
         for expr_ctx in ctx.argumentList().expr():
-            argument_list.append(self.visit(expr_ctx))
+            folded_expr = self.visit(expr_ctx)
+            argument_list.append(folded_expr)
 
         format_string = argument_list[0]
-        printf_node = PrintfNode(format_string, argument_list[1:])
-        return printf_node
+        return PrintfNode(format_string, argument_list[1:])
 
     def visitScanfCall(self, ctx: GrammarParser.ScanfCallContext):
         # Check if stdio.h has been included
@@ -139,11 +139,11 @@ class CSTtoASTTransformer(GrammarVisitor):
         # Extract the argument list from the context
         argument_list = []
         for expr_ctx in ctx.argumentList().expr():
-            argument_list.append(self.visit(expr_ctx))
+            folded_expr = self.visit(expr_ctx)
+            argument_list.append(folded_expr)
 
         format_string = argument_list[0]
-        scanf_node = ScanfNode(format_string, argument_list[1:])
-        return scanf_node
+        return ScanfNode(format_string, argument_list[1:])
 
     # ------------------------------------------------
     # Comments
