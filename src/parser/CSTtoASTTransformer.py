@@ -292,12 +292,87 @@ class CSTtoASTTransformer(GrammarVisitor):
         return DereferenceOfNode(var_node, amount_of_dereferences)
 
     # ------------------------------------------------
+    # Op-helper: check pointer compatibility
+    # ------------------------------------------------
+    def check_operation_pointer_compatibility(self, op, lt, rt, line, pos):
+        if not lt or not rt:
+            return
+
+        baseL, plL = self.split_base_and_pointerlevel(lt)
+        baseR, plR = self.split_base_and_pointerlevel(rt)
+
+        if plL == 0 and plR == 0:
+            return
+
+        if op in ['+', '-']:
+            if plL > 0 and plR > 0:
+                if op == '+':
+                    print(f"[ Error ] line {line}, position {pos}: Invalid pointer operation: {lt} {op} {rt}")
+                    raise Exception("Invalid pointer + pointer operation")
+                else:
+                    if baseL != baseR or plL != plR:
+                        print(f"[ Error ] line {line}, position {pos}: Invalid pointer operation: {lt} {op} {rt}")
+                        raise Exception("Invalid pointer - pointer with different pointer types")
+                return
+
+            if plL > 0 and plR == 0:
+                if baseR not in ('int', 'char') or plR != 0:
+                    print(f"[ Error ] line {line}, position {pos}: Invalid pointer operation: {lt} {op} {rt}")
+                    raise Exception("Invalid pointer arithmetic with non-integer type")
+                return
+            if plR > 0 and plL == 0:
+                if baseL not in ('int', 'char') or plL != 0:
+                    print(f"[ Error ] line {line}, position {pos}: Invalid pointer operation: {lt} {op} {rt}")
+                    raise Exception("Invalid pointer arithmetic with non-integer type")
+                return
+
+            print(f"[ Error ] line {line}, position {pos}: Invalid pointer operation: {lt} {op} {rt}")
+            raise Exception("Invalid pointer arithmetic")
+
+        if op in ['*', '/', '%']:
+            if plL > 0 or plR > 0:
+                print(f"[ Error ] line {line}, position {pos}: Invalid pointer operation: {lt} {op} {rt}")
+                raise Exception("Invalid pointer arithmetic: cannot *, /, of % op pointers")
+            return
+
+        # Voor shifts << >>
+        if op in ['<<', '>>']:
+            if plL > 0 or plR > 0:
+                print(f"[ Error ] line {line}, position {pos}: Invalid pointer operation: {lt} {op} {rt}")
+                raise Exception("Invalid pointer shift operation")
+            return
+
+        # Voor bitwise & | ^
+        if op in ['&', '|', '^']:
+            if plL > 0 or plR > 0:
+                print(f"[ Error ] line {line}, position {pos}: Invalid pointer operation: {lt} {op} {rt}")
+                raise Exception("Invalid pointer bitwise operation")
+            return
+
+        # Voor && ||
+        if op in ['&&', '||']:
+            return
+
+
+    # ------------------------------------------------
     # Expression Visitors (AddSub, MulDiv, etc.)
     # ------------------------------------------------
 
     def visitAddSub(self, ctx: GrammarParser.AddSubContext):
+        line = ctx.start.line
+        pos = ctx.start.column
+
         left = self.visit(ctx.expr(0))
         right = self.visit(ctx.expr(1))
+
+        op = ctx.getChild(1).getText()
+
+        # type-check
+        lt = self.infer_type(left)
+        rt = self.infer_type(right)
+
+        self.check_operation_pointer_compatibility(op, lt, rt, line, pos)
+
         left, right = self.unify_types(left, right)
 
         node = None
@@ -315,30 +390,38 @@ class CSTtoASTTransformer(GrammarVisitor):
         return node
 
     def visitMulDiv(self, ctx: GrammarParser.MulDivContext):
+        line = ctx.start.line
+        pos = ctx.start.column
+
         left = self.visit(ctx.expr(0))
         right = self.visit(ctx.expr(1))
+        op = ctx.getChild(1).getText()
+
+        # pointer-check
+        lt = self.infer_type(left)
+        rt = self.infer_type(right)
+        self.check_operation_pointer_compatibility(op, lt, rt, line, pos)
+
         left, right = self.unify_types(left, right)
 
         node = None
         if self.folding:
             left, right = self.process_cast_and_fold(left, right)
             if isinstance(left, LiteralNode) and isinstance(right, LiteralNode):
-                op = ctx.getChild(1).getText()
                 if op == '*':
                     node = LiteralNode(left.value * right.value)
                 elif op == '%':
                     node = LiteralNode(left.value % right.value)
                 elif op == '/':
                     if right.value != 0:
+                        # Let op: integer division
                         node = LiteralNode(left.value // right.value)
                     else:
-                        line = ctx.start.line
-                        pos = ctx.start.column
                         print(f"[ Error ] line {line}, position {pos}: division by zero not allowed.")
                         raise Exception("Division by zero")
 
         if node is None:
-            node = MulDivNode(ctx.getChild(1).getText(), left, right)
+            node = MulDivNode(op, left, right)
         return node
 
     def visitParens(self, ctx: GrammarParser.ParensContext):
@@ -368,6 +451,7 @@ class CSTtoASTTransformer(GrammarVisitor):
                     node = child
             elif isinstance(child, IdentifierNode):
                 node = UnaryNode(ctx.getChild(0).getText(), child)
+
         if node is None:
             if isinstance(child, LiteralNode):
                 op = ctx.getChild(0).getText()
@@ -378,21 +462,35 @@ class CSTtoASTTransformer(GrammarVisitor):
         return node
 
     def visitRelational(self, ctx: GrammarParser.RelationalContext):
+        line = ctx.start.line
+        pos = ctx.start.column
+
         left = self.visit(ctx.getChild(0))
         right = self.visit(ctx.getChild(2))
+        op = ctx.getChild(1).getText()
+
+        lt = self.infer_type(left)
+        rt = self.infer_type(right)
+
+        # Hoewel pointervergelijkingen in C deels mogen (bv. ==, !=, <, >),
+        # kun je hier ook extra checks doen. Voor nu laten we het basis-check:
+        # unify de types, maar als er pointers zijn en je doet < of >, is dat
+        # in C ook niet per se altijd geldig (maar sommige compilers laten het toe).
+        # Je kunt hier streng zijn en error geven voor <, > tussen pointers.
+        # Voor de demo roepen we de basis-check niet aan, want relational is iets anders
+        # en we willen geen pointer + pointer. Desgewenst kun je hier extra pointer-checks doen.
+
         left, right = self.unify_types(left, right)
 
-        # Controleer of identifiers bestaan, zo niet, geef een error
         if isinstance(left, IdentifierNode):
-            self.check_identifier_defined(left, ctx.start.line, ctx.start.column)
+            self.check_identifier_defined(left, line, pos)
         if isinstance(right, IdentifierNode):
-            self.check_identifier_defined(right, ctx.start.line, ctx.start.column)
+            self.check_identifier_defined(right, line, pos)
 
         node = None
         if self.folding:
             left, right = self.process_cast_and_fold(left, right)
             if isinstance(left, LiteralNode) and isinstance(right, LiteralNode):
-                op = ctx.getChild(1).getText()
                 if op == '<':
                     node = LiteralNode(left.value < right.value)
                 elif op == '>':
@@ -406,56 +504,82 @@ class CSTtoASTTransformer(GrammarVisitor):
                 elif op == '!=':
                     node = LiteralNode(left.value != right.value)
         if node is None:
-            node = RelationalNode(ctx.getChild(1).getText(), left, right)
+            node = RelationalNode(op, left, right)
         return node
 
     def visitAndOr(self, ctx: GrammarParser.AndOrContext):
+        line = ctx.start.line
+        pos = ctx.start.column
+
         left = self.visit(ctx.expr(0))
         right = self.visit(ctx.expr(1))
+        op = ctx.getChild(1).getText()
+
+        lt = self.infer_type(left)
+        rt = self.infer_type(right)
+        # Voor logisch && en || laten we pointer als 'boolean' toe,
+        # dus we doen hier geen harde error. Als je strenger wilt zijn, kun je hier
+        # een check invoegen.
+
         left, right = self.unify_types(left, right)
 
         node = None
         if self.folding:
             left, right = self.process_cast_and_fold(left, right)
             if isinstance(left, LiteralNode) and isinstance(right, LiteralNode):
-                op = ctx.getChild(1).getText()
                 if op == '&&':
                     node = LiteralNode(True if left.value and right.value else False)
                 else:
                     node = LiteralNode(True if left.value or right.value else False)
         if node is None:
-            node = AndOrNode(ctx.getChild(1).getText(), left, right)
+            node = AndOrNode(op, left, right)
         return node
 
     def visitShift(self, ctx: GrammarParser.ShiftContext):
+        line = ctx.start.line
+        pos = ctx.start.column
+
         left = self.visit(ctx.expr(0))
         right = self.visit(ctx.expr(1))
+        op = ctx.getChild(1).getText()
+
+        lt = self.infer_type(left)
+        rt = self.infer_type(right)
+        self.check_operation_pointer_compatibility(op, lt, rt, line, pos)
+
         left, right = self.unify_types(left, right)
 
         node = None
         if self.folding:
             left, right = self.process_cast_and_fold(left, right)
             if isinstance(left, LiteralNode) and isinstance(right, LiteralNode):
-                op = ctx.getChild(1).getText()
                 if op == '<<':
                     node = LiteralNode(left.value << right.value)
                 else:
                     node = LiteralNode(left.value >> right.value)
         if node is None:
-            node = ShiftNode(ctx.getChild(1).getText(), left, right)
+            node = ShiftNode(op, left, right)
         self.ast = node
         return node
 
     def visitBitwise(self, ctx: GrammarParser.BitwiseContext):
+        line = ctx.start.line
+        pos = ctx.start.column
+
         left = self.visit(ctx.expr(0))
         right = self.visit(ctx.expr(1))
+        op = ctx.getChild(1).getText()
+
+        lt = self.infer_type(left)
+        rt = self.infer_type(right)
+        self.check_operation_pointer_compatibility(op, lt, rt, line, pos)
+
         left, right = self.unify_types(left, right)
 
         node = None
         if self.folding:
             left, right = self.process_cast_and_fold(left, right)
             if isinstance(left, LiteralNode) and isinstance(right, LiteralNode):
-                op = ctx.getChild(1).getText()
                 if op == '&':
                     node = LiteralNode(left.value & right.value)
                 elif op == '|':
@@ -463,7 +587,7 @@ class CSTtoASTTransformer(GrammarVisitor):
                 elif op == '^':
                     node = LiteralNode(left.value ^ right.value)
         if node is None:
-            node = BitwiseNode(ctx.getChild(1).getText(), left, right)
+            node = BitwiseNode(op, left, right)
         self.ast = node
         return node
 
@@ -637,7 +761,7 @@ class CSTtoASTTransformer(GrammarVisitor):
             expr_type = declared_type
             expr_node.value = 0
 
-        # Then do pointer checks, unify, etc. as you already do
+        # Then do pointer checks, unify, etc.
 
         self.check_pointer_compatibility(dec_node.type.value, expr_type, line, pos)
 
