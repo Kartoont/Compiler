@@ -1,3 +1,5 @@
+from operator import is_not
+
 import llvmlite.ir as ir
 import llvmlite.binding as llvm
 import os
@@ -6,15 +8,9 @@ import os
 class LLVMCodeGenerator:
     """Generates LLVM IR code from an AST using llvmlite"""
 
-    def __init__(self, ast, output_file=None):
+    def __init__(self, ast, output_file, input_file):
         self.ast = ast
-        self.output_file = output_file
-
-        # Extract source filename from output file
-        if output_file:
-            input_file = os.path.basename(output_file.split('.')[0] + '.c')
-        else:
-            input_file = "test.c"
+        self.output_file = output_file.split("/")[-1] if output_file else None
 
         # Initialize llvmlite structures
         self.module = ir.Module(name=input_file)
@@ -29,9 +25,7 @@ class LLVMCodeGenerator:
         self.current_function = None
         self.function_counter = 0
 
-        self.temp_counter = 1 # Counter for temporary variable names
-
-        self.module.source_filename = input_file
+        self.temp_counter = 1  # Counter for temporary variable names
 
         self._add_module_flags()
 
@@ -68,9 +62,12 @@ class LLVMCodeGenerator:
         # Get the complete LLVM IR code
         llvm_code = str(self.module)
 
+        self._apply_optimizations()
+
         # Write to file if specified
         if self.output_file:
-            with open(self.output_file, 'w') as f:
+            output_path = f"output_files/LLVM_files/{self.output_file}"
+            with open(output_path, 'w') as f:
                 f.write(llvm_code)
 
         return llvm_code
@@ -195,12 +192,8 @@ class LLVMCodeGenerator:
         else:
             align = 4  # Default alignment
 
-        # Generate temporary name using counter
-        temp_name = str(self.temp_counter)
-        self.temp_counter += 1
-
         # Allocate space with alignment
-        alloca = self.builder.alloca(var_type, name=temp_name)
+        alloca = self.builder.alloca(var_type)
         alloca.align = align
 
         # Store the variable information including mapping to temp name
@@ -208,7 +201,6 @@ class LLVMCodeGenerator:
             'ptr': alloca,
             'type': var_type,
             'is_const': is_const,
-            'temp_name': temp_name,
             'align': align
         }
 
@@ -236,6 +228,21 @@ class LLVMCodeGenerator:
         # Evaluate the expression
         expr_value = self.visit(node.literal)
 
+        # Chech if we need type conversion (e.g., 0 to nullptr)
+        if var_info['ptr'].type.pointee != expr_value.type:
+            # Handle null pointer initialization (int 0 to pointer null)
+            if (isinstance(var_info['ptr'].type.pointee, ir.PointerType) and
+                    isinstance(expr_value.type, ir.IntType) and
+                    isinstance(expr_value, ir.Constant) and
+                    expr_value.constant == 0):
+                # Convert 0 to nullptr
+                expr_value = ir.Constant(var_info['ptr'].type.pointee, None)
+            # Hanlde boolean to integer conversion
+            elif isinstance(var_info['ptr'].type.pointee, ir.IntType) and var_info['ptr'].type.pointee.width == 32 and isinstance(expr_value.type, ir.IntType) and expr_value.type.width == 1:
+                # Convert boolean to integer
+                expr_value = self.builder.zext(expr_value, ir.IntType(32))
+
+
         # Store the value in the variable
         store_instr = self.builder.store(expr_value, var_info['ptr'])
         store_instr.align = var_info['align']
@@ -251,7 +258,7 @@ class LLVMCodeGenerator:
             print(f"Error: Variable '{var_name}' is not declared.")
             return None
 
-        return self.builder.load(var_info['ptr'], name=var_name)
+        return self.builder.load(var_info['ptr'])
 
     def visit_LiteralNode(self, node):
         """Visit a literal node"""
@@ -292,9 +299,7 @@ class LLVMCodeGenerator:
             return None
 
         # Load and return the value from the variable
-        return self.builder.load(var_info['ptr'], name=var_name)
-
-
+        return self.builder.load(var_info['ptr'])
 
     def visit_AssignmentNode(self, node):
         """Visit an Assignment node"""
@@ -313,8 +318,22 @@ class LLVMCodeGenerator:
 
         return expr_value
 
+    def visit_SimpleAssignmentNode(self, node):
+        """Visit a SimpleAssignment node"""
+        var_name = node.identifier.value
+        var_info = self.variables.get(var_name)
 
+        if not var_info:
+            print(f"Error: Variable '{var_name}' is not declared.")
+            return None
 
+        # Evaluate the expression
+        expr_value = self.visit(node.expression)
+
+        # Store the value in the variable
+        self.builder.store(expr_value, var_info['ptr'])
+
+        return expr_value
 
     def visit_AddSubNode(self, node):
         """Visit an AddSub node"""
@@ -336,12 +355,162 @@ class LLVMCodeGenerator:
         elif node.value == '/':
             return self.builder.sdiv(left, right)
 
-    def visit_PowerNode(self, node):
-        """Visit a Power node"""
+    def visit_ShiftNode(self, node):
+        """Visit a Shift node"""
         left = self.visit(node.leftChild)
         right = self.visit(node.rightChild)
 
-        return self.builder.mul(left, right)
+        if node.value == '<<':
+            return self.builder.shl(left, right)
+        elif node.value == '>>':
+            return self.builder.ashr(left, right)
+
+    def visit_BitwiseNode(self, node):
+        """Visit a BitwiseAnd node"""
+        left = self.visit(node.leftChild)
+        right = self.visit(node.rightChild)
+
+        if node.value == '&':
+            return self.builder.and_(left, right)
+        elif node.value == '|':
+            return self.builder.or_(left, right)
+        elif node.value == '^':
+            return self.builder.xor(left, right)
+
+    def visit_RelationalNode(self, node):
+        """Visit a Relational node"""
+        left = self.visit(node.leftChild)
+        right = self.visit(node.rightChild)
+
+        if node.value == '<':
+            return self.builder.icmp_signed('<', left, right)
+        elif node.value == '>':
+            return self.builder.icmp_signed('>', left, right)
+        elif node.value == '<=':
+            return self.builder.icmp_signed('<=', left, right)
+        elif node.value == '>=':
+            return self.builder.icmp_signed('>=', left, right)
+        elif node.value == '==':
+            return self.builder.icmp_signed('==', left, right)
+        elif node.value == '!=':
+            return self.builder.icmp_signed('!=', left, right)
+
+    def visit_AndOrNode(self, node):
+        """Visit an AndOr node"""
+        left = self.visit(node.leftChild)
+        right = self.visit(node.rightChild)
+
+        if node.value == '&&':
+            pass # Fix this
+        elif node.value == '||':
+            pass # Fix this
+
+    def visit_UnaryNode(self, node):
+        """Visit a Unary node"""
+        child = self.visit(node.child)
+        if node.value == '-':
+            return self.builder.neg(child)
+        elif node.value == '!':
+            return self.builder.icmp_signed('==', child, ir.Constant(child.type, 0))
+        elif node.value == '~':
+            return self.builder.not_(child)
+
+    def visit_PrefixIncDecNode(self, node):
+        """Visit a PrefixIncDec node"""
+        var_name = node.child.value
+        var_info = self.variables.get(var_name)
+
+        if not var_info:
+            print(f"Error: Variable '{var_name}' is not declared.")
+            return None
+
+        # Get the current value
+        current_value = self.builder.load(var_info['ptr'])
+
+        # Perform the increment or decrement
+        if node.value == '++':
+            new_value = self.builder.add(current_value, ir.Constant(var_info['type'], 1))
+        elif node.value == '--':
+            new_value = self.builder.sub(current_value, ir.Constant(var_info['type'], 1))
+
+        # Store the new value
+        self.builder.store(new_value, var_info['ptr'])
+        return new_value
+
+    def visit_PostfixIncDecNode(self, node):
+        """Visit a PostfixIncDec node"""
+        var_name = node.child.value
+        var_info = self.variables.get(var_name)
+
+        if not var_info:
+            print(f"Error: Variable '{var_name}' is not declared.")
+            return None
+
+        # Get the current value
+        current_value = self.builder.load(var_info['ptr'])
+
+        # Perform the increment or decrement
+        if node.value == '++':
+            new_value = self.builder.add(current_value, ir.Constant(var_info['type'], 1))
+        elif node.value == '--':
+            new_value = self.builder.sub(current_value, ir.Constant(var_info['type'], 1))
+
+        # Store the new value
+        self.builder.store(new_value, var_info['ptr'])
+        return current_value
+
+    def visit_ParensNode(self, node):
+        """Visit a Parentheses node"""
+        if hasattr(node, 'leftChild') and hasattr(node, 'rightChild'):
+            # This is likely a binary operation within parentheses
+            left = self.visit(node.leftChild)
+            right = self.visit(node.rightChild)
+
+            # Since we don't know the operation, we need to determine it from the parent node
+            # This is a simplification and assumes the parent node is the actual operation
+            if hasattr(node, 'value'):
+                if node.value == '+':
+                    return self.builder.add(left, right)
+                elif node.value == '-':
+                    return self.builder.sub(left, right)
+                elif node.value == '*':
+                    return self.builder.mul(left, right)
+                elif node.value == '/':
+                    return self.builder.sdiv(left, right)
+                elif node.value == '<<':
+                    return self.builder.shl(left, right)
+                elif node.value == '>>':
+                    return self.builder.ashr(left, right)
+                elif node.value == '&':
+                    return self.builder.and_(left, right)
+                elif node.value == '|':
+                    return self.builder.or_(left, right)
+                elif node.value == '^':
+                    return self.builder.xor(left, right)
+                elif node.value == '<':
+                    return self.builder.icmp_signed('<', left, right)
+                elif node.value == '>':
+                    return self.builder.icmp_signed('>', left, right)
+                elif node.value == '<=':
+                    return self.builder.icmp_signed('<=', left, right)
+                elif node.value == '>=':
+                    return self.builder.icmp_signed('>=', left, right)
+                elif node.value == '==':
+                    return self.builder.icmp_signed('==', left, right)
+                elif node.value == '!=':
+                    return self.builder.icmp_signed('!=', left, right)
+
+            return None  # Or handle the error as appropriate
+        elif hasattr(node, 'child'):
+            # This is a simple parenthesized expression
+            child = self.visit(node.child)
+            return child
+        else:
+            return None
+
+
+
+
 
 
 
@@ -366,3 +535,35 @@ class LLVMCodeGenerator:
 
         # Default to i32 for unknown types
         return ir.IntType(32)
+
+    def _apply_optimizations(self):
+        """Apply LLVM optimizations passes to the module"""
+        llvm.initialize()
+        llvm.initialize_native_target()
+        llvm.initialize_native_asmprinter()
+
+        # Create a target machine representing the host
+        target = llvm.Target.from_default_triple()
+        target_machine = target.create_target_machine()
+
+        # Create a pass manager
+        pass_manager = llvm.create_module_pass_manager()
+
+        # Add optimization passes
+        pass_manager.add_constant_merge_pass()
+        pass_manager.add_dead_arg_elimination_pass()
+        pass_manager.add_function_inlining_pass(5) # Random number
+        pass_manager.add_global_dce_pass()
+        pass_manager.add_global_optimizer_pass()
+        pass_manager.add_ipsccp_pass()
+        pass_manager.add_dead_code_elimination_pass()
+        pass_manager.add_cfg_simplification_pass()
+        pass_manager.add_gvn_pass()
+        pass_manager.add_instruction_combining_pass()
+        pass_manager.add_licm_pass()
+        pass_manager.add_sccp_pass()
+        pass_manager.add_sroa_pass()
+
+        binding_module = llvm.parse_assembly(str(self.module))
+
+        pass_manager.run(binding_module)

@@ -125,9 +125,10 @@ class AddressOfNode(TreeNode):
 
 
 class DereferenceOfNode(TreeNode):
-    def __init__(self, child: IdentifierNode):
+    def __init__(self, child: IdentifierNode, amount: int = 0):
         super().__init__()
-        self.value = '*'
+        self.value = '*' * amount
+        self.amount_of_dereferences = amount
         self.child_nodes.append(child)
 
 
@@ -145,7 +146,8 @@ class ParensNode(TreeNode):
         if type(node.value) is int:
             self.value = node.value
         else:
-            self.__dict__ = copy.deepcopy(node.__dict__)
+            self.value = '( expr )'
+            self.child = node
 
 
 class AndOrNode(TreeNode):

@@ -6,6 +6,7 @@ from src.antlr_files.GrammarLexer import GrammarLexer
 from src.parser.CSTtoASTTransformer import *
 from src.parser.AST import *
 from src.llvm_target.LLVMCodeGenerator import LLVMCodeGenerator
+from src.parser.SymbolTableVisitor import SymbolTableVisitor
 
 
 def main():
@@ -14,7 +15,7 @@ def main():
     parser.add_argument('--input', required=True, help='Input source file path')
     parser.add_argument('--render_ast', help='Render AST to a dot file')
     parser.add_argument('--render_symb', help='Render symbol table to a dot file')
-    parser.add_argument('--target-llvm', help='Generate LLVM code')
+    parser.add_argument('--target_llvm', help='Generate LLVM code')
 
     args = parser.parse_args()
 
@@ -37,19 +38,29 @@ def main():
 
         # CST -> AST conversie
         transformer = CSTtoASTTransformer()
-        ast = transformer.transform(tree, True)
+        ast = transformer.transform(tree, False)
 
         # Generate AST dot file if requested
         if args.render_ast:
-            output_dot = args.render_ast
+            ast_output_dot = args.render_ast
             astVisitor = ASTVisitor(ast)
-            astVisitor.toDot(output_dot)
-            print(f"AST exported to {output_dot}")
+            astVisitor.ASTtoDot(ast_output_dot)
+            print(f"AST exported to {ast_output_dot}")
+
+        if args.render_symb:
+            symb_table = transformer.symbol_tables
+            symb_table_visitor = SymbolTableVisitor(symb_table)
+
+            symb_output_dot = args.render_symb
+
+            symb_table_visitor.SymbolTableToDot(symb_output_dot)
+
+            print(f"Symbol table exported to {symb_output_dot}")
 
         if args.target_llvm:
             # AST -> LLVM conversion
             output_file = args.target_llvm
-            llvm_code_generator = LLVMCodeGenerator(ast, output_file)
+            llvm_code_generator = LLVMCodeGenerator(ast, output_file, input_file)
             llvm_code_generator.generate()
             print(f"LLVM code exported to {output_file}")
 

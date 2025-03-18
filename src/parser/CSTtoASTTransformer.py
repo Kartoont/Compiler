@@ -99,7 +99,7 @@ class CSTtoASTTransformer(GrammarVisitor):
         return statements
 
     #-------------------------------------------------
-    #Inludes
+    #Includes
     #-------------------------------------------------
 
     def visitIncludes(self, ctx: GrammarParser.IncludesContext):
@@ -277,6 +277,11 @@ class CSTtoASTTransformer(GrammarVisitor):
         var_node = IdentifierNode(ctx.ID().getText())
         self.check_identifier_defined(var_node, ctx.start.line, ctx.start.column)
 
+        amount_of_dereferences = 0;
+        while ctx.getChild(amount_of_dereferences).getText() == '*':
+            amount_of_dereferences += 1
+
+
         # Ensure it is indeed a pointer type
         symbol_table = self.symbol_tables[self.current_function]
         if not symbol_table.symbols[var_node.value].endswith("*"):
@@ -284,7 +289,7 @@ class CSTtoASTTransformer(GrammarVisitor):
                   f"variable '{var_node.value}' is not a pointer")
             raise Exception("Dereferencing non-pointer variable")
 
-        return DereferenceOfNode(var_node)
+        return DereferenceOfNode(var_node, amount_of_dereferences)
 
     # ------------------------------------------------
     # Expression Visitors (AddSub, MulDiv, etc.)
@@ -336,21 +341,6 @@ class CSTtoASTTransformer(GrammarVisitor):
             node = MulDivNode(ctx.getChild(1).getText(), left, right)
         return node
 
-    def visitPower(self, ctx: GrammarParser.PowerContext):
-        left = self.visit(ctx.expr(0))
-        right = self.visit(ctx.expr(1))
-        left, right = self.unify_types(left, right)
-
-        node = None
-        if self.folding:
-            left, right = self.process_cast_and_fold(left, right)
-            if isinstance(left, LiteralNode) and isinstance(right, LiteralNode):
-                node = LiteralNode(left.value ** right.value)
-
-        if node is None:
-            node = PowerNode(ctx.getChild(1).getText(), left, right)
-        return node
-
     def visitParens(self, ctx: GrammarParser.ParensContext):
         child = self.visit(ctx.expr())
         node = None
@@ -359,7 +349,6 @@ class CSTtoASTTransformer(GrammarVisitor):
             node = child
         if node is None:
             node = ParensNode(child)
-        self.ast = node
         return node
 
     def visitUnary(self, ctx: GrammarParser.UnaryContext):
@@ -377,10 +366,15 @@ class CSTtoASTTransformer(GrammarVisitor):
                     node = LiteralNode(not child.value)
                 else:
                     node = child
+            elif isinstance(child, IdentifierNode):
+                node = UnaryNode(ctx.getChild(0).getText(), child)
         if node is None:
             if isinstance(child, LiteralNode):
                 op = ctx.getChild(0).getText()
                 node = UnaryNode(op, child)
+            elif isinstance(child, IdentifierNode):
+                node = UnaryNode(ctx.getChild(0).getText(), child)
+
         return node
 
     def visitRelational(self, ctx: GrammarParser.RelationalContext):
@@ -767,8 +761,8 @@ class CSTtoASTTransformer(GrammarVisitor):
             st = self.symbol_tables[self.current_function]
             if var_name in st.symbols:
                 t = st.symbols[var_name]
-                if t.startswith("const "):
-                    t = t.replace("const ", "")
+                # if t.startswith("const "):
+                #     t = t.replace("const ", "")
                 return t
         return None
 
@@ -846,8 +840,10 @@ class CSTtoASTTransformer(GrammarVisitor):
             child_t = self.infer_type(node.child_nodes[0])
             if child_t:
                 base, pl = self.split_base_and_pointerlevel(child_t)
-                if pl > 0:
-                    return base + "*" * (pl - 1)
+
+                amount_of_dereferences = getattr(node, 'amount_of_dereferences', 1)
+                if pl >= amount_of_dereferences:
+                    return base + "*" * (pl - amount_of_dereferences)
                 else:
                     return None
         return None

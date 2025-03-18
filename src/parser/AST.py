@@ -28,13 +28,14 @@ class AST:
 class ASTVisitor:
     def __init__(self, ast: AST) -> None:
         self.ast = ast
-        self.file = None
+        self.AstFile = None
+        self.SymbFile = None
         self.nodeCounter = 0
 
-    def toDot(self, filename: str) -> None:
-        self.file = f"output_files/dot_files/{filename}"
-        with open(self.file, 'w') as f:
-            file_size = os.path.getsize(self.file)
+    def ASTtoDot(self, filename: str) -> None:
+        self.AstFile = f"output_files/dot_files/{filename}"
+        with open(self.AstFile, 'w') as f:
+            file_size = os.path.getsize(self.AstFile)
             if file_size == 0:
                 f.write("digraph G {\n")
                 f.write('"root" [label="Program"];\n')
@@ -63,5 +64,9 @@ class ASTVisitor:
             f.write(f'"{current_node_id}" -> "{child_node_id}";\n')
 
         return current_node_id
+
+
+
+
 
 

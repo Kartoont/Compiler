@@ -30,7 +30,7 @@ argumentList
 
 // EXPRESSION
 expr
-    : expr STAR STAR expr                          # Power
+    : expr STAR STAR expr                          # Power // NOT IN LLVM
     | expr ('*' | '/' | '%') expr                  # MulDiv
     | expr ('+' | '-') expr                        # AddSub
     | expr ('>>' | '<<') expr                      # Shift
@@ -43,7 +43,7 @@ expr
     | '(' expr ')'                                 # Parens
     | '(' type ')' expr                            # Cast
     | '&' ID                                       # AddressOf
-    | '*' ID                                     # DerefenceOf
+    | STAR(STAR)* ID                                     # DerefenceOf
     | literal                                      # LiteralSupport
     | ID                                           # Identifier
     ;
