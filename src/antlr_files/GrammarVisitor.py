@@ -129,11 +129,6 @@ class GrammarVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
-    # Visit a parse tree produced by GrammarParser#Power.
-    def visitPower(self, ctx:GrammarParser.PowerContext):
-        return self.visitChildren(ctx)
-
-
     # Visit a parse tree produced by GrammarParser#literal.
     def visitLiteral(self, ctx:GrammarParser.LiteralContext):
         return self.visitChildren(ctx)
