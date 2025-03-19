@@ -104,7 +104,7 @@ def test_compiler_detects_errors(c_file):
             else:
                 pytest.fail(f"Compiler gaf een Python fout in {c_file}:\n{combined_output}")
 
-        if "Warning: No visit method for" in combined_output:
+        if ("Warning: No visit method for" or "Error during optimization") in combined_output:
             if is_expected_failure:
                 # Fout is verwacht
                 return

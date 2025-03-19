@@ -871,27 +871,39 @@ class LLVMCodeGenerator:
         return self.builder.gep(array_ptr, indices)
 
     def _get_llvm_type(self, c_type):
-        """Convert C type to LLVM type"""
-        c_type = c_type.replace("const ", "").strip()
+        c_type = c_type.strip()
+        # Haal een eventueel 'const ' weg
+        if c_type.startswith("const "):
+            c_type = c_type[6:].strip()
 
-        if c_type == "int":
-            return ir.IntType(32)
-        elif c_type == "char":
-            return ir.IntType(8)
-        elif c_type == "float":
-            return ir.FloatType()
-        elif c_type == "double":
-            return ir.DoubleType()
-        elif c_type == "void":
-            return ir.VoidType()
-        elif c_type == "bool":
-            return ir.IntType(1)
-        elif "*" in c_type:  # Pointer type
-            base_type = c_type.replace("*", "").strip()
-            return ir.PointerType(self._get_llvm_type(base_type))
+        # Tel aantal sterretjes
+        pointer_count = c_type.count('*')
 
-        # Default to i32 for unknown types
-        return ir.IntType(32)
+        # Verwijder alle sterretjes in één keer
+        base_type_str = c_type.replace('*', '').strip()
+
+        # Bepaal eerst het basistype
+        if base_type_str == "int":
+            llvm_type = ir.IntType(32)
+        elif base_type_str == "char":
+            llvm_type = ir.IntType(8)
+        elif base_type_str == "bool":
+            llvm_type = ir.IntType(1)
+        elif base_type_str == "float":
+            llvm_type = ir.FloatType()
+        elif base_type_str == "double":
+            llvm_type = ir.DoubleType()
+        elif base_type_str == "void":
+            llvm_type = ir.VoidType()
+        else:
+            # Onbekend -> standaard int
+            llvm_type = ir.IntType(32)
+
+        # Wrap de pointer even vaak als we sterretjes hebben
+        for _ in range(pointer_count):
+            llvm_type = ir.PointerType(llvm_type)
+
+        return llvm_type
 
     def visitScanfCall(self, node):
         # Get format string
