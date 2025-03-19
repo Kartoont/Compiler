@@ -16,7 +16,7 @@ class LLVMCodeGenerator:
 
         # Initialize llvmlite structures
         self.module = ir.Module(name=input_file)
-        self.module.triple = "x86_64-pc-linux-gnu"
+        self.module.triple = llvm.get_process_triple()
         self.module.data_layout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-f80:128-n8:16:32:64-S128"
 
         # Get target data from the module
@@ -29,8 +29,6 @@ class LLVMCodeGenerator:
         self.variables = {}
         self.current_function = None
         self.function_counter = 0
-
-        self.temp_counter = 1  # Counter for temporary variable names
 
         self._add_module_flags()
 
@@ -395,11 +393,22 @@ class LLVMCodeGenerator:
             # Evaluate the expression
             expr_value = self.visit(node.expression)
 
-            # Check if we need type conversion (boolean to integer)
-            if (isinstance(expr_value.type, ir.IntType) and expr_value.type.width == 1 and
-                isinstance(var_info['ptr'].type.pointee, ir.IntType) and var_info['ptr'].type.pointee.width > 1):
-                # Convert boolean to integer
-                expr_value = self.builder.zext(expr_value, var_info['ptr'].type.pointee)
+            # Type checking and conversion
+            if expr_value.type != var_info['ptr'].type.pointee:
+                # Integer width conversion
+                if isinstance(expr_value.type, ir.IntType) and isinstance(var_info['ptr'].type.pointee, ir.IntType):
+                    if expr_value.type.width < var_info['ptr'].type.pointee.width:
+                        expr_value = self.builder.zext(expr_value, var_info['ptr'].type.pointee)
+                    elif expr_value.type.width > var_info['ptr'].type.pointee.width:
+                        expr_value = self.builder.trunc(expr_value, var_info['ptr'].type.pointee)
+                # Integer to pointer conversion
+                elif isinstance(expr_value.type, ir.IntType) and isinstance(var_info['ptr'].type.pointee,
+                                                                            ir.PointerType):
+                    expr_value = self.builder.inttoptr(expr_value, var_info['ptr'].type.pointee)
+                # Pointer to integer conversion
+                elif isinstance(expr_value.type, ir.PointerType) and isinstance(var_info['ptr'].type.pointee,
+                                                                                ir.IntType):
+                    expr_value = self.builder.ptrtoint(expr_value, var_info['ptr'].type.pointee)
 
 
             # Store the value in the variable
@@ -442,15 +451,33 @@ class LLVMCodeGenerator:
         left = self.visit(node.leftChild)
         right = self.visit(node.rightChild)
 
-        if node.value == '+':
-            return self.builder.add(left, right)
-        elif node.value == '-':
-            return self.builder.sub(left, right)
+        # Check if left operand is a pointer
+        if isinstance(left.type, ir.PointerType):
+            if node.value == '+':
+                return self.generate_pointer_arithmetic(left, right, "add")
+            elif node.value == '-':
+                return self.generate_pointer_arithmetic(left, right, "subtract")
+        # Check if right operand is a pointer (only valid for addition)
+        elif isinstance(right.type, ir.PointerType) and node.value == '+':
+            return self.generate_pointer_arithmetic(right, left, "add")
+        else:
+            # Regular integer addition/subtraction
+            if node.value == '+':
+                return self.builder.add(left, right)
+            elif node.value == '-':
+                return self.builder.sub(left, right)
 
     def visit_MulDivNode(self, node):
         """Visit a MulDiv node"""
         left = self.visit(node.leftChild)
         right = self.visit(node.rightChild)
+
+        # Check for illegal pointer multiplication
+        if isinstance(left.type, ir.PointerType) or isinstance(right.type, ir.PointerType):
+            if node.value == '*':
+                print("Error: Cannot multiply pointers")
+                # Return a dummy value to continue compilation
+                return ir.Constant(ir.IntType(32), 0)
 
         if node.value == '*':
             return self.builder.mul(left, right)
@@ -484,32 +511,25 @@ class LLVMCodeGenerator:
         left = self.visit(node.leftChild)
         right = self.visit(node.rightChild)
 
-        # Handle pointer comparisons
+        # Check if either operand is a pointer
         if isinstance(left.type, ir.PointerType) or isinstance(right.type, ir.PointerType):
-            # If one is an integer, convert it to a pointer of the same type
-            if isinstance(left.type, ir.IntType):
-                right_pointee_type = right.type.pointee if isinstance(right.type, ir.PointerType) else right.type
-                left = self.builder.inttoptr(left, right_pointee_type.as_pointer())
-            elif isinstance(right.type, ir.IntType):
-                left_pointee_type = left.type.pointee if isinstance(left.type, ir.PointerType) else left.type
-                right = self.builder.inttoptr(right, left_pointee_type.as_pointer())
-            elif isinstance(left.type, ir.PointerType) and isinstance(right.type, ir.PointerType):
-                pass
-            else:
-                raise ValueError(f"Unsupported pointer comparison between {left.type} and {right.type}")
+            result = self.generate_pointer_comparison(left, right, node.value)
+        else:
+            if node.value == '<':
+                result = self.builder.icmp_signed('<', left, right)
+            elif node.value == '>':
+                result = self.builder.icmp_signed('>', left, right)
+            elif node.value == '<=':
+                result = self.builder.icmp_signed('<=', left, right)
+            elif node.value == '>=':
+                result = self.builder.icmp_signed('>=', left, right)
+            elif node.value == '==':
+                result = self.builder.icmp_signed('==', left, right)
+            elif node.value == '!=':
+                result = self.builder.icmp_signed('!=', left, right)
 
-        if node.value == '<':
-            return self.builder.icmp_signed('<', left, right)
-        elif node.value == '>':
-            return self.builder.icmp_signed('>', left, right)
-        elif node.value == '<=':
-            return self.builder.icmp_signed('<=', left, right)
-        elif node.value == '>=':
-            return self.builder.icmp_signed('>=', left, right)
-        elif node.value == '==':
-            return self.builder.icmp_signed('==', left, right)
-        elif node.value == '!=':
-            return self.builder.icmp_signed('!=', left, right)
+        # Convert the boolean result to an integer (i32)
+        return self.builder.zext(result, ir.IntType(32))
 
     def visit_AndOrNode(self, node):
         """Visit an AndOr node"""
@@ -543,11 +563,19 @@ class LLVMCodeGenerator:
         # Get the current value
         current_value = self.builder.load(var_info['ptr'])
 
-        # Perform the increment or decrement
-        if node.value == '++':
-            new_value = self.builder.add(current_value, ir.Constant(var_info['type'], 1))
-        elif node.value == '--':
-            new_value = self.builder.sub(current_value, ir.Constant(var_info['type'], 1))
+        # Check if this is a pointer type
+        if isinstance(var_info['type'], ir.PointerType):
+            # Pointer increment/decrement
+            if node.value == '++':
+                new_value = self.generate_pointer_arithmetic(current_value, None, "increment")
+            else:  # '--'
+                new_value = self.generate_pointer_arithmetic(current_value, None, "decrement")
+        else:
+            # Regular integer increment/decrement
+            if node.value == '++':
+                new_value = self.builder.add(current_value, ir.Constant(var_info['type'], 1))
+            else:  # '--'
+                new_value = self.builder.sub(current_value, ir.Constant(var_info['type'], 1))
 
         # Store the new value
         self.builder.store(new_value, var_info['ptr'])
@@ -565,11 +593,20 @@ class LLVMCodeGenerator:
         # Get the current value
         current_value = self.builder.load(var_info['ptr'])
 
-        # Perform the increment or decrement
-        if node.value == '++':
-            new_value = self.builder.add(current_value, ir.Constant(var_info['type'], 1))
-        elif node.value == '--':
-            new_value = self.builder.sub(current_value, ir.Constant(var_info['type'], 1))
+        # Check if this is a pointer type
+        if isinstance(var_info['type'], ir.PointerType):
+            # Pointer increment/decrement
+            if node.value == '++':
+                new_value = self.generate_pointer_arithmetic(current_value, None, "increment")
+            else:
+                new_value = self.generate_pointer_arithmetic(current_value, None, "decrement")
+
+        else:
+            # Perform the increment or decrement
+            if node.value == '++':
+                new_value = self.builder.add(current_value, ir.Constant(var_info['type'], 1))
+            elif node.value == '--':
+                new_value = self.builder.sub(current_value, ir.Constant(var_info['type'], 1))
 
         # Store the new value
         self.builder.store(new_value, var_info['ptr'])
@@ -626,6 +663,90 @@ class LLVMCodeGenerator:
         # create a pointer to the element
         element_ptr = self.get_array_element_ptr(array_info['ptr'], index_value)
         return self.builder.load(element_ptr)
+
+    def generate_pointer_arithmetic(self, ptr_value, offset, operation):
+        """Generate proper pointer arithmetic using GEP instructions"""
+        # For direct increments/decrements like ptr++/ptr--
+        if operation in ["increment", "decrement"]:
+            idx = 1 if operation == "increment" else -1
+            idx_const = ir.Constant(ir.IntType(32), idx)
+            return self.builder.gep(ptr_value, [idx_const])
+
+        # Ensure offset is an integer type
+        if not isinstance(offset.type, ir.IntType):
+            offset = self.builder.ptrtoint(offset, ir.IntType(32))
+
+        # For ptr + expr operations
+        if operation == "add":
+            return self.builder.gep(ptr_value, [offset])
+        elif operation == "subtract":
+            # Need to negate the offset for subtraction
+            neg_offset = self.builder.neg(offset)
+            return self.builder.gep(ptr_value, [neg_offset])
+
+        return None
+
+    def generate_pointer_comparison(self, left, right, op):
+        """Generate proper pointer comparison code"""
+        # Map C comparison operators to LLVM predicates
+        pred_map = {
+            "==": "==",
+            "!=": "!=",
+            "<": "<",
+            "<=": "<=",
+            ">": ">",
+            ">=": ">="
+        }
+
+        # If comparing with null/zero
+        if self.is_null_value(right):
+            return self.builder.icmp_signed(pred_map[op], left, right)
+
+        # For pointer-to-pointer comparisons
+        if left.type == right.type:
+            return self.builder.icmp_signed(pred_map[op], left, right)
+
+        # Handle type mismatches - need casting
+        target_type = self.get_common_pointer_type(left.type, right.type)
+        if left.type != target_type:
+            left = self.builder.bitcast(left, target_type)
+        if right.type != target_type:
+            right = self.builder.bitcast(right, target_type)
+
+        return self.builder.icmp_signed(pred_map[op], left, right)
+
+    def is_null_value(self, value):
+        """Check if a value is a null pointer constant"""
+        # Check for explicit null pointer constant
+        if isinstance(value, ir.Constant) and isinstance(value.type, ir.PointerType) and value.constant is None:
+            return True
+
+        # Check for integer 0 used as null pointer
+        if (isinstance(value, ir.Constant) and isinstance(value.type, ir.IntType) and
+                value.constant == 0):
+            return True
+
+        return False
+
+    def get_common_pointer_type(self, type1, type2):
+        """Find a common pointer type that both types can be cast to"""
+        # If both are pointer types
+        if isinstance(type1, ir.PointerType) and isinstance(type2, ir.PointerType):
+            # If they point to the same type, use that
+            if type1.pointee == type2.pointee:
+                return type1
+
+            # Otherwise, use void* as a common type
+            return ir.PointerType(ir.IntType(8))
+
+        # If only one is a pointer type, return that one
+        if isinstance(type1, ir.PointerType):
+            return type1
+        if isinstance(type2, ir.PointerType):
+            return type2
+
+        # Default to i8* (void*) if neither is a pointer
+        return ir.PointerType(ir.IntType(8))
 
 
 

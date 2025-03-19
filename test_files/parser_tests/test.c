@@ -2,6 +2,8 @@ int main() {
     int x = 4;
     int y = 5;
 
+    int result = x + y;
+
     const int* ptr = &x;
     ptr++;
     ptr--;
@@ -19,5 +21,5 @@ int main() {
 
     int num_skip_elements = 4;
 
-    ptr = ptr + 4*num_skip_elements;
+    ptr = ptr + (4*num_skip_elements);
 }
