@@ -6,6 +6,7 @@ import os
 import re
 
 from src.parser.CSTtoASTTransformer import parse_array_type
+from src.parser.TreeNode import IncludeNode
 
 
 class LLVMCodeGenerator:
@@ -39,8 +40,11 @@ class LLVMCodeGenerator:
         self.comments = []
 
         # stdio.h functions
-        self.printf = self.declare_printf()
-        self.scanf = self.declare_scanf()
+        for child in self.ast.root.child_nodes:
+            if isinstance(child, IncludeNode):
+                self.printf = self.declare_printf()
+                self.scanf = self.declare_scanf()
+                break
 
     def declare_printf(self):
         printf_type = ir.FunctionType(ir.IntType(32), [ir.PointerType(ir.IntType(8))], var_arg=True)
@@ -49,7 +53,6 @@ class LLVMCodeGenerator:
     def declare_scanf(self):
         scanf_type = ir.FunctionType(ir.IntType(32), [ir.PointerType(ir.IntType(8))], var_arg=True)
         return ir.Function(self.module, scanf_type, name="scanf")
-
 
     def _add_module_flags(self):
         """Add standard LLVM module flags metadata"""
@@ -90,7 +93,7 @@ class LLVMCodeGenerator:
         # Get the complete LLVM IR code
         llvm_code = str(self.module)
 
-        #after processing for comments
+        # after processing for comments
         llvm_code = self.process_comments(llvm_code)
 
         self._apply_optimizations()
@@ -145,12 +148,18 @@ class LLVMCodeGenerator:
         for attr in ["noinline", "nounwind", "optnone", "uwtable"]:
             main_func.attributes.add(attr)
 
-
         # Create function attribute group
         main_func.attributes._enum_attr_groups = ["#0"]
 
         # Visit all child nodes
         for child in node.child_nodes:
+            # Skip include nodes
+            if isinstance(child, IncludeNode):
+                continue
+
+            # Add source code as comments
+            if hasattr(child, 'source_text'):
+                self.add_source_comment(child.source_text)
             self.visit(child)
 
         # Add return 0 if not already added
@@ -215,7 +224,6 @@ class LLVMCodeGenerator:
 
         return value_expr
 
-
     def visit_Block(self, node):
         """Visit a block of statements"""
         last_result = None
@@ -276,7 +284,6 @@ class LLVMCodeGenerator:
                                                        [i8_ptr_type, i8_ptr_type, ir.IntType(64)])
                 self.builder.call(memcpy, [dest_ptr, src_ptr, array_size_const, ir.Constant(ir.IntType(1), 1)])
 
-
             # Store the variable information including mapping to temp name
             self.variables[var_name] = {
                 'ptr': alloca,
@@ -328,10 +335,6 @@ class LLVMCodeGenerator:
 
         var_target_type = var_info['ptr'].type.pointee
 
-        # Zolang de variabele een 'gewone' int of i32 is,
-        # maar de expressie nog een pointerlaag naar i32 heeft,
-        # voeren we een load uit.
-
         # Bepaal de pointerdiepte van de doelwaarde (het type dat in de variabele moet komen)
         target_depth = self.pointer_depth(var_info['ptr'].type.pointee)
         # Bepaal de pointerdiepte van de uitdrukking
@@ -341,7 +344,6 @@ class LLVMCodeGenerator:
         while expr_depth > target_depth:
             expr_value = self.builder.load(expr_value)
             expr_depth = self.pointer_depth(expr_value.type)
-
 
         # Check if we need type conversion (e.g., 0 to nullptr)
         if var_info['ptr'].type.pointee != expr_value.type:
@@ -472,7 +474,6 @@ class LLVMCodeGenerator:
                 elif isinstance(expr_value.type, ir.PointerType) and isinstance(var_info['ptr'].type.pointee,
                                                                                 ir.IntType):
                     expr_value = self.builder.ptrtoint(expr_value, var_info['ptr'].type.pointee)
-
 
             # Store the value in the variable
             self.builder.store(expr_value, var_info['ptr'])
@@ -612,9 +613,9 @@ class LLVMCodeGenerator:
         right = self.visit(node.rightChild)
 
         if node.value == '&&':
-            pass # Fix this
+            pass  # Fix this
         elif node.value == '||':
-            pass # Fix this
+            pass  # Fix this
 
     def visit_UnaryNode(self, node):
         """Visit a Unary node"""
@@ -691,7 +692,7 @@ class LLVMCodeGenerator:
         """Visit a Parentheses node"""
         return self.visit(node.child)
 
-    def visit_CastNode(self, node): # TODO: check
+    def visit_CastNode(self, node):  # TODO: check
         """Visit a Cast node"""
         new_type_str = node.type.value
         new_type = self._get_llvm_type(new_type_str)
@@ -744,7 +745,7 @@ class LLVMCodeGenerator:
         print(f"Warning: Unsupported cast from {expr_value.type} to {new_type}")
         return expr_value
 
-    def visit_ArrayNode(self,node):
+    def visit_ArrayNode(self, node):
         """Visit and Array node"""
         var_name = node.parent_node.declaration.identifier.value
         var_info = self.variables.get(var_name)
@@ -875,8 +876,6 @@ class LLVMCodeGenerator:
             self.comments.append(asm_str)
         return None
 
-
-
     def get_array_element_ptr(self, array_ptr, index):
         """Helper method to get the pointer to an array element"""
         # Create a GEP instruction to get the pointer to the element
@@ -950,7 +949,6 @@ class LLVMCodeGenerator:
 
         return self.builder.call(self.printf, args)
 
-
     def _apply_optimizations(self):
         """Apply LLVM optimizations passes to the module"""
         llvm.initialize()
@@ -967,7 +965,7 @@ class LLVMCodeGenerator:
         # Add optimization passes
         pass_manager.add_constant_merge_pass()
         pass_manager.add_dead_arg_elimination_pass()
-        pass_manager.add_function_inlining_pass(5) # Random number
+        pass_manager.add_function_inlining_pass(5)  # Random number
         pass_manager.add_global_dce_pass()
         pass_manager.add_global_optimizer_pass()
         pass_manager.add_ipsccp_pass()
@@ -1056,10 +1054,25 @@ class LLVMCodeGenerator:
 
         return merged_lines
 
-    def pointer_depth(self,llvm_type):
+    def pointer_depth(self, llvm_type):
         depth = 0
         while isinstance(llvm_type, ir.PointerType):
             depth += 1
             llvm_type = llvm_type.pointee
         return depth
 
+    def add_source_comment(self, source_text):
+        """Add original C source code as a comment int the LLVM IR"""
+        if source_text:
+            # Escape any double quotes in the source text
+            escaped_text = source_text.replace('"', '\\"')
+            # Use inline assembly to insert a comment
+            self.builder.call(
+                ir.InlineAsm(
+                    ir.FunctionType(ir.VoidType(), [], False),
+                    f"; {escaped_text}",
+                    "",
+                    True,
+                ),
+                []
+            )

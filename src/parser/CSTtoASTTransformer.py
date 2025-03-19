@@ -96,7 +96,11 @@ class CSTtoASTTransformer(GrammarVisitor):
     def visitMainFunction(self, ctx: GrammarParser.MainFunctionContext):
         statements = []
         for statement_ctx in ctx.statement():
-            statements.append(self.visit(statement_ctx))
+            node = self.visit(statement_ctx)
+            node.source_text = statement_ctx.getText()
+            statements.append(node)
+
+
         return statements
 
     #-------------------------------------------------

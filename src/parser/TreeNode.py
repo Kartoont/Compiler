@@ -10,6 +10,7 @@ class TreeNode:
         self.parent_node: Optional["TreeNode"] = None
         self.child_nodes: List["TreeNode"] = []
         self.value = None
+        self.source_text = None
 
     def get_value(self) -> Any:
         return self.value
@@ -86,6 +87,12 @@ class TreeNode:
         if self.parent_node:
             return self.parent_node.find_first_instance(search_type)
         return None
+
+    def get_source_text(self):
+        if hasattr(self, "source_text"):
+            return self.source_text
+        else:
+            return None
 
 
 class ProgramNode(TreeNode):
