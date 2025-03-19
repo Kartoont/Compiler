@@ -300,6 +300,10 @@ class LLVMCodeGenerator:
                     isinstance(expr_value.type, ir.IntType) and expr_value.type.width == 1):
                 # Convert boolean to integer
                 expr_value = self.builder.zext(expr_value, ir.IntType(32))
+            # Hanlde integer to pointer conversion
+            elif isinstance(var_info['ptr'].type.pointee, ir.PointerType) and isinstance(expr_value.type, ir.IntType):
+                # Convert integer to pointer
+                expr_value = self.builder.inttoptr(expr_value, var_info['ptr'].type.pointee)
 
 
         # Store the value in the variable
@@ -479,6 +483,20 @@ class LLVMCodeGenerator:
         """Visit a Relational node"""
         left = self.visit(node.leftChild)
         right = self.visit(node.rightChild)
+
+        # Handle pointer comparisons
+        if isinstance(left.type, ir.PointerType) or isinstance(right.type, ir.PointerType):
+            # If one is an integer, convert it to a pointer of the same type
+            if isinstance(left.type, ir.IntType):
+                right_pointee_type = right.type.pointee if isinstance(right.type, ir.PointerType) else right.type
+                left = self.builder.inttoptr(left, right_pointee_type.as_pointer())
+            elif isinstance(right.type, ir.IntType):
+                left_pointee_type = left.type.pointee if isinstance(left.type, ir.PointerType) else left.type
+                right = self.builder.inttoptr(right, left_pointee_type.as_pointer())
+            elif isinstance(left.type, ir.PointerType) and isinstance(right.type, ir.PointerType):
+                pass
+            else:
+                raise ValueError(f"Unsupported pointer comparison between {left.type} and {right.type}")
 
         if node.value == '<':
             return self.builder.icmp_signed('<', left, right)

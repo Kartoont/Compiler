@@ -30,8 +30,8 @@ argumentList
 
 // EXPRESSION
 expr
-    : expr STAR STAR expr                          # Power // NOT IN LLVM
-    | expr ('*' | '/' | '%') expr                  # MulDiv
+//    : expr STAR STAR expr                          # Power // NOT IN LLVM
+    : expr ('*' | '/' | '%') expr                  # MulDiv
     | expr ('+' | '-') expr                        # AddSub
     | expr ('>>' | '<<') expr                      # Shift
     | expr ('&' | '|' | '^') expr                  # Bitwise
