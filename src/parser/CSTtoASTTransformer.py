@@ -127,8 +127,10 @@ class CSTtoASTTransformer(GrammarVisitor):
         argument_list = []
         for expr_ctx in ctx.argumentList().expr():
             folded_expr = self.visit(expr_ctx)
+            if folded_expr.value in self.symbol_tables[self.current_function].constants:
+                symbol = self.symbol_tables[self.current_function].constants[folded_expr.value]
+                folded_expr = LiteralNode(symbol)
             argument_list.append(folded_expr)
-
         format_string = argument_list[0]
         return PrintfNode(format_string, argument_list[1:])
 
@@ -140,6 +142,10 @@ class CSTtoASTTransformer(GrammarVisitor):
         argument_list = []
         for expr_ctx in ctx.argumentList().expr():
             folded_expr = self.visit(expr_ctx)
+            folded_expr = self.visit(expr_ctx)
+            if folded_expr.value in self.symbol_tables[self.current_function].constants:
+                symbol = self.symbol_tables[self.current_function].constants[folded_expr.value]
+                folded_expr = LiteralNode(symbol)
             argument_list.append(folded_expr)
 
         format_string = argument_list[0]
