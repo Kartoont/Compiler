@@ -326,6 +326,14 @@ class LLVMCodeGenerator:
         # Evaluate the expression
         expr_value = self.visit(node.literal)
 
+        # If we declare e.g. 'int x = *pointer;', then expr_value is a pointer (the result of '*pointer' returns i32*),
+        # but the variable's type is int (i32). We must do a load.
+        if (isinstance(var_info['ptr'].type.pointee, ir.IntType) and
+            isinstance(expr_value.type, ir.PointerType) and
+            isinstance(expr_value.type.pointee, ir.IntType)):
+            expr_value = self.builder.load(expr_value)
+
+
         # Check if we need type conversion (e.g., 0 to nullptr)
         if var_info['ptr'].type.pointee != expr_value.type:
             # Handle null pointer initialization (int 0 to pointer null)
