@@ -331,8 +331,16 @@ class LLVMCodeGenerator:
         # Zolang de variabele een 'gewone' int of i32 is,
         # maar de expressie nog een pointerlaag naar i32 heeft,
         # voeren we een load uit.
-        while (isinstance(var_target_type, ir.IntType) and isinstance(expr_value.type, ir.PointerType)):
+
+        # Bepaal de pointerdiepte van de doelwaarde (het type dat in de variabele moet komen)
+        target_depth = self.pointer_depth(var_info['ptr'].type.pointee)
+        # Bepaal de pointerdiepte van de uitdrukking
+        expr_depth = self.pointer_depth(expr_value.type)
+
+        # Zolang de expressie te "diep" is, voeren we load uit om pointerlagen te verwijderen
+        while expr_depth > target_depth:
             expr_value = self.builder.load(expr_value)
+            expr_depth = self.pointer_depth(expr_value.type)
 
 
         # Check if we need type conversion (e.g., 0 to nullptr)
@@ -1047,4 +1055,11 @@ class LLVMCodeGenerator:
                 merged_lines.append(line)
 
         return merged_lines
+
+    def pointer_depth(self,llvm_type):
+        depth = 0
+        while isinstance(llvm_type, ir.PointerType):
+            depth += 1
+            llvm_type = llvm_type.pointee
+        return depth
 
