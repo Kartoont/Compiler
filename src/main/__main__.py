@@ -16,6 +16,7 @@ def main():
     parser.add_argument('--render_ast', help='Render AST to a dot file')
     parser.add_argument('--render_symb', help='Render symbol table to a dot file')
     parser.add_argument('--target_llvm', help='Generate LLVM code')
+    parser.add_argument('--folding', action='store_true', help='Enable constant folding')
 
     args = parser.parse_args()
 
@@ -40,7 +41,7 @@ def main():
         # CST -> AST conversie
         transformer = CSTtoASTTransformer()
         try:
-            ast = transformer.transform(tree, False)
+            ast = transformer.transform(tree, args.folding)
         except Exception as e:
             print("\033[91mError during AST transformation:\033[0m", e)
             sys.exit(1)
