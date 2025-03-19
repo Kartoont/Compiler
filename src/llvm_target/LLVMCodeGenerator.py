@@ -30,6 +30,8 @@ class LLVMCodeGenerator:
         self.current_function = None
         self.function_counter = 0
 
+        self.name_counter = 0
+
         self._add_module_flags()
 
     def _add_module_flags(self):
@@ -56,6 +58,12 @@ class LLVMCodeGenerator:
         # Add compiler identification metadata
         ident = module.add_named_metadata("llvm.ident")
         ident.add(md5)
+
+    def get_next_name(self):
+        """Generate a unique name for LLVM values."""
+        name = str(self.name_counter)
+        self.name_counter += 1
+        return name
 
     def generate(self):
         """Generate LLVM IR code from the AST"""
@@ -618,23 +626,56 @@ class LLVMCodeGenerator:
 
     def visit_CastNode(self, node): # TODO: check
         """Visit a Cast node"""
-        new_type = node.type.value
+        new_type_str = node.type.value
+        new_type = self._get_llvm_type(new_type_str)
 
         # Get the expression value
         expr_value = self.visit(node.child)
 
-        # Check if we need to convert the type
-        if expr_value.type != self._get_llvm_type(new_type):
-            # Handle boolean to integer conversion
-            if (isinstance(self._get_llvm_type(new_type), ir.IntType) and self._get_llvm_type(new_type).width == 32 and
-                    isinstance(expr_value.type, ir.IntType) and expr_value.type.width == 1):
-                # Convert boolean to integer
-                return self.builder.zext(expr_value, ir.IntType(32))
+        # If tupes are the same, return the value
+        if expr_value.type == new_type:
+            return expr_value
 
-            # Handle integer to float conversion
-            if (isinstance(self._get_llvm_type(new_type), ir.FloatType) and
-                    isinstance(expr_value.type, ir.IntType)):
-                return self.builder.sitofp(expr_value, ir.FloatType())
+        # Handle integer to pointer conversion (int to T*)
+        if isinstance(expr_value.type, ir.IntType) and isinstance(new_type, ir.PointerType):
+            return self.builder.inttoptr(expr_value, new_type)
+
+        # Handle pointer to integer conversion (T* to int)
+        if isinstance(expr_value.type, ir.PointerType) and isinstance(new_type, ir.IntType):
+            return self.builder.ptrtoint(expr_value, new_type)
+
+        # Handle pointer to pointer conversion (T1* to T2*)
+        if isinstance(expr_value.type, ir.PointerType) and isinstance(new_type, ir.PointerType):
+            return self.builder.bitcast(expr_value, new_type)
+
+        # Handle boolean to integer conversion
+        if isinstance(new_type, ir.IntType) and new_type.width > 1 and \
+                isinstance(expr_value.type, ir.IntType) and expr_value.type.width == 1:
+            return self.builder.zext(expr_value, new_type)
+
+        # Handle integer to boolean conversion
+        if isinstance(new_type, ir.IntType) and new_type.width == 1 and \
+                isinstance(expr_value.type, ir.IntType) and expr_value.type.width > 1:
+            return self.builder.icmp_signed('!=', expr_value, ir.Constant(expr_value.type, 0))
+
+        # Handle integer width conversions
+        if isinstance(expr_value.type, ir.IntType) and isinstance(new_type, ir.IntType):
+            if expr_value.type.width < new_type.width:
+                return self.builder.zext(expr_value, new_type)
+            else:
+                return self.builder.trunc(expr_value, new_type)
+
+        # Handle integer to float conversion
+        if isinstance(new_type, ir.FloatType) and isinstance(expr_value.type, ir.IntType):
+            return self.builder.sitofp(expr_value, new_type)
+
+        # Handle float to integer conversion
+        if isinstance(new_type, ir.IntType) and isinstance(expr_value.type, ir.FloatType):
+            return self.builder.fptosi(expr_value, new_type)
+
+        # Default fallback
+        print(f"Warning: Unsupported cast from {expr_value.type} to {new_type}")
+        return expr_value
 
     def visit_ArrayNode(self,node):
         """Visit and Array node"""
@@ -809,7 +850,29 @@ class LLVMCodeGenerator:
         pass_manager.add_sccp_pass()
         pass_manager.add_sroa_pass()
 
-        binding_module = llvm.parse_assembly(str(self.module))
+        # Get the LLVM IR code as a string
+        ir_code = str(self.module)
 
-        pass_manager.run(binding_module)
+        # Fix invalid bitcast operations in the IR code
+        ir_code_lines = ir_code.split('\n')
+        fixed_lines = []
+        for line in ir_code_lines:
+            # Check for invalid bitcast from integer to pointer
+            if "bitcast i32 " in line and " to i32*" in line:
+                # Replace with proper inttoptr instruction
+                fixed_line = line.replace("bitcast i32 ", "inttoptr i32 ")
+                fixed_lines.append(fixed_line)
+            else:
+                fixed_lines.append(line)
+
+        fixed_ir_code = '\n'.join(fixed_lines)
+
+        try:
+            binding_module = llvm.parse_assembly(fixed_ir_code)
+            pass_manager.run(binding_module)
+            # Update the module with optimized IR
+            self.module = binding_module
+        except RuntimeError as e:
+            print(f"Error during optimization: {e}")
+            print("Skipping optimization passes.")
 
