@@ -183,23 +183,37 @@ class LLVMCodeGenerator:
             return result
 
     def visit_DereferenceOfNode(self, node):
-        """Visit a DereferenceOf node (*pointer)"""
-        # Get the pointer value
+        """
+        Geef altijd de pointer zelf terug, dus géén self.builder.load().
+        De caller (de parent in de AST) beslist of hij wil loaden of storen.
+        """
+        # Zoek de child (waarschijnlijk een IdentifierNode of nog een DereferenceOfNode)
         pointer = self.visit(node.child_nodes[0])
 
         if pointer is None:
             print(f"Error: Cannot dereference null pointer")
             return None
 
-        # Dereference the pointer by loading from it
-        # The pointer itself might be stored in a variable, so it might need loading first
-        if isinstance(pointer.type, ir.PointerType) and isinstance(pointer.type.pointee, ir.PointerType):
-            # This is a pointer to a pointer (e.g., int** p)
-            # First load to get the actual pointer
-            pointer = self.builder.load(pointer)
+        # Als pointer zelf een 'load'-result is, is het al een float of int.
+        # Dan moeten we de oorspronkelijke pointervariabele terugvinden.
+        # Eenvoudigste aanpak: controleer of pointer.type pointee is.
+        if not isinstance(pointer.type, ir.PointerType):
+            print("Error: Trying to dereference something that is not a pointer.")
+            return None
 
-        # Now load the value that the pointer points to
-        return self.builder.load(pointer)
+        # Géén load -> we geven de pointer zélf terug
+        return pointer
+
+    def visit_DereferenceAssignmentNode(self, node):
+        pointer_expr = self.visit(node.identifier)
+
+        # value_expr is de rechterkant: de nieuwe waarde die moet worden opgeslagen
+        value_expr = self.visit(node.expression)
+
+        # Bewaar de waarde in de locatie waar 'pointer_expr' naartoe wijst
+        self.builder.store(value_expr, pointer_expr)
+
+        return value_expr
 
 
     def visit_Block(self, node):
@@ -842,6 +856,8 @@ class LLVMCodeGenerator:
 
     def _get_llvm_type(self, c_type):
         """Convert C type to LLVM type"""
+        c_type = c_type.replace("const ", "").strip()
+
         if c_type == "int":
             return ir.IntType(32)
         elif c_type == "char":
