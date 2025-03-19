@@ -224,15 +224,6 @@ class GrammarListener(ParseTreeListener):
         pass
 
 
-    # Enter a parse tree produced by GrammarParser#Power.
-    def enterPower(self, ctx:GrammarParser.PowerContext):
-        pass
-
-    # Exit a parse tree produced by GrammarParser#Power.
-    def exitPower(self, ctx:GrammarParser.PowerContext):
-        pass
-
-
     # Enter a parse tree produced by GrammarParser#literal.
     def enterLiteral(self, ctx:GrammarParser.LiteralContext):
         pass
