@@ -3,6 +3,7 @@ from operator import is_not
 import llvmlite.ir as ir
 import llvmlite.binding as llvm
 import os
+import re
 
 from src.parser.CSTtoASTTransformer import parse_array_type
 
@@ -34,6 +35,9 @@ class LLVMCodeGenerator:
 
         self._add_module_flags()
 
+        #comments
+        self.comments = []
+
         # stdio.h functions
         self.printf = self.declare_printf()
         self.scanf = self.declare_scanf()
@@ -45,6 +49,7 @@ class LLVMCodeGenerator:
     def declare_scanf(self):
         scanf_type = ir.FunctionType(ir.IntType(32), [ir.PointerType(ir.IntType(8))], var_arg=True)
         return ir.Function(self.module, scanf_type, name="scanf")
+
 
     def _add_module_flags(self):
         """Add standard LLVM module flags metadata"""
@@ -85,6 +90,9 @@ class LLVMCodeGenerator:
         # Get the complete LLVM IR code
         llvm_code = str(self.module)
 
+        #after processing for comments
+        llvm_code = self.process_comments(llvm_code)
+
         self._apply_optimizations()
 
         # Write to file if specified
@@ -96,7 +104,7 @@ class LLVMCodeGenerator:
         return llvm_code
 
     def visit(self, node):
-        """Visit an AST node and dispatch to the appropriate method"""
+        """Visit an AST node and dispatch to the appropriate mthod"""
         if node is None:
             return None
 
@@ -801,6 +809,25 @@ class LLVMCodeGenerator:
         # Default to i8* (void*) if neither is a pointer
         return ir.PointerType(ir.IntType(8))
 
+    def visit_CommentNode(self, node):
+        """Behandel een commentaar-node en plaats de commentaar op de juiste plek."""
+        comment_text = node.text if hasattr(node, 'text') else ""
+        # Maak een inline ASM aan met enkel een commentaar.
+        # llvmlite ondersteunt geen echte inline commentaar, dus we gebruiken inline ASM zonder effect.
+        asm_str = f"; {comment_text}"  # Plaats commentaar in LLVM IR-stijl
+        if self.builder is not None:
+            inline_asm = ir.InlineAsm(
+                ir.FunctionType(ir.VoidType(), []),
+                asm_str, "",
+                side_effect=True
+            )
+            self.builder.call(inline_asm, [])
+        else:
+            # Als er geen builder is (bijv. buiten een functie),
+            # voeg de commentaar toe aan self.comments voor later gebruik.
+            self.comments.append(asm_str)
+        return None
+
 
 
     def get_array_element_ptr(self, array_ptr, index):
@@ -916,4 +943,55 @@ class LLVMCodeGenerator:
         except RuntimeError as e:
             print(f"Error during optimization: {e}")
             print("Skipping optimization passes.")
+
+    def process_comments(self, ir_code):
+        import re
+        pattern = re.compile(r'^\s*call void asm sideeffect "(; .+?)", ""\s*\(\)\s*$')
+
+        # 1. Splits in regels en merge zo nodig
+        lines = ir_code.splitlines()
+        merged_lines = self.merge_inline_asm_lines(lines)
+
+        # 2. Pas daarna je bestaande regex-logica toe
+        processed_lines = []
+        for line in merged_lines:
+            match = pattern.match(line)
+            if match:
+                comment_line = match.group(1)
+                # eventueel extra bewerkingen, bv. '// line X' → 'line X'
+                comment_line = comment_line.replace(';', '; ')
+                processed_lines.append(comment_line)
+            else:
+                processed_lines.append(line)
+
+        return "\n".join(processed_lines)
+
+    def merge_inline_asm_lines(self, ir_lines):
+        """
+        Als een regel eindigt met '", ""' en de volgende regel enkel '()',
+        voeg ze dan samen tot één regel: '", "" ()'
+        """
+        merged_lines = []
+        skip_next = False
+
+        for i, line in enumerate(ir_lines):
+            if skip_next:
+                skip_next = False
+                continue
+
+            # Check of deze regel eindigt met '", ""'
+            if line.strip().endswith('", ""'):
+                # Kijk naar de volgende regel (als die er is) en check of die alleen '()' bevat
+                if i + 1 < len(ir_lines) and ir_lines[i + 1].strip() == '()':
+                    # Voeg beide regels samen
+                    new_line = line.rstrip() + ' ' + ir_lines[i + 1].strip()
+                    merged_lines.append(new_line)
+                    skip_next = True
+                else:
+                    # Zo niet, voeg deze regel gewoon toe
+                    merged_lines.append(line)
+            else:
+                merged_lines.append(line)
+
+        return merged_lines
 

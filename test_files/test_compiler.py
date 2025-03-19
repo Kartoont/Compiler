@@ -84,7 +84,8 @@ def test_compiler_detects_errors(c_file):
 
     try:
         result = subprocess.run(
-            ["python", "-m", "src.main", "--input", c_file_relative, "--llvm_target", "output.ll"],
+            # ["python", "-m", "src.main", "--input", c_file_relative],
+            ["python", "-m", "src.main", "--input", c_file_relative, "--target_llvm", "output.ll"],
             cwd=ROOT_DIR,          # Voer uit in de rootdir
             capture_output=True,
             text=True,
@@ -102,6 +103,13 @@ def test_compiler_detects_errors(c_file):
                 return
             else:
                 pytest.fail(f"Compiler gaf een Python fout in {c_file}:\n{combined_output}")
+
+        if "Warning: No visit method for" in combined_output:
+            if is_expected_failure:
+                # Fout is verwacht
+                return
+            else:
+                pytest.fail(f"Compiler gaf een Warning in {c_file}:\n{combined_output}")
 
         # Als de exitcode niet 0 is, maar er geen traceback is, behandel dit als een fout
         if result.returncode != 0:

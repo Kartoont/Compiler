@@ -24,7 +24,7 @@ def main():
     input_file = args.input
 
 
-    input_stream = FileStream(input_file)
+    input_stream = FileStream(input_file, encoding='utf-8')
     lexer = GrammarLexer(input_stream)
     stream = CommonTokenStream(lexer)
     parser = GrammarParser(stream)
