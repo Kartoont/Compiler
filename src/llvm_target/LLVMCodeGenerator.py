@@ -32,6 +32,18 @@ class LLVMCodeGenerator:
 
         self._add_module_flags()
 
+        # stdio.h functions
+        self.printf = self.declare_printf()
+        self.scanf = self.declare_scanf()
+
+    def declare_printf(self):
+        printf_type = ir.FunctionType(ir.IntType(32), [ir.PointerType(ir.IntType(8))], var_arg=True)
+        return ir.Function(self.module, printf_type, name="printf")
+
+    def declare_scanf(self):
+        scanf_type = ir.FunctionType(ir.IntType(32), [ir.PointerType(ir.IntType(8))], var_arg=True)
+        return ir.Function(self.module, scanf_type, name="scanf")
+
     def _add_module_flags(self):
         """Add standard LLVM module flags metadata"""
         module = self.module
@@ -780,6 +792,35 @@ class LLVMCodeGenerator:
 
         # Default to i32 for unknown types
         return ir.IntType(32)
+
+    def visitScanfCall(self, node):
+        # Get format string
+        format_str = node.format_string.value
+        format_const = ir.GlobalVariable(self.module, ir.ArrayType(ir.IntType(8), len(format_str) + 1),
+                                         name="scanf_fmt")
+        format_const.initializer = ir.Constant(ir.ArrayType(ir.IntType(8), len(format_str) + 1),
+                                               bytearray(format_str.encode("utf8") + b"\00"))
+
+        # Load arguments
+        args = [self.builder.bitcast(format_const, ir.PointerType(ir.IntType(8)))]
+        args += [self.visit(arg) for arg in node.args]
+
+        return self.builder.call(self.scanf, args)
+
+    def visitPrintfCall(self, node):
+        # Get format string
+        format_str = node.format_string.value
+        format_const = ir.GlobalVariable(self.module, ir.ArrayType(ir.IntType(8), len(format_str) + 1),
+                                         name="printf_fmt")
+        format_const.initializer = ir.Constant(ir.ArrayType(ir.IntType(8), len(format_str) + 1),
+                                               bytearray(format_str.encode("utf8") + b"\00"))
+
+        # Load arguments
+        args = [self.builder.bitcast(format_const, ir.PointerType(ir.IntType(8)))]
+        args += [self.visit(arg) for arg in node.args]
+
+        return self.builder.call(self.printf, args)
+
 
     def _apply_optimizations(self):
         """Apply LLVM optimizations passes to the module"""
