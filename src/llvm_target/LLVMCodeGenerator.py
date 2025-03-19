@@ -326,7 +326,7 @@ class LLVMCodeGenerator:
         # Evaluate the expression
         expr_value = self.visit(node.literal)
 
-        # Chech if we need type conversion (e.g., 0 to nullptr)
+        # Check if we need type conversion (e.g., 0 to nullptr)
         if var_info['ptr'].type.pointee != expr_value.type:
             # Handle null pointer initialization (int 0 to pointer null)
             if (isinstance(var_info['ptr'].type.pointee, ir.PointerType) and
@@ -335,16 +335,20 @@ class LLVMCodeGenerator:
                     expr_value.constant == 0):
                 # Convert 0 to nullptr
                 expr_value = ir.Constant(var_info['ptr'].type.pointee, None)
-            # Hanlde boolean to integer conversion
+            # Handle boolean to integer conversion
             elif (isinstance(var_info['ptr'].type.pointee, ir.IntType) and var_info['ptr'].type.pointee.width == 32 and
-                    isinstance(expr_value.type, ir.IntType) and expr_value.type.width == 1):
+                  isinstance(expr_value.type, ir.IntType) and expr_value.type.width == 1):
                 # Convert boolean to integer
                 expr_value = self.builder.zext(expr_value, ir.IntType(32))
-            # Hanlde integer to pointer conversion
+            # Handle integer to pointer conversion
             elif isinstance(var_info['ptr'].type.pointee, ir.PointerType) and isinstance(expr_value.type, ir.IntType):
                 # Convert integer to pointer
                 expr_value = self.builder.inttoptr(expr_value, var_info['ptr'].type.pointee)
-
+            # Handle i8 to i32 conversion
+            elif (isinstance(var_info['ptr'].type.pointee, ir.IntType) and var_info['ptr'].type.pointee.width == 32 and
+                  isinstance(expr_value.type, ir.IntType) and expr_value.type.width == 8):
+                # Convert i8 to i32
+                expr_value = self.builder.zext(expr_value, ir.IntType(32))
 
         # Store the value in the variable
         store_instr = self.builder.store(expr_value, var_info['ptr'])
@@ -505,9 +509,15 @@ class LLVMCodeGenerator:
         else:
             # Regular integer addition/subtraction
             if node.value == '+':
-                return self.builder.add(left, right)
+                if isinstance(left.type, ir.FloatType) and isinstance(right.type, ir.FloatType):
+                    return self.builder.fadd(left, right)
+                else:
+                    return self.builder.add(left, right)
             elif node.value == '-':
-                return self.builder.sub(left, right)
+                if isinstance(left.type, ir.FloatType) and isinstance(right.type, ir.FloatType):
+                    return self.builder.fsub(left, right)
+                else:
+                    return self.builder.sub(left, right)
 
     def visit_MulDivNode(self, node):
         """Visit a MulDiv node"""
@@ -522,9 +532,15 @@ class LLVMCodeGenerator:
                 return ir.Constant(ir.IntType(32), 0)
 
         if node.value == '*':
-            return self.builder.mul(left, right)
+            if isinstance(left.type, ir.FloatType) and isinstance(right.type, ir.FloatType):
+                return self.builder.fmul(left, right)
+            else:
+                return self.builder.mul(left, right)
         elif node.value == '/':
-            return self.builder.sdiv(left, right)
+            if isinstance(left.type, ir.FloatType) and isinstance(right.type, ir.FloatType):
+                return self.builder.fdiv(left, right)
+            else:
+                return self.builder.sdiv(left, right)
 
     def visit_ShiftNode(self, node):
         """Visit a Shift node"""

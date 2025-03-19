@@ -1,25 +1,7 @@
 int main() {
-    int x = 4;
-    int y = 5;
-
-    int result = x + y;
-
-    const int* ptr = &x;
-    ptr++;
-    ptr--;
-
-    int is_x = (ptr == &x);
-    int is_y = (ptr == &y);
-    is_y = (&x != ptr);
-
-    float* ptr2 = 0;
-
-    ptr2 >= ptr;
-    ptr2 <= ptr;
-    ptr > &x;
-    ptr < 32;
-
-    int num_skip_elements = 4;
-
-    ptr = ptr + (4*num_skip_elements);
+    float x = 0.478984;
+    float y = 5489451.245847;
+    float f = 1654.0000;
+    float z = 0000.00000;
+    z = -565.21547;
 }
