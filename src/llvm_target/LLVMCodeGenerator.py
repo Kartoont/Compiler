@@ -326,11 +326,12 @@ class LLVMCodeGenerator:
         # Evaluate the expression
         expr_value = self.visit(node.literal)
 
-        # If we declare e.g. 'int x = *pointer;', then expr_value is a pointer (the result of '*pointer' returns i32*),
-        # but the variable's type is int (i32). We must do a load.
-        if (isinstance(var_info['ptr'].type.pointee, ir.IntType) and
-            isinstance(expr_value.type, ir.PointerType) and
-            isinstance(expr_value.type.pointee, ir.IntType)):
+        var_target_type = var_info['ptr'].type.pointee
+
+        # Zolang de variabele een 'gewone' int of i32 is,
+        # maar de expressie nog een pointerlaag naar i32 heeft,
+        # voeren we een load uit.
+        while (isinstance(var_target_type, ir.IntType) and isinstance(expr_value.type, ir.PointerType)):
             expr_value = self.builder.load(expr_value)
 
 
