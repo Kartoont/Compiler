@@ -123,36 +123,54 @@ class CSTtoASTTransformer(GrammarVisitor):
             raise Exception("Error: #include <stdio.h> is required for printf/scanf.")
 
     def visitPrintfCall(self, ctx: GrammarParser.PrintfCallContext):
-        # Check if stdio.h has been included
         self.check_stdio_included()
 
-        # Extract the argument list from the context
-        argument_list = []
-        for expr_ctx in ctx.argumentList().expr():
-            folded_expr = self.visit(expr_ctx)
-            if folded_expr.value in self.symbol_tables[self.current_function].constants:
-                symbol = self.symbol_tables[self.current_function].constants[folded_expr.value]
-                folded_expr = LiteralNode(symbol)
-            argument_list.append(folded_expr)
-        format_string = argument_list[0]
-        return PrintfNode(format_string, argument_list[1:])
+        # Haal alle argumenten op via visitArgumentList
+        arg_nodes = self.visitArgumentList(ctx.argumentList())
+
+        # De eerste is de format-string
+        format_string = arg_nodes[0]
+
+        # Als je wilt checken of die format_string eigenlijk wél een string is, kun je hier nog extra validaties doen.
+        # Voor nu nemen we aan dat de gebruiker "%d" of iets soortgelijks gebruikt.
+
+        # Vervang alleen als het een IdentifierNode is in constants (zoals je al deed)
+        # (idem voor de rest van de argumenten). Let op dat ArrayAccessNode nu gewoon
+        # géén `value`-attribut als string heeft, dus je vermijdt errors.
+        final_args = []
+        for n in arg_nodes[1:]:
+            if isinstance(n, IdentifierNode):
+                var_name = n.value
+                if var_name in self.symbol_tables[self.current_function].constants:
+                    cval = self.symbol_tables[self.current_function].constants[var_name]
+                    final_args.append(LiteralNode(cval))
+                else:
+                    final_args.append(n)
+            else:
+                # ArrayAccessNode, LiteralNode, etc.
+                final_args.append(n)
+
+        return PrintfNode(format_string, final_args)
 
     def visitScanfCall(self, ctx: GrammarParser.ScanfCallContext):
-        # Check if stdio.h has been included
         self.check_stdio_included()
+        arg_nodes = self.visitArgumentList(ctx.argumentList())
 
-        # Extract the argument list from the context
-        argument_list = []
-        for expr_ctx in ctx.argumentList().expr():
-            folded_expr = self.visit(expr_ctx)
-            folded_expr = self.visit(expr_ctx)
-            if folded_expr.value in self.symbol_tables[self.current_function].constants:
-                symbol = self.symbol_tables[self.current_function].constants[folded_expr.value]
-                folded_expr = LiteralNode(symbol)
-            argument_list.append(folded_expr)
+        format_string = arg_nodes[0]
 
-        format_string = argument_list[0]
-        return ScanfNode(format_string, argument_list[1:])
+        final_args = []
+        for n in arg_nodes[1:]:
+            if isinstance(n, IdentifierNode):
+                var_name = n.value
+                if var_name in self.symbol_tables[self.current_function].constants:
+                    cval = self.symbol_tables[self.current_function].constants[var_name]
+                    final_args.append(LiteralNode(cval))
+                else:
+                    final_args.append(n)
+            else:
+                final_args.append(n)
+
+        return ScanfNode(format_string, final_args)
 
     # ------------------------------------------------
     # Comments
@@ -1162,6 +1180,97 @@ class CSTtoASTTransformer(GrammarVisitor):
         # else error or fallback
         return CastNode(TypeNode(target_type), node)
 
+    def visitArgumentList(self, ctx: GrammarParser.ArgumentListContext):
+        """
+        Leest de argumentList:
+            expr (',' (expr | ID ('[' expr ']')*) )*
+        en geeft een Python-list van AST-knooppunten terug.
+        """
+        if ctx is None:
+            return []
+
+        children = ctx.getChildren()
+        args = []
+
+        # i is de teller over de parse-tree children.
+        i = 0
+        child_count = ctx.getChildCount()
+
+        # 1) De grammar zegt dat het eerste onderdeel een expr is.
+        first_expr_ctx = ctx.expr(0)  # expr(0) bestaat volgens de grammar altijd
+        first_node = self.visit(first_expr_ctx)
+        args.append(first_node)
+        i += 1  # We hebben in elk geval de eerste expr gezien
+
+        # 2) Verwerk nu alle komma's en het daarnávolgende (expr | ID('[' expr ']')*).
+        #    In de parse-tree zal je telkens een ',' -node zien, gevolgd door óf een expr-node, óf ID + bracket-syntax.
+        while i < child_count:
+            # We verwachten hier een ',' of iets anders; skip de komma's:
+            if ctx.getChild(i).getText() == ',':
+                i += 1  # komma overslaan
+                if i >= child_count:
+                    break
+
+                # Nu komt óf een expr, óf ID('[' expr ']')*
+                next_child = ctx.getChild(i)
+                # Check of dit een ExprContext is (dan is het 'expr'):
+                if isinstance(next_child, GrammarParser.ExprContext):
+                    node = self.visit(next_child)
+                    args.append(node)
+                    i += 1
+                else:
+                    # Anders is het (volgens de grammar) ID ('[' expr ']')*
+                    #  - dus 'ID [ expr ] [ expr ] ...'
+                    #  - bouw een ArrayAccessNode (of error als geen array is)
+                    # 1) Haal de ID op
+                    var_name = next_child.getText()  # bijv. 'a'
+                    i += 1
+
+                    # 2) Check in de symbol table wat voor type dit is, b.v. 'int[10]', 'float[2][3]', of gewoon 'int'.
+                    st = self.symbol_tables[self.current_function]
+                    if not st.is_defined(var_name):
+                        line = next_child.symbol.line
+                        pos = next_child.symbol.column
+                        print(f"[ Error ] line {line}, position {pos}: use of undefined variable '{var_name}'")
+                        raise Exception("Undefined variable")
+
+                    var_type = st.symbols[var_name]
+                    base_type, declared_dims = parse_array_type(var_type)
+
+                    # 3) Verzamel de index‐expressies in array_indices
+                    array_indices = []
+                    # Zolang de volgende tokens '[' expr ']' vormen, parse je de index
+                    while i < child_count and ctx.getChild(i).getText() == '[':
+                        # pak het expr‐child
+                        index_expr_ctx = ctx.getChild(i + 1)
+                        index_node = self.visit(index_expr_ctx)  # kan bv. int-literal of identifier zijn
+                        array_indices.append(index_node)
+                        # skip '[' expr ']'
+                        i += 3
+
+                    # 4) Check of het aantal gevraagde indexen <= aantal gedeclareerde dims
+                    if len(array_indices) > len(declared_dims):
+                        print(f"[ Error ]: Too many indexes on variable '{var_name}' which has type '{var_type}'.")
+                        raise Exception("Array dimension mismatch")
+                    if len(declared_dims) == 0:
+                        print(f"[ Error ]: Variable '{var_name}' is not an array, cannot do a[...].")
+                        raise Exception("Not an array")
+
+                    # Bouw de ArrayAccessNode.
+                    # Let op: als je meerdere brackets hebt (a[2][3]),
+                    # kun je dit ofwel geneste ArrayAccessNodes maken, of in één node opslaan.
+                    # Stel dat je in je AST al gebruik maakt van 'ArrayAccessNode(identifier, [idx1, idx2])':
+                    arr_node = ArrayAccessNode(IdentifierNode(var_name), array_indices)
+
+                    # Eventueel extra checks doen of bijv. de types van indexen int zijn.
+                    # ...
+
+                    args.append(arr_node)
+            else:
+                i += 1
+
+        return args
+
 
 def decode_char_literal(c_str: str) -> str:
     """
@@ -1298,3 +1407,5 @@ def check_array_initializer(
                 raise Exception("Array dimension mismatch")
 
             check_array_initializer(child, base_type, sub_dims, transformer, line, pos)
+
+

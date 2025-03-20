@@ -757,20 +757,28 @@ class LLVMCodeGenerator:
         return self.builder.load(var_info['ptr'])
 
     def visit_ArrayAccessNode(self, node):
-        """Visit an array access node (e.g. array[index])"""
-        # get the array info
+        """
+        Bezoek een ArrayAccessNode, bv. a[0], a[i], of a[x][y].
+        node.identifier is de IdentifierNode met de naam van het array.
+        node.indices is een lijst met index-expressies (LiteralNode, IdentifierNode, etc.).
+        """
         array_name = node.identifier.value
         array_info = self.variables.get(array_name)
 
         if not array_info:
-            print(f"Error: Array '{array_name}' is not declared.")
+            print(f"Error: Array '{array_name}' is niet gedeclareerd.")
             return None
 
-        # get the index value
-        index_value = self.visit(node.index)
+        # Verwerk alle indexnodes in een Python-lijst van LLVM-waarden
+        index_values = []
+        for idx_node in node.indices:
+            idx_val = self.visit(idx_node)  # Kan int-literal, variabele, etc. zijn
+            index_values.append(idx_val)
 
-        # create a pointer to the element
-        element_ptr = self.get_array_element_ptr(array_info['ptr'], index_value)
+        # Maak een pointer naar het specifieke element in het array
+        element_ptr = self.get_array_element_ptr(array_info['ptr'], index_values)
+
+        # Laad de waarde uit dat element
         return self.builder.load(element_ptr)
 
     def generate_pointer_arithmetic(self, ptr_value, offset, operation):
@@ -1067,3 +1075,15 @@ class LLVMCodeGenerator:
                 # Verwijder/of vervang speciale tekens zoals aanhalingstekens
                 escaped_line = line.replace('"', '\\"')
                 self.builder.comment(escaped_line)
+
+    def get_array_element_ptr(self, array_ptr, index_values):
+        """
+        Hulpfunctie om een pointer te krijgen naar een bepaald element in een array
+        van (eventueel) meerdere dimensies. index_values is een lijst met LLVM-waarden.
+        """
+        zero = ir.Constant(ir.IntType(32), 0)
+        # Voor 1D array: [0, i]
+        # Voor 2D array: [0, i, j]
+        # enz.
+        indices_for_gep = [zero] + index_values
+        return self.builder.gep(array_ptr, indices_for_gep)
