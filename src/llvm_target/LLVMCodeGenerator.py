@@ -921,11 +921,13 @@ class LLVMCodeGenerator:
 
         return llvm_type
 
-    def visit_ScanfCall(self, node):
+    def visit_ScanfNode(self, node):
         # Get format string
         format_str = node.format_string.value
+        format_name = f"scanf_fmt_{self.name_counter}"
+        self.name_counter += 1
         format_const = ir.GlobalVariable(self.module, ir.ArrayType(ir.IntType(8), len(format_str) + 1),
-                                         name="scanf_fmt")
+                                         name=format_name)
         format_const.initializer = ir.Constant(ir.ArrayType(ir.IntType(8), len(format_str) + 1),
                                                bytearray(format_str.encode("utf8") + b"\00"))
 
@@ -933,13 +935,16 @@ class LLVMCodeGenerator:
         args = [self.builder.bitcast(format_const, ir.PointerType(ir.IntType(8)))]
         args += [self.visit(arg) for arg in node.args]
 
+        # Call scanf
         return self.builder.call(self.scanf, args)
 
     def visit_PrintfNode(self, node):
         # Get format string
         format_str = node.format_string.value
+        format_name = f"printf_fmt_{self.name_counter}"
+        self.name_counter += 1
         format_const = ir.GlobalVariable(self.module, ir.ArrayType(ir.IntType(8), len(format_str) + 1),
-                                         name="printf_fmt")
+                                         name=format_name)
         format_const.initializer = ir.Constant(ir.ArrayType(ir.IntType(8), len(format_str) + 1),
                                                bytearray(format_str.encode("utf8") + b"\00"))
 
@@ -947,6 +952,7 @@ class LLVMCodeGenerator:
         args = [self.builder.bitcast(format_const, ir.PointerType(ir.IntType(8)))]
         args += [self.visit(arg) for arg in node.args]
 
+        # Call printf
         return self.builder.call(self.printf, args)
 
     def _apply_optimizations(self):

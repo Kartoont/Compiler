@@ -338,16 +338,21 @@ class PrintfNode(TreeNode):
         super().__init__()
         self.value = "printf"
         self.format_string = self.append_child(format_string)
+        self.args = []
         for arg in arguments:
             self.append_child(arg)
+            self.args.append(arg)
 
 class ScanfNode(TreeNode):
     def __init__(self, format_string: LiteralNode, arguments: List[TreeNode]):
         super().__init__()
         self.value = "scanf"
         self.format_string = self.append_child(format_string)
+        self.args = []
         for arg in arguments:
             self.append_child(arg)
+            self.args.append(arg)
+
 
 class ArgumentNode(TreeNode):
     def __init__(self, expression: TreeNode):
