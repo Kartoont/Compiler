@@ -762,15 +762,51 @@ class LLVMCodeGenerator:
         return expr_value
 
     def visit_ArrayNode(self, node):
-        """Visit and Array node"""
-        var_name = node.parent_node.declaration.identifier.value
-        var_info = self.variables.get(var_name)
+        """
+        Verwerk een (genest) array-init. Maakt een LLVM-Constant array van alle elementen.
+        child_nodes in node kunnen Expr of ArrayNode zijn (voor geneste initializers).
+        """
+        # Bouw een lijst van LLVM-Constant-elementen
+        element_constants = []
+        for child in node.child_nodes:
+            if type(child).__name__ == 'ArrayNode':
+                # Recursief: sub-array (genest)
+                sub_const = self.visit_ArrayNode(child)
+                element_constants.append(sub_const)
+            else:
+                # Normale expressie (LiteralNode, etc.), bezoek die en verwacht een constant
+                val = self.visit(child)
+                element_constants.append(val)
 
-        if not var_info:
-            print(f"Error: Array '{var_name}' is not declared.")
-            return None
+        # Als er geen child_nodes zijn, return i32 0 of iets dergelijks
+        if not element_constants:
+            return ir.Constant(ir.IntType(32), 0)
 
-        return self.builder.load(var_info['ptr'])
+        # Bepaal de basistype en ga na of het sub-arrays zijn of scalars
+        first = element_constants[0]
+
+        # Als de eerste al een arraytype is, dan is het een genest array
+        if isinstance(first, ir.Constant) and isinstance(first.type, ir.ArrayType):
+            # Neem het type van de sub-array
+            sub_array_type = first.type
+            # Check dat alle sub-arrays compatibel zijn
+            for c in element_constants:
+                if not isinstance(c, ir.Constant) or c.type != sub_array_type:
+                    print("[Error] Inconsistente sub-arraytypen in geneste initializer.")
+                    return None
+            # Bouw het nieuwe arraytype uit de sub-arrays
+            arr_type = ir.ArrayType(sub_array_type, len(element_constants))
+            return ir.Constant(arr_type, element_constants)
+        else:
+            # Anders gaan we ervan uit dat het scalars zijn van dezelfde LLVM-type
+            base_type = first.type
+            for c in element_constants:
+                if c.type != base_type:
+                    # Eenvoudige cast of error
+                    print("[Error] Inconsistente typen in array-initializer.")
+                    return None
+            arr_type = ir.ArrayType(base_type, len(element_constants))
+            return ir.Constant(arr_type, element_constants)
 
     def visit_ArrayAccessNode(self, node):
         """

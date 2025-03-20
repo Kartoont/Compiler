@@ -1,12 +1,8 @@
 #include <stdio.h>
+
 int main() {
-    int a[5];
+    int a[2][3] = {{1, 2, 3}, {4, 5, 6}};
 
-    printf("Geef 5 getallen in: ");
-    scanf("%d %d %d %d %d", &a[0], &a[1], &a[2], &a[3], &a[4]);
-
-    printf("De getallen zijn: \n");
-
-    printf("%d %d %d %d %d\n", a[0], a[1], a[2], a[3], a[4]);
-
+    scanf("%d", &a[0][0]);
+    printf("%d\n", a[0][0]);
 }
