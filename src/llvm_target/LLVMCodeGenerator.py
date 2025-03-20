@@ -157,8 +157,8 @@ class LLVMCodeGenerator:
             if isinstance(child, IncludeNode):
                 continue
 
-            # Add source code as comments
-            if hasattr(child, 'source_text'):
+            # Verwerk geen 'source_text' voor CommentNodes
+            if hasattr(child, 'source_text') and not isinstance(child, CommentNode):
                 self.add_source_comment(child.source_text)
             self.visit(child)
 
