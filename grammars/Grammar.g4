@@ -42,7 +42,7 @@ expr
     | ('+' | '-' | '!' | '~' ) expr                # Unary
     | '(' expr ')'                                 # Parens
     | '(' type ')' expr                            # Cast
-    | '&' ID                                       # AddressOf
+    | '&' (ID ('[' expr ']')*)                     # AddressOf
     | STAR(STAR)* ID                                     # DerefenceOf
     | literal                                      # LiteralSupport
     | ID                                           # Identifier

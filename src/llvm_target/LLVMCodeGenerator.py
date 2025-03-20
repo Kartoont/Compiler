@@ -170,11 +170,28 @@ class LLVMCodeGenerator:
 
     def visit_AddressOfNode(self, node):
         """Visit an AddressOf node (&variable)"""
-        # The child should be a variable reference (identifier)
         child = node.child_nodes[0]
 
-        # If it's a variable identifier
-        if hasattr(child, 'value'):
+        # Als het een ArrayAccessNode is, bepaal het adres van dat specifieke element
+        if type(child).__name__ == "ArrayAccessNode":
+            array_name = child.identifier.value
+            array_info = self.variables.get(array_name)
+            if not array_info:
+                print(f"Error: Variable '{array_name}' is not declared.")
+                return None
+
+            # Haal alle index-waarden op
+            index_values = []
+            for idx_node in child.indices:
+                idx_val = self.visit(idx_node)
+                index_values.append(idx_val)
+
+            # Vraag de pointer op naar het specifieke element (geen load!)
+            element_ptr = self.get_array_element_ptr(array_info['ptr'], index_values)
+            return element_ptr
+
+        # Zo niet, als het een eenvoudige IdentifierNode is:
+        elif hasattr(child, 'value'):
             var_name = child.value
             var_info = self.variables.get(var_name)
 
@@ -182,13 +199,12 @@ class LLVMCodeGenerator:
                 print(f"Error: Variable '{var_name}' is not declared.")
                 return None
 
-            # Return the pointer to the variable (its address)
+            # Return de pointer (adres) van de variabele zelf
             return var_info['ptr']
         else:
-            # Handle more complex expressions by visiting the child
-            # This might require creating a temporary variable first
+            # Handle complex expressions anders
             result = self.visit(child)
-            print(f"Warning: Taking address of non-variable expression")
+            print("Warning: Taking address of non-variable expression")
             return result
 
     def visit_DereferenceOfNode(self, node):
@@ -1077,13 +1093,6 @@ class LLVMCodeGenerator:
                 self.builder.comment(escaped_line)
 
     def get_array_element_ptr(self, array_ptr, index_values):
-        """
-        Hulpfunctie om een pointer te krijgen naar een bepaald element in een array
-        van (eventueel) meerdere dimensies. index_values is een lijst met LLVM-waarden.
-        """
         zero = ir.Constant(ir.IntType(32), 0)
-        # Voor 1D array: [0, i]
-        # Voor 2D array: [0, i, j]
-        # enz.
         indices_for_gep = [zero] + index_values
         return self.builder.gep(array_ptr, indices_for_gep)

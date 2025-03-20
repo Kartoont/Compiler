@@ -160,6 +160,7 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         final_args = []
         for n in arg_nodes[1:]:
+            # Als het een IdentifierNode is, checken we of deze een constant is
             if isinstance(n, IdentifierNode):
                 var_name = n.value
                 if var_name in self.symbol_tables[self.current_function].constants:
@@ -168,6 +169,7 @@ class CSTtoASTTransformer(GrammarVisitor):
                 else:
                     final_args.append(n)
             else:
+                # Dit geldt ook voor ArrayAccessNode, LiteralNode, etc.
                 final_args.append(n)
 
         return ScanfNode(format_string, final_args)
@@ -313,8 +315,55 @@ class CSTtoASTTransformer(GrammarVisitor):
     # ------------------------------------------------
 
     def visitAddressOf(self, ctx: GrammarParser.AddressOfContext):
-        var_node = IdentifierNode(ctx.ID().getText())
-        return AddressOfNode(var_node)
+        """
+        Herkent &a of &a[0], &a[i], etc.
+        Bouwt een AddressOfNode met eventueel een onderliggend ArrayAccessNode.
+        """
+        line = ctx.start.line
+        pos = ctx.start.column
+
+        var_name = ctx.ID().getText()
+        st = self.symbol_tables[self.current_function]
+        if not st.is_defined(var_name):
+            print(f'[ Error ] line {line}, position {pos}: use of undefined variable \"{var_name}\"')
+            raise Exception('Undefined variable')
+
+        var_type = st.symbols[var_name]
+        base_type, declared_dims = parse_array_type(var_type)
+
+        # Verwerk alle optionele bracketexpressies: [ expr ] [ expr ] ...
+        array_indices = []
+        # We weten niet precies welke child-indices de '[' zijn, dus we doorlopen getChildren()
+        # (of we tellen in een lus). Hier is één manier:
+        child_count = ctx.getChildCount()
+        i = 2  # 0 = '&', 1 = ID, dus start bij 2
+        while i < child_count:
+            if ctx.getChild(i).getText() == '[':
+                index_expr_ctx = ctx.getChild(i + 1)
+                idx_node = self.visit(index_expr_ctx)
+                array_indices.append(idx_node)
+                i += 3  # sla '[' expr ']' over
+            else:
+                i += 1
+
+        # Check of we indices hebben
+        if len(array_indices) == 0:
+            # Gewoon &a
+            return AddressOfNode(IdentifierNode(var_name))
+        else:
+            # &a[...]
+            if len(array_indices) > len(declared_dims):
+                print(f'[ Error ] line {line}, position {pos}: too many indexes for array \"{var_name}\".')
+                raise Exception('Array dimension mismatch')
+
+            # Eventueel vereisen dat je exact evenveel indexen als dims hebt
+            if len(array_indices) < len(declared_dims):
+                print(f'[ Error ] line {line}, position {pos}: not enough indexes for array \"{var_name}\".')
+                raise Exception('Partial indexing not allowed')
+
+            # Bouw een ArrayAccessNode voor a[i][j]...
+            arr_node = ArrayAccessNode(IdentifierNode(var_name), array_indices)
+            return AddressOfNode(arr_node)
 
     def visitDerefenceOf(self, ctx: GrammarParser.DerefenceOfContext):
         var_node = IdentifierNode(ctx.ID().getText())
@@ -1189,44 +1238,37 @@ class CSTtoASTTransformer(GrammarVisitor):
         if ctx is None:
             return []
 
-        children = ctx.getChildren()
         args = []
-
-        # i is de teller over de parse-tree children.
-        i = 0
+        children = ctx.getChildren()
         child_count = ctx.getChildCount()
+        i = 0
 
-        # 1) De grammar zegt dat het eerste onderdeel een expr is.
+        # 1) De grammar zegt dat het eerste onderdeel een expr is (bv. de format-string in printf).
         first_expr_ctx = ctx.expr(0)  # expr(0) bestaat volgens de grammar altijd
         first_node = self.visit(first_expr_ctx)
         args.append(first_node)
-        i += 1  # We hebben in elk geval de eerste expr gezien
+        i += 1
 
-        # 2) Verwerk nu alle komma's en het daarnávolgende (expr | ID('[' expr ']')*).
-        #    In de parse-tree zal je telkens een ',' -node zien, gevolgd door óf een expr-node, óf ID + bracket-syntax.
+        # 2) Nu alle extra argumenten (expr of ID[...]...).
         while i < child_count:
-            # We verwachten hier een ',' of iets anders; skip de komma's:
             if ctx.getChild(i).getText() == ',':
-                i += 1  # komma overslaan
+                i += 1  # sla de komma over
                 if i >= child_count:
                     break
 
-                # Nu komt óf een expr, óf ID('[' expr ']')*
                 next_child = ctx.getChild(i)
-                # Check of dit een ExprContext is (dan is het 'expr'):
                 if isinstance(next_child, GrammarParser.ExprContext):
+                    # Dit is een gewone expr (bijv. a + b, of b)
                     node = self.visit(next_child)
                     args.append(node)
                     i += 1
+
                 else:
-                    # Anders is het (volgens de grammar) ID ('[' expr ']')*
-                    #  - dus 'ID [ expr ] [ expr ] ...'
-                    #  - bouw een ArrayAccessNode (of error als geen array is)
-                    # 1) Haal de ID op
-                    var_name = next_child.getText()  # bijv. 'a'
+                    # Hier hebben we: ID ('[' expr ']')*
+                    var_name = next_child.getText()
                     i += 1
 
-                    # 2) Check in de symbol table wat voor type dit is, b.v. 'int[10]', 'float[2][3]', of gewoon 'int'.
+                    # Check of deze ID gedefinieerd is
                     st = self.symbol_tables[self.current_function]
                     if not st.is_defined(var_name):
                         line = next_child.symbol.line
@@ -1234,36 +1276,68 @@ class CSTtoASTTransformer(GrammarVisitor):
                         print(f"[ Error ] line {line}, position {pos}: use of undefined variable '{var_name}'")
                         raise Exception("Undefined variable")
 
+                    # Haal het type op (bijv. 'int[10][5]')
                     var_type = st.symbols[var_name]
                     base_type, declared_dims = parse_array_type(var_type)
 
-                    # 3) Verzamel de index‐expressies in array_indices
-                    array_indices = []
-                    # Zolang de volgende tokens '[' expr ']' vormen, parse je de index
-                    while i < child_count and ctx.getChild(i).getText() == '[':
-                        # pak het expr‐child
-                        index_expr_ctx = ctx.getChild(i + 1)
-                        index_node = self.visit(index_expr_ctx)  # kan bv. int-literal of identifier zijn
-                        array_indices.append(index_node)
-                        # skip '[' expr ']'
-                        i += 3
-
-                    # 4) Check of het aantal gevraagde indexen <= aantal gedeclareerde dims
-                    if len(array_indices) > len(declared_dims):
-                        print(f"[ Error ]: Too many indexes on variable '{var_name}' which has type '{var_type}'.")
-                        raise Exception("Array dimension mismatch")
                     if len(declared_dims) == 0:
-                        print(f"[ Error ]: Variable '{var_name}' is not an array, cannot do a[...].")
+                        # Gebruiker doet a[0], maar 'a' is geen array
+                        line = next_child.symbol.line
+                        pos = next_child.symbol.column
+                        print(f"[ Error ] line {line}, position {pos}: '{var_name}' is not an array, cannot do a[...].")
                         raise Exception("Not an array")
 
-                    # Bouw de ArrayAccessNode.
-                    # Let op: als je meerdere brackets hebt (a[2][3]),
-                    # kun je dit ofwel geneste ArrayAccessNodes maken, of in één node opslaan.
-                    # Stel dat je in je AST al gebruik maakt van 'ArrayAccessNode(identifier, [idx1, idx2])':
+                    # Verzamel alle indexexpressies
+                    array_indices = []
+                    while i < child_count and ctx.getChild(i).getText() == '[':
+                        index_expr_ctx = ctx.getChild(i + 1)
+                        idx_node = self.visit(index_expr_ctx)
+                        array_indices.append(idx_node)
+                        # Sla '[' expr ']' over
+                        i += 3
+
+                    # **Aantal** indexen checken
+                    if len(array_indices) > len(declared_dims):
+                        # Gebruiker doet a[0][0][0] maar array is slechts 2D
+                        line = next_child.symbol.line
+                        pos = next_child.symbol.column
+                        print(f"[ Error ] line {line}, position {pos}: "
+                              f"Too many indexes for '{var_name}' which has type '{var_type}'.")
+                        raise Exception("Array dimension mismatch")
+
+                    # Als je precies evenveel indexen als dimensies wilt (zoals C bij scalair gebruik):
+                    if len(array_indices) < len(declared_dims):
+                        # Gebruiker geeft minder indexen dan er dims zijn
+                        # (in C betekent dit vaak pointer naar de “subarray,” maar als je dit wilt verbieden):
+                        line = next_child.symbol.line
+                        pos = next_child.symbol.column
+                        print(f"[ Error ] line {line}, position {pos}: "
+                              f"Not enough indexes for '{var_name}', expected {len(declared_dims)}.")
+                        raise Exception("Partial indexing not allowed")
+
+                    # **Out-of-bounds** check (optioneel, alleen als index literal is)
+                    for dim_i, idx_node in enumerate(array_indices):
+                        dim_size = declared_dims[dim_i]  # Bijv. 10 als 'int[10]'
+                        # Als de dimension onbepaald is (bv. 0 of dynamisch) kun je hier skippen
+                        if dim_size <= 0:
+                            continue
+
+                        # Als de index een LiteralNode is, kunnen we compile-time checken
+                        if isinstance(idx_node, LiteralNode) and isinstance(idx_node.value, int):
+                            if idx_node.value < 0 or idx_node.value >= dim_size:
+                                line = next_child.symbol.line
+                                pos = next_child.symbol.column
+                                print(f"[ Error ] line {line}, pos {pos}: index {idx_node.value} "
+                                      f"out of bounds [0..{dim_size - 1}] for array '{var_name}'.")
+                                raise Exception("Array index out of range")
+
+                    # Bouw de ArrayAccessNode
                     arr_node = ArrayAccessNode(IdentifierNode(var_name), array_indices)
 
-                    # Eventueel extra checks doen of bijv. de types van indexen int zijn.
-                    # ...
+                    # Als je wilt (optioneel), kun je de resulterende ArrayAccessNode
+                    # nog door extra checks jagen of casten.
+                    # args.append(check_array_initializer(...)) -> zou niet kloppen, want dat is
+                    # bedoeld voor initializer-braces. Hier is het gewoon runtime-gebruik.
 
                     args.append(arr_node)
             else:
