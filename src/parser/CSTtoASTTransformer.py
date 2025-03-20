@@ -100,7 +100,14 @@ class CSTtoASTTransformer(GrammarVisitor):
             node.source_text = statement_ctx.getText()
             statements.append(node)
 
+        if ctx.ret:
+            ret_node = self.visit(ctx.ret())
+            statements.append(ret_node)
+
         return statements
+
+    def visitRet(self, ctx:GrammarParser.RetContext):
+        return ReturnNode(self.visit(ctx.expr()))
 
     #-------------------------------------------------
     #Includes

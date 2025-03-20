@@ -31,7 +31,8 @@ Note: while running the test, only the last test will be rendered to the ast and
 
 In case you want to see the ast / symbol table of a specific test file:
 Copy/paste the c code in test.c and run the following command:
-```python -m src.main --input test.c --render_ast ast_output.dot --render_symb symb_output.dot```
+```python -m src.main --input test.c --render_ast ast_output.dot --render_symb symb_output.dot``` 
+
 Or you could run any file inside the parser_tests directory, for example:
 ```python -m src.main --input parser_tests/additional_tests/test_file_0.c --render_ast ast_output.dot --render_symb symb_output.dot```
 
@@ -39,5 +40,7 @@ If you want to check the output of some test file with printf or callf, you can 
 The command is dependent on the system, but Clang is recommended.
 Alternativally you can use lli.
 
+
+Note: SymbolTable works fine now, but will need change when working with different scopes.
 
 Done by: Mathis De Herdt, Yarne De Block, Toon Mennes

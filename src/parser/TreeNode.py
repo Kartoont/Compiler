@@ -394,6 +394,9 @@ class ArrayAccessNode(TreeNode):
             self.indices.append(self.append_child(idx_expr))
         self.value = "ArrayAccess"
 
-
-
+class ReturnNode(TreeNode):
+    def __init__(self, expression: TreeNode):
+        super().__init__()
+        self.expression = self.append_child(expression)
+        self.value = "return"
 

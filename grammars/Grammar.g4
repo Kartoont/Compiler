@@ -5,7 +5,7 @@ start : includes? mainFunction EOF;
 includes
     : '#include' '<' 'stdio.h' '>' ;
 
-mainFunction : 'int' 'main' '(' ')' '{' statement* '}' ;
+mainFunction : 'int' 'main' '(' ')' '{' statement* (ret)? '}' ;
 
 statement
     : definition ';' inlineComment?
@@ -15,6 +15,8 @@ statement
     | functionCall ';' inlineComment?
     | standaloneComment
     ;
+
+ret : 'return' expr ';' inlineComment?;
 
 standaloneComment : SINGLE_LINE_COMMENT | BLOCK_COMMENT;
 

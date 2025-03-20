@@ -9,30 +9,37 @@ declare i32 @"scanf"(i8* %".1", ...)
 define dso_local i32 @"main"() noinline nounwind optnone uwtable
 {
 entry:
-  ; inta[2][3]={{1,2,3},{4,5,6}};
-  %".3" = alloca [2 x [3 x i32]], align 4
-  %".4" = alloca [2 x [3 x i32]]
-  store [2 x [3 x i32]] [[3 x i32] [i32 1, i32 2, i32 3], [3 x i32] [i32 4, i32 5, i32 6]], [2 x [3 x i32]]* %".4"
-  %".6" = bitcast [2 x [3 x i32]]* %".3" to i8*
-  %".7" = bitcast [2 x [3 x i32]]* %".4" to i8*
-  call void @"llvm.memcpy.p0i8.p0i8.i64"(i8* %".6", i8* %".7", i64 24, i1 1)
-  store [2 x [3 x i32]] [[3 x i32] [i32 1, i32 2, i32 3], [3 x i32] [i32 4, i32 5, i32 6]], [2 x [3 x i32]]* %".3", align 4
-  ; scanf(\"%d\",&a[0][0]);
-  %".11" = bitcast [3 x i8]* @"scanf_fmt_0" to i8*
-  %".12" = getelementptr [2 x [3 x i32]], [2 x [3 x i32]]* %".3", i32 0, i32 0, i32 0
-  %".13" = call i32 (i8*, ...) @"scanf"(i8* %".11", i32* %".12")
-  ; printf(\"%d\n\",a[0][0]);
-  %".15" = bitcast [5 x i8]* @"printf_fmt_1" to i8*
-  %".16" = getelementptr [2 x [3 x i32]], [2 x [3 x i32]]* %".3", i32 0, i32 0, i32 0
-  %".17" = load i32, i32* %".16"
-  %".18" = call i32 (i8*, ...) @"printf"(i8* %".15", i32 %".17")
+  ; intarr[3]={10,20,30};
+  %".3" = alloca [3 x i32], align 4
+  %".4" = alloca [3 x i32]
+  store [3 x i32] [i32 10, i32 20, i32 30], [3 x i32]* %".4"
+  %".6" = bitcast [3 x i32]* %".3" to i8*
+  %".7" = bitcast [3 x i32]* %".4" to i8*
+  call void @"llvm.memcpy.p0i8.p0i8.i64"(i8* %".6", i8* %".7", i64 12, i1 1)
+  store [3 x i32] [i32 10, i32 20, i32 30], [3 x i32]* %".3", align 4
+  ; printf(\"Value at index 0: %d\n\",arr[0]);
+  %".11" = bitcast [23 x i8]* @"printf_fmt_0" to i8*
+  %".12" = getelementptr [3 x i32], [3 x i32]* %".3", i32 0, i32 0
+  %".13" = load i32, i32* %".12"
+  %".14" = call i32 (i8*, ...) @"printf"(i8* %".11", i32 %".13")
+  ; printf(\"Value at index 1: %d\n\",arr[1]);
+  %".16" = bitcast [23 x i8]* @"printf_fmt_1" to i8*
+  %".17" = getelementptr [3 x i32], [3 x i32]* %".3", i32 0, i32 1
+  %".18" = load i32, i32* %".17"
+  %".19" = call i32 (i8*, ...) @"printf"(i8* %".16", i32 %".18")
+  ; printf(\"Value at index 2: %d\n\",arr[2]);
+  %".21" = bitcast [23 x i8]* @"printf_fmt_2" to i8*
+  %".22" = getelementptr [3 x i32], [3 x i32]* %".3", i32 0, i32 2
+  %".23" = load i32, i32* %".22"
+  %".24" = call i32 (i8*, ...) @"printf"(i8* %".21", i32 %".23")
   ret i32 0
 }
 
 declare void @"llvm.memcpy.p0i8.p0i8.i64"(i8* %".1", i8* %".2", i64 %".3", i1 %".4")
 
-@"scanf_fmt_0" = global [3 x i8] c"%d\00"
-@"printf_fmt_1" = global [5 x i8] c"%d\5cn\00"
+@"printf_fmt_0" = global [23 x i8] c"Value at index 0: %d\5cn\00"
+@"printf_fmt_1" = global [23 x i8] c"Value at index 1: %d\5cn\00"
+@"printf_fmt_2" = global [23 x i8] c"Value at index 2: %d\5cn\00"
 !llvm.module.flags = !{ !0, !1, !2, !3, !4 }
 !llvm.ident = !{ !5 }
 !0 = !{ i32 1, !"wchar_size", i32 4 }
