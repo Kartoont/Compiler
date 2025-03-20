@@ -6,7 +6,7 @@ import os
 import re
 
 from src.parser.CSTtoASTTransformer import parse_array_type
-from src.parser.TreeNode import IncludeNode
+from src.parser.TreeNode import IncludeNode, CommentNode
 
 
 class LLVMCodeGenerator:
@@ -22,10 +22,10 @@ class LLVMCodeGenerator:
         self.module.data_layout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-f80:128-n8:16:32:64-S128"
 
         # Get target data from the module
-        self.target_data = llvm.create_target_data(self.module.data_layout)
+        self.target_data : llvm.TargetData = llvm.create_target_data(self.module.data_layout)
 
         # Create builder (will be set in function contexts)
-        self.builder = None
+        self.builder: ir.IRBuilder = None
 
         # Symbol table for variables and functions
         self.variables = {}
@@ -94,7 +94,7 @@ class LLVMCodeGenerator:
         llvm_code = str(self.module)
 
         # after processing for comments
-        llvm_code = self.process_comments(llvm_code)
+        # llvm_code = self.process_comments(llvm_code)
 
         self._apply_optimizations()
 
@@ -857,24 +857,15 @@ class LLVMCodeGenerator:
         # Default to i8* (void*) if neither is a pointer
         return ir.PointerType(ir.IntType(8))
 
-    def visit_CommentNode(self, node):
-        """Behandel een commentaar-node en plaats de commentaar op de juiste plek."""
-        comment_text = node.text if hasattr(node, 'text') else ""
-        # Maak een inline ASM aan met enkel een commentaar.
-        # llvmlite ondersteunt geen echte inline commentaar, dus we gebruiken inline ASM zonder effect.
-        asm_str = f"; {comment_text}"  # Plaats commentaar in LLVM IR-stijl
-        if self.builder is not None:
-            inline_asm = ir.InlineAsm(
-                ir.FunctionType(ir.VoidType(), []),
-                asm_str, "",
-                side_effect=True
-            )
-            self.builder.call(inline_asm, [])
-        else:
-            # Als er geen builder is (bijv. buiten een functie),
-            # voeg de commentaar toe aan self.comments voor later gebruik.
-            self.comments.append(asm_str)
-        return None
+    def visit_CommentNode(self, node : CommentNode):
+        """Behandel een commentaar-node en plaats de commentaar als inline assembly."""
+        # Splits de commentaar op in regels
+        lines = node.text.split('\n')
+        for line in lines:
+            line = line.strip()
+            if line:
+                self.builder.comment(line)
+
 
     def get_array_element_ptr(self, array_ptr, index):
         """Helper method to get the pointer to an array element"""
@@ -1068,17 +1059,11 @@ class LLVMCodeGenerator:
         return depth
 
     def add_source_comment(self, source_text):
-        """Add original C source code as a comment int the LLVM IR"""
+        """Voeg de oorspronkelijke C-broncode toe als opmerkingen in de LLVM IR."""
         if source_text:
-            # Escape any double quotes in the source text
-            escaped_text = source_text.replace('"', '\\"')
-            # Use inline assembly to insert a comment
-            self.builder.call(
-                ir.InlineAsm(
-                    ir.FunctionType(ir.VoidType(), [], False),
-                    f"; {escaped_text}",
-                    "",
-                    True,
-                ),
-                []
-            )
+            # Splits het in afzonderlijke regels
+            lines = source_text.split('\n')
+            for line in lines:
+                # Verwijder/of vervang speciale tekens zoals aanhalingstekens
+                escaped_line = line.replace('"', '\\"')
+                self.builder.comment(escaped_line)
