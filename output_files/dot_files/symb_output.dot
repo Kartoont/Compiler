@@ -1,0 +1,7 @@
+digraph SymbolTable {
+node [shape=record];
+symboltable [label="Symbol Table", style=filled, fillcolor=lightgray];
+symboltable [label="main", style=filled, fillcolor=lightblue];
+node0 [label="{a | Type: int[2][3]}", style=filled, fillcolor=white];
+symboltable -> node0;
+}
