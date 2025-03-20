@@ -100,7 +100,6 @@ class CSTtoASTTransformer(GrammarVisitor):
             node.source_text = statement_ctx.getText()
             statements.append(node)
 
-
         return statements
 
     #-------------------------------------------------
@@ -377,7 +376,6 @@ class CSTtoASTTransformer(GrammarVisitor):
         # Voor && ||
         if op in ['&&', '||']:
             return
-
 
     # ------------------------------------------------
     # Expression Visitors (AddSub, MulDiv, etc.)

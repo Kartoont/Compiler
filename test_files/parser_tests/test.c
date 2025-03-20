@@ -1,5 +1,5 @@
 int main() {
-    int x = 5;
-
-    int* ptr = &x;
+    int a[3];
+    a[0] = 1;
+    a[1] = 2;
 }

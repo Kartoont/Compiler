@@ -260,7 +260,7 @@ class LLVMCodeGenerator:
             alloca.align = align
 
             # Initialize the array if there is an initializer
-            if type(node.parent_node.literal).__name__ == "ArrayNode":
+            if hasattr(node.parent_node, "literal") and type(node.parent_node.literal).__name__ == "ArrayNode":
                 # Create a constant array with the initializer values
                 initializer = node.parent_node.literal
                 init_values = [self.visit(item) for item in initializer.child_nodes]
