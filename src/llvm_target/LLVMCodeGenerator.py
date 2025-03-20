@@ -921,7 +921,7 @@ class LLVMCodeGenerator:
 
         return llvm_type
 
-    def visitScanfCall(self, node):
+    def visit_ScanfCall(self, node):
         # Get format string
         format_str = node.format_string.value
         format_const = ir.GlobalVariable(self.module, ir.ArrayType(ir.IntType(8), len(format_str) + 1),
@@ -935,7 +935,7 @@ class LLVMCodeGenerator:
 
         return self.builder.call(self.scanf, args)
 
-    def visitPrintfCall(self, node):
+    def visit_PrintfNode(self, node):
         # Get format string
         format_str = node.format_string.value
         format_const = ir.GlobalVariable(self.module, ir.ArrayType(ir.IntType(8), len(format_str) + 1),
