@@ -1,8 +1,9 @@
 #include <stdio.h>
 
 int main() {
-    int a[2][3] = {{1, 2, 3}, {4, 5, 6}};
-
-    scanf("%d", &a[0][0]);
-    printf("%d\n", a[0][0]);
+    int arr[3] = {10, 20, 30};
+    printf("Value at index 0: %d\n", arr[0]);
+    printf("Value at index 1: %d\n", arr[1]);
+    printf("Value at index 2: %d\n", arr[2]);
+    return 0;
 }

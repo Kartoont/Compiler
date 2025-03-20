@@ -29,8 +29,11 @@ To test all the test_files in the test_files folder, run the following command:
 
 Note: while running the test, only the last test will be rendered to the ast and symbol table (the output files will have the same name and therefor get overwritten.
 
-In case you want to see the ast / symbol table of a specific test file, you can run the following command:
+In case you want to see the ast / symbol table of a specific test file:
+Copy/paste the c code in test.c and run the following command:
 ```python -m src.main --input test.c --render_ast ast_output.dot --render_symb symb_output.dot```
+Or you could run any file inside the parser_tests directory, for example:
+```python -m src.main --input parser_tests/additional_tests/test_file_0.c --render_ast ast_output.dot --render_symb symb_output.dot```
 
 If you want to check the output of some test file with printf or callf, you can run the LLVM file located in output_files/LLVM_files
 The command is dependent on the system, but Clang is recommended.
