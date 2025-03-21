@@ -1031,6 +1031,42 @@ class LLVMCodeGenerator:
         # Call printf
         return self.builder.call(self.printf, args)
 
+    def visit_ReturnNode(self, node):
+        """Generate LLVM IR code for a return statement"""
+        # Visit the return value expression if it exists
+        if node.child_nodes:
+            return_value = self.visit(node.child_nodes[0])
+
+            # Get the function's return type
+            func_return_type = self.builder.function.function_type.return_type
+
+            # Handle type conversions if needed
+            if return_value.type != func_return_type:
+                # Convert integers
+                if isinstance(func_return_type, ir.IntType) and isinstance(return_value.type, ir.IntType):
+                    if func_return_type.width < return_value.type.width:
+                        return_value = self.builder.trunc(return_value, func_return_type)
+                    else:
+                        return_value = self.builder.sext(return_value, func_return_type)
+                # Convert floats
+                elif isinstance(func_return_type, ir.FloatType) and isinstance(return_value.type, ir.FloatType):
+                    if func_return_type.width < return_value.type.width:
+                        return_value = self.builder.fptrunc(return_value, func_return_type)
+                    else:
+                        return_value = self.builder.fpext(return_value, func_return_type)
+                # Int to float
+                elif isinstance(func_return_type, ir.FloatType) and isinstance(return_value.type, ir.IntType):
+                    return_value = self.builder.sitofp(return_value, func_return_type)
+                # Float to int
+                elif isinstance(func_return_type, ir.IntType) and isinstance(return_value.type, ir.FloatType):
+                    return_value = self.builder.fptosi(return_value, func_return_type)
+
+            # Generate the return instruction with the value
+            return self.builder.ret(return_value)
+        else:
+            # For void functions (no return value)
+            return self.builder.ret_void()
+
     def _apply_optimizations(self):
         """Apply LLVM optimizations passes to the module"""
         llvm.initialize()

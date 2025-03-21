@@ -59,4 +59,8 @@
 ../test_files/parser_tests/test_set_1/test_file_58.c
 ../test_files/parser_tests/test_set_1/test_file_59.c
 ../test_files/parser_tests/test_set_1/test_file_60.c
-../test_files/parser_tests/
+../test_files/parser_tests/additional_tests/additional_test_file_0.c
+../test_files/parser_tests/additional_tests/additional_test_file_1.c
+../test_files/parser_tests/additional_tests/additional_test_file_2.c
+../test_files/parser_tests/additional_tests/additional_test_file_3.c
+../test_files/parser_tests/additional_tests/additional_test_file_4.c
