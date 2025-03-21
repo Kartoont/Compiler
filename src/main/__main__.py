@@ -12,7 +12,8 @@ from src.parser.SymbolTableVisitor import SymbolTableVisitor
 def main():
     # Create argument parser
     parser = argparse.ArgumentParser(description='Compiler')
-    parser.add_argument('--input', required=True, help='Input source file path')
+    parser.add_argument('--input', help='Input source file path')
+    parser.add_argument('--test', action='store_true', help='Run all test_files/test_files.txt tests using pytest')
     parser.add_argument('--render_ast', help='Render AST to a dot file')
     parser.add_argument('--render_symb', help='Render symbol table to a dot file')
     parser.add_argument('--target_llvm', help='Generate LLVM code')
@@ -20,9 +21,16 @@ def main():
 
     args = parser.parse_args()
 
+    if args.test:
+        import subprocess
+        result = subprocess.run(['pytest', 'test_files/test_compiler.py'])
+        sys.exit(result.returncode)
+
+    if not args.input:
+        parser.error("Het argument --input is vereist als --test niet wordt gebruikt.")
+
     # Read input file
     input_file = args.input
-
 
     input_stream = FileStream(input_file, encoding='utf-8')
     lexer = GrammarLexer(input_stream)
@@ -69,7 +77,6 @@ def main():
             llvm_code_generator = LLVMCodeGenerator(ast, output_file, input_file)
             llvm_code_generator.generate()
             print(f"LLVM code exported to {output_file}")
-
 
 
 if __name__ == '__main__':
