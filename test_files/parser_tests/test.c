@@ -1,9 +1,13 @@
-#include <stdio.h>
-
 int main() {
-    int arr[3] = {10, 20, 30};
-    printf("Value at index 0: %d\n", arr[0]);
-    printf("Value at index 1: %d\n", arr[1]);
-    printf("Value at index 2: %d\n", arr[2]);
-    return 0;
+int x = 5;
+float f = 33989.586265;
+
+int z = (int) f;
+float z2 = (float) x;
+
+int a = (int) (f + z2 * 2);
+
+float f2 = (float) f;
+
+f2 = (float) (a + z2 / (3*65232));
 }

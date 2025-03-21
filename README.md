@@ -40,6 +40,11 @@ If you want to check the output of some test file with printf or callf, you can 
 The command is dependent on the system, but Clang is recommended.
 Alternativally you can use lli.
 
+Transforming the c code to an AST happens in CSTtoASTTransformer.py.
+
+AST -> Dot is done in AST.py.
+
+SymbolTable -> Dot is done in SymbolTable.py.
 
 Note: SymbolTable works fine now, but will need change when working with different scopes.
 

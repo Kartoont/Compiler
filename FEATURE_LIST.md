@@ -63,3 +63,6 @@ as a special instruction that makes printf and scanf available. Including the ac
 header is not necessary.
 - Semantic analysis: Type checking for array types (parameter passing, assignment, indexing).
 - Semantic analysis: Checking the length of array initialisers ({ ... }) during assignment.
+
+Additional features:
+- Return in main function possible, but not necessary.

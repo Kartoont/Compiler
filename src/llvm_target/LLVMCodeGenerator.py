@@ -984,7 +984,18 @@ class LLVMCodeGenerator:
 
         # Load arguments
         args = [self.builder.bitcast(format_const, ir.PointerType(ir.IntType(8)))]
-        args += [self.visit(arg) for arg in node.args]
+
+        # Process each argument based on format specifiers
+        for arg in node.args:
+            arg_value = self.visit(arg)
+
+            # If arg_value is not a pointer (in case of AddressOfNode), we have a problem
+            if not isinstance(arg_value.type, ir.PointerType):
+                print(f"Error: Expected pointer type for scanf argument, got {arg_value.type}")
+                # Return a dummy value
+                return ir.Constant(ir.IntType(32), 0)
+
+            args.append(arg_value)
 
         # Call scanf
         return self.builder.call(self.scanf, args)
@@ -1001,7 +1012,18 @@ class LLVMCodeGenerator:
 
         # Load arguments
         args = [self.builder.bitcast(format_const, ir.PointerType(ir.IntType(8)))]
-        args += [self.visit(arg) for arg in node.args]
+
+        # Process each argument
+        for arg in node.args:
+            arg_value = self.visit(arg)
+
+            # For printf, if we have a float value, make sure it's properly promoted
+            if isinstance(arg_value.type, ir.FloatType) and "%f" in format_str:
+                # For printf, floating point values smaller than double are promoted to double
+                if arg_value.type.width < 64:  # If it's not already a double
+                    arg_value = self.builder.fpext(arg_value, ir.DoubleType())
+
+            args.append(arg_value)
 
         # Call printf
         return self.builder.call(self.printf, args)
