@@ -1,6 +1,6 @@
 grammar Grammar;
 
-start : includes? mainFunction EOF;
+start : inlineComment? includes?  inlineComment? mainFunction inlineComment? EOF ;
 
 includes
     : '#include' '<' 'stdio.h' '>' ;

@@ -37,6 +37,7 @@ class SymbolTable:
 
 class CSTtoASTTransformer(GrammarVisitor):
     def __init__(self):
+
         self.ast = None
         self.folding = None
 
@@ -53,6 +54,8 @@ class CSTtoASTTransformer(GrammarVisitor):
             'int': 1,
             'float': 2
         }
+
+        self.current_expr_node = None # help for pointer checks
 
     def transform(self, tree, folding=False):
         self.folding = folding
@@ -697,6 +700,7 @@ class CSTtoASTTransformer(GrammarVisitor):
         pos = ctx.start.column
 
         identifier_node = IdentifierNode(ctx.ID().getText())
+        identifier_type = self.infer_type(identifier_node)
         self.check_identifier_defined(identifier_node, line, pos)
 
         # Collect array indices
@@ -711,6 +715,26 @@ class CSTtoASTTransformer(GrammarVisitor):
                 break
 
         right_expr = self.visit(ctx.getChild(i + 1))  # after '='
+        self.current_expr_node = right_expr  # Set current expression node for pointer checks
+
+        if isinstance(right_expr, IdentifierNode):
+            self.check_identifier_defined(right_expr, line, pos)
+
+            # Check for array-to-pointer conversion
+            id_type = self.infer_type(identifier_node)
+            expr_name = right_expr.value
+            expr_type = self.get_symbol_type_for_id(expr_name)
+
+            # If we're assigning an array to a pointer (e.g., int* p = nums)
+            if id_type and '*' in id_type and '[' in expr_type:
+                # Create an implicit array to pointer conversion (nums → &nums[0])
+                base_type, dims = parse_array_type(expr_type)
+                if dims:  # If it's actually an array
+                    array_access = ArrayAccessNode(
+                        IdentifierNode(expr_name),
+                        [LiteralNode(0)]  # Index 0 for the first element
+                    )
+                    right_expr = AddressOfNode(array_access)
 
         # Suppose 'matrix' is stored as 'int[2][3]'
         full_type = self.get_symbol_type_for_id(identifier_node.value)
@@ -827,6 +851,8 @@ class CSTtoASTTransformer(GrammarVisitor):
     def visitDefinition(self, ctx: GrammarParser.DeclarationContext):
         dec_node = self.visit(ctx.getChild(0))  # The DeclarationNode
         expr_node = self.visit(ctx.getChild(2))  # The expression or initializer
+
+        self.current_expr_node = expr_node
 
         line = ctx.start.line
         pos = ctx.start.column
@@ -1231,6 +1257,15 @@ class CSTtoASTTransformer(GrammarVisitor):
     def check_pointer_compatibility(self, declared_type, expr_type, line, pos):
         if not declared_type or not expr_type:
             return
+
+        # Special case: NULL pointer assignment (integer 0 to pointer)
+        # Check if declared type is a pointer and expression is an integer literal with value 0
+        if ('*' in declared_type and expr_type == 'int' and
+                hasattr(self, 'current_expr_node') and
+                isinstance(self.current_expr_node, LiteralNode) and
+                self.current_expr_node.value == 0):
+            return
+
         base_decl, pl_decl = self.split_base_and_pointerlevel(declared_type)
         base_expr, pl_expr = self.split_base_and_pointerlevel(expr_type)
 
