@@ -376,21 +376,23 @@ class CSTtoASTTransformer(GrammarVisitor):
             return AddressOfNode(arr_node)
 
     def visitDerefenceOf(self, ctx: GrammarParser.DerefenceOfContext):
-        var_node = IdentifierNode(ctx.ID().getText())
-        self.check_identifier_defined(var_node, ctx.start.line, ctx.start.column)
-
-        amount_of_dereferences = 0;
+        amount_of_dereferences = 0
         while ctx.getChild(amount_of_dereferences).getText() == '*':
             amount_of_dereferences += 1
 
-        # Ensure it is indeed a pointer type
-        symbol_table = self.symbol_tables[self.current_function]
-        if not symbol_table.symbols[var_node.value].endswith("*"):
-            print(f"[ Error ] line {ctx.start.line}, position {ctx.start.column}: "
-                  f"variable '{var_node.value}' is not a pointer")
-            raise Exception("Dereferencing non-pointer variable")
+        # De expressie na alle sterretjes (*...)
+        expr_ctx = ctx.getChild(amount_of_dereferences)  # Dit kan een ID of een andere expressie zijn
+        expr_node = self.visit(expr_ctx)
 
-        return DereferenceOfNode(var_node, amount_of_dereferences)
+        # Controle of het een pointer-type is (indien mogelijk)
+        if isinstance(expr_node, IdentifierNode):
+            symbol_table = self.symbol_tables[self.current_function]
+            if expr_node.value not in symbol_table.symbols or not symbol_table.symbols[expr_node.value].endswith("*"):
+                print(f"[ Error ] line {ctx.start.line}, position {ctx.start.column}: "
+                      f"expression '{expr_node.value}' is not a pointer")
+                raise Exception("Dereferencing non-pointer expression")
+
+        return DereferenceOfNode(expr_node, amount_of_dereferences)
 
     # ------------------------------------------------
     # Op-helper: check pointer compatibility
