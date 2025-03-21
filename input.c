@@ -2,20 +2,19 @@
 #include <stdio.h>
 
 int main() {
-    int numbers[5] = {10, 20, 30, 40, 50};
-    int *p;
+    char numbers[5] = {'a', 'b', 'c', 'd', 'e'};
+    char *p;
 
-    // Assignment
     p = numbers;
-    printf("Initial p points to: %d\n", *p);
 
-    // Null assignment
-    p = 0;
-
-    // Re-assignment
-    p = numbers;
-    p = p + 2;
-    printf("After reassignment: %d\n", *p);
+    printf("p = %c\n", *(p++));
+    printf("p = %c\n", *p);
+    p++;
+    printf("p = %c\n", *p);
+    p = p + 1;
+    printf("p = %c\n", *p);
+    p++;
+    printf("p = %c\n", *p);
 
     return 0;
 }
