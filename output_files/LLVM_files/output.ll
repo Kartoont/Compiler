@@ -9,46 +9,46 @@ declare i32 @"scanf"(i8* %".1", ...)
 define dso_local i32 @"main"() noinline nounwind optnone uwtable
 {
 entry:
-  ; intnumbers[5]={10,20,30,40,50};
-  %".3" = alloca [5 x i32], align 4
-  %".4" = alloca [5 x i32]
-  store [5 x i32] [i32 10, i32 20, i32 30, i32 40, i32 50], [5 x i32]* %".4"
-  %".6" = bitcast [5 x i32]* %".3" to i8*
-  %".7" = bitcast [5 x i32]* %".4" to i8*
-  call void @"llvm.memcpy.p0i8.p0i8.i64"(i8* %".6", i8* %".7", i64 20, i1 1)
-  store [5 x i32] [i32 10, i32 20, i32 30, i32 40, i32 50], [5 x i32]* %".3", align 4
-  ; int*p;// Assignment
+  ; intarr[3]={1,2,3};
+  %".3" = alloca [3 x i32], align 4
+  %".4" = alloca [3 x i32]
+  store [3 x i32] [i32 1, i32 2, i32 3], [3 x i32]* %".4"
+  %".6" = bitcast [3 x i32]* %".3" to i8*
+  %".7" = bitcast [3 x i32]* %".4" to i8*
+  call void @"llvm.memcpy.p0i8.p0i8.i64"(i8* %".6", i8* %".7", i64 12, i1 1)
+  store [3 x i32] [i32 1, i32 2, i32 3], [3 x i32]* %".3", align 4
+  ; int*p=arr;
   %".11" = alloca i32*, align 8
-  ; p=numbers;
-  %".13" = getelementptr [5 x i32], [5 x i32]* %".3", i32 0, i32 0
-  store i32* %".13", i32** %".11"
-  ; printf(\"Initial p points to: %d\n\",*p);// Null assignment
-  %".16" = bitcast [26 x i8]* @"printf_fmt_0" to i8*
-  %".17" = load i32*, i32** %".11"
-  %".18" = load i32, i32* %".17"
-  %".19" = call i32 (i8*, ...) @"printf"(i8* %".16", i32 %".18")
-  ; p=0;// Re-assignment
-  %".21" = inttoptr i32 0 to i32*
-  store i32* %".21", i32** %".11"
-  ; p=numbers;
-  %".24" = getelementptr [5 x i32], [5 x i32]* %".3", i32 0, i32 0
-  store i32* %".24", i32** %".11"
-  ; p=p+2;
-  %".27" = load i32*, i32** %".11"
-  %".28" = getelementptr i32, i32* %".27", i32 2
-  store i32* %".28", i32** %".11"
-  ; printf(\"After reassignment: %d\n\",*p);
-  %".31" = bitcast [25 x i8]* @"printf_fmt_1" to i8*
-  %".32" = load i32*, i32** %".11"
-  %".33" = load i32, i32* %".32"
-  %".34" = call i32 (i8*, ...) @"printf"(i8* %".31", i32 %".33")
+  %".12" = getelementptr [3 x i32], [3 x i32]* %".3", i32 0, i32 0
+  store i32* %".12", i32** %".11", align 8
+  ; intresult=*(p++);
+  %".15" = alloca i32, align 4
+  %".16" = load i32*, i32** %".11"
+  %".17" = getelementptr i32, i32* %".16", i32 1
+  store i32* %".17", i32** %".11"
+  %".19" = load i32, i32* %".16"
+  store i32 %".19", i32* %".15", align 4
+  ; intresult2=*(p+1);
+  %".22" = alloca i32, align 4
+  %".23" = load i32*, i32** %".11"
+  %".24" = getelementptr i32, i32* %".23", i32 1
+  %".25" = load i32, i32* %".24"
+  store i32 %".25", i32* %".22", align 4
+  ; printf(\"%d \n\",result);
+  %".28" = bitcast [6 x i8]* @"printf_fmt_0" to i8*
+  %".29" = load i32, i32* %".15"
+  %".30" = call i32 (i8*, ...) @"printf"(i8* %".28", i32 %".29")
+  ; printf(\"%d\",result2);
+  %".32" = bitcast [3 x i8]* @"printf_fmt_1" to i8*
+  %".33" = load i32, i32* %".22"
+  %".34" = call i32 (i8*, ...) @"printf"(i8* %".32", i32 %".33")
   ret i32 0
 }
 
 declare void @"llvm.memcpy.p0i8.p0i8.i64"(i8* %".1", i8* %".2", i64 %".3", i1 %".4")
 
-@"printf_fmt_0" = global [26 x i8] c"Initial p points to: %d\5cn\00"
-@"printf_fmt_1" = global [25 x i8] c"After reassignment: %d\5cn\00"
+@"printf_fmt_0" = global [6 x i8] c"%d \5cn\00"
+@"printf_fmt_1" = global [3 x i8] c"%d\00"
 !llvm.module.flags = !{ !0, !1, !2, !3, !4 }
 !llvm.ident = !{ !5 }
 !0 = !{ i32 1, !"wchar_size", i32 4 }
