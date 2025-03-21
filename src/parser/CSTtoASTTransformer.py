@@ -1,3 +1,5 @@
+from antlr4.tree.Tree import TerminalNode
+
 from src.antlr_files.GrammarParser import GrammarParser
 from src.antlr_files.GrammarVisitor import GrammarVisitor
 from src.parser.TreeNode import *
@@ -375,6 +377,11 @@ class CSTtoASTTransformer(GrammarVisitor):
             arr_node = ArrayAccessNode(IdentifierNode(var_name), array_indices)
             return AddressOfNode(arr_node)
 
+    def visitTerminal(self, node):
+        #maak er een identifier node van
+        node = IdentifierNode(node.getText())
+        return node
+
     def visitDerefenceOf(self, ctx: GrammarParser.DerefenceOfContext):
         amount_of_dereferences = 0
         while ctx.getChild(amount_of_dereferences).getText() == '*':
@@ -386,6 +393,7 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         # Controle of het een pointer-type is (indien mogelijk)
         if isinstance(expr_node, IdentifierNode):
+            self.check_identifier_defined(expr_node, ctx.start.line, ctx.start.column)
             symbol_table = self.symbol_tables[self.current_function]
             if expr_node.value not in symbol_table.symbols or not symbol_table.symbols[expr_node.value].endswith("*"):
                 print(f"[ Error ] line {ctx.start.line}, position {ctx.start.column}: "
