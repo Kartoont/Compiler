@@ -2,19 +2,12 @@
 #include <stdio.h>
 
 int main() {
-    char numbers[5] = {'a', 'b', 'c', 'd', 'e'};
-    char *p;
+    int arr[3] = {1, 2, 3};
+    int *p = arr;
 
-    p = numbers;
-
-    printf("p = %c\n", *(p++));
-    printf("p = %c\n", *p);
-    p++;
-    printf("p = %c\n", *p);
-    p = p + 1;
-    printf("p = %c\n", *p);
-    p++;
-    printf("p = %c\n", *p);
-
+    int result = *p;
+    int result2 = *(p + 1);
+    printf("%d \n", result);
+    printf("%d", result2);
     return 0;
 }
