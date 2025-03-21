@@ -15,14 +15,14 @@ Windows:```python -m venv venv && venv\Scripts\activate && pip install -r requir
 Run the compiler with the following commands:
 
 - Rendering the AST:
-```python -m src.main --input input file.c --render_ast ast_output.dot```
+```python -m src.main --input input input.c --render_ast ast_output.dot```
 - Rendering the symbol table:
-```python -m src.main --input input file.c --render_symb symb_output.dot```
+```python -m src.main --input input input.c --render_symb symb_output.dot```
 - Compile to LLVM:
-```python -m src.main --input input file.c --target_llvm output_file.ll```
+```python -m src.main --input input input.c --target_llvm output_file.ll```
 
 Note: you can combine the commands, for example:
-```python -m src.main --input input file.c --render ast ast output.dot --render symb symb output.dot --target llvm output file.ll```
+```python -m src.main --input input input.c --render ast ast output.dot --render symb symb output.dot --target llvm output file.ll```
 
 To test all the test_files in the test_files folder, run the following command:
 ```python -m src.main --test```

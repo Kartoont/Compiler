@@ -1,28 +1,26 @@
-; ModuleID = "test_files/parser_tests/test.c"
+; ModuleID = "test_files/parser_tests/test_set_1/test_file_53.c"
 target triple = "x86_64-unknown-linux-gnu"
 target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-f80:128-n8:16:32:64-S128"
-
-declare i32 @"printf"(i8* %".1", ...)
-
-declare i32 @"scanf"(i8* %".1", ...)
 
 define dso_local i32 @"main"() noinline nounwind optnone uwtable
 {
 entry:
-  ; floata;
-  %".3" = alloca float, align 4
-  ; scanf(\"%f\",&a);
-  %".5" = bitcast [3 x i8]* @"scanf_fmt_0" to i8*
-  %".6" = call i32 (i8*, ...) @"scanf"(i8* %".5", float* %".3")
-  ; printf(\"Value of a: %f\n\",a);
-  %".8" = bitcast [17 x i8]* @"printf_fmt_1" to i8*
-  %".9" = load float, float* %".3"
-  %".10" = call i32 (i8*, ...) @"printf"(i8* %".8", float %".9")
+  ; // line 1
+  ; charc='\n';
+  %".4" = alloca i8, align 1
+  store i8 10, i8* %".4", align 1
+  ; floatf=33.1;// another line
+  %".7" = alloca float, align 4
+  store float 0x40408cccc0000000, float* %".7", align 4
+  ; /////// some documentation
+  ; /////////////////////////////////////
+  ; // abcdef 123 //////////
+  ; floatfinal_line=33.99895;
+  %".13" = alloca float, align 4
+  store float 0x4040ffdda0000000, float* %".13", align 4
   ret i32 0
 }
 
-@"scanf_fmt_0" = global [3 x i8] c"%f\00"
-@"printf_fmt_1" = global [17 x i8] c"Value of a: %f\5cn\00"
 !llvm.module.flags = !{ !0, !1, !2, !3, !4 }
 !llvm.ident = !{ !5 }
 !0 = !{ i32 1, !"wchar_size", i32 4 }

@@ -831,9 +831,34 @@ class CSTtoASTTransformer(GrammarVisitor):
         line = ctx.start.line
         pos = ctx.start.column
 
+        # Check if assigning a non-address value to a pointer
+        declared_type = dec_node.type.value
+        if '*' in declared_type:  # If we're declaring a pointer
+            # Check if right side is an array access (which produces a value, not an address)
+            if isinstance(expr_node, ArrayAccessNode):
+                print(f"[ Warning ] line {line}, pos {pos}: cannot initialize pointer with array access. Using automatic fallback, & operator.")
+                # Could also modify the AST to add & operator automatically as a fallback
+                expr_node = AddressOfNode(expr_node)
+
         # Als de expr_node een IdentifierNode is, zorg dan dat deze gedefinieerd is
         if isinstance(expr_node, IdentifierNode):
             self.check_identifier_defined(expr_node, line, pos)
+
+            # Check for array-to-pointer conversion
+            declared_type = dec_node.type.value
+            var_name = expr_node.value
+            var_type = self.get_symbol_type_for_id(var_name)
+
+            # If we're assigning an array to a pointer (e.g., int* p = nums)
+            if var_type and '*' in declared_type and '[' in var_type:
+                # Create an implicit array to pointer conversion (nums → &nums[0])
+                base_type, dims = parse_array_type(var_type)
+                if dims:  # If it's actually an array
+                    array_access = ArrayAccessNode(
+                        IdentifierNode(var_name),
+                        [LiteralNode(0)]  # Index 0 for the first element
+                    )
+                    expr_node = AddressOfNode(array_access)
 
         declared_type = dec_node.type.value
         if declared_type.startswith("const "):

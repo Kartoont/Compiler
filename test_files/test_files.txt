@@ -59,3 +59,4 @@
 ../test_files/parser_tests/test_set_1/test_file_58.c
 ../test_files/parser_tests/test_set_1/test_file_59.c
 ../test_files/parser_tests/test_set_1/test_file_60.c
+../test_files/parser_tests/

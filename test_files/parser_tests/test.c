@@ -1,13 +1,24 @@
+#include <stdio.h>
+
 int main() {
-int x = 5;
-float f = 33989.586265;
+    int nums[5] = {10, 20, 30, 40, 50};
 
-int z = (int) f;
-float z2 = (float) x;
+    // Explicitly get address of first element
+    int *p = nums[0];
 
-int a = (int) (f + z2 * 2);
+    printf("Initial: *p = %d\n", *p);
 
-float f2 = (float) f;
+    p++;
+    printf("After p++: *p = %d\n", *p);
 
-f2 = (float) (a + z2 / (3*65232));
+    p--;
+    printf("After p--: *p = %d\n", *p);
+
+    p = p + 2;
+    printf("After p+2: *p = %d\n", *p);
+
+    p = p - 1;
+    printf("After p-1: *p = %d\n", *p);
+
+    return 0;
 }

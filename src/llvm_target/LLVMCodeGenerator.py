@@ -1017,11 +1017,14 @@ class LLVMCodeGenerator:
         for arg in node.args:
             arg_value = self.visit(arg)
 
+            # Check if the argument is a pointer, if so load the value
+            if isinstance(arg_value.type, ir.PointerType):
+                arg_value = self.builder.load(arg_value)
+
             # For printf, if we have a float value, make sure it's properly promoted
             if isinstance(arg_value.type, ir.FloatType) and "%f" in format_str:
                 # For printf, floating point values smaller than double are promoted to double
-                if arg_value.type.width < 64:  # If it's not already a double
-                    arg_value = self.builder.fpext(arg_value, ir.DoubleType())
+                arg_value = self.builder.fpext(arg_value, ir.DoubleType())
 
             args.append(arg_value)
 

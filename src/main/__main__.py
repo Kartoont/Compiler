@@ -22,7 +22,7 @@ def main():
 
     # Read input file
     input_file = args.input
-    # input_file = input_file
+
 
     input_stream = FileStream(input_file, encoding='utf-8')
     lexer = GrammarLexer(input_stream)
