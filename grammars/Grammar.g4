@@ -45,9 +45,10 @@ expr
     | '(' expr ')'                                 # Parens
     | '(' type ')' expr                            # Cast
     | '&' (ID ('[' expr ']')*)                     # AddressOf
-    | STAR(STAR)* ID                                     # DerefenceOf
+    | STAR(STAR)* ID                               # DerefenceOf
     | literal                                      # LiteralSupport
     | ID                                           # Identifier
+    | ID ('[' expr ']')+                           # ArrayAccess
     ;
 
 literal

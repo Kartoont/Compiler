@@ -751,6 +751,34 @@ class CSTtoASTTransformer(GrammarVisitor):
 
             return SimpleAssignmentNode(identifier_node, right_expr)
 
+    def visitArrayAccess(self, ctx:GrammarParser.ArrayAccessContext):
+        line = ctx.start.line
+        pos = ctx.start.column
+
+        identifier_node = IdentifierNode(ctx.ID().getText())
+        self.check_identifier_defined(identifier_node, line, pos)
+
+        array_indices = []
+        i = 1
+        while i < ctx.getChildCount():
+            if ctx.getChild(i).getText() == '[':
+                idx_expr = self.visit(ctx.getChild(i + 1))
+                array_indices.append(idx_expr)
+                i += 3
+            else:
+                break
+
+        # Suppose 'matrix' is stored as 'int[2][3]'
+        full_type = self.get_symbol_type_for_id(identifier_node.value)
+        if array_indices:
+            final_type = get_array_element_type(full_type, len(array_indices))
+            if final_type is None:
+                print(f"[ Error ] line {line}, position {pos}: invalid indexing for type '{full_type}'.")
+                raise Exception("Indexing mismatch")
+
+            array_access_node = ArrayAccessNode(identifier_node, array_indices)
+            return array_access_node
+
     # ------------------------------------------------
     # Dereference assignment
     # ------------------------------------------------
@@ -803,7 +831,7 @@ class CSTtoASTTransformer(GrammarVisitor):
         line = ctx.start.line
         pos = ctx.start.column
 
-        # If the expr_node is an identifier, ensure it's defined
+        # Als de expr_node een IdentifierNode is, zorg dan dat deze gedefinieerd is
         if isinstance(expr_node, IdentifierNode):
             self.check_identifier_defined(expr_node, line, pos)
 
@@ -817,48 +845,54 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         expr_type = self.infer_type(expr_node)
 
-        # Parse out base type + dimensions, e.g. 'char[ ]'
+        # Parse de basistype + dimensies, bijvoorbeeld 'char[ ]'
         base_t, dims = parse_array_type(declared_type)
 
-        # -- Check for invalid: char var = "String"
+        # Controleer of een string literal niet wordt toegekend aan een enkele char
         if (
                 base_t == 'char'
-                and len(dims) == 0  # single char
+                and len(dims) == 0  # enkel char
                 and isinstance(expr_node, LiteralNode)
                 and isinstance(expr_node.value, str)
-                and len(expr_node.value) > 1  # e.g. "Hello, World!"
+                and len(expr_node.value) > 1  # bv. "Hello, World!"
         ):
             print(f"[ Error ] line {line}, pos {pos}: cannot assign string literal to a single 'char'")
             raise Exception("Invalid initialization")
 
-        # -- Special Case: char str[] = "Hello..."
-        # (already in your code)
-        if base_t == 'char' and (len(dims) == 1 and dims[0] == 0) and isinstance(expr_node, LiteralNode):
-            # handle dynamic array-len based on string-literal
-            string_val = expr_node.value
-            array_len = len(string_val) + 1
-            new_type_str = f"char[{array_len}]"
+        # Speciale case: toekenning van een string literal aan een char-array
+        if base_t == 'char' and isinstance(expr_node, LiteralNode) and isinstance(expr_node.value, str) and dims:
+            expected_size = len(expr_node.value) + 1  # +1 voor de null-terminator
+            if len(dims) == 1 and dims[0] == 0:
+                new_type_str = f"char[{expected_size}]"
+                dec_node.type.value = new_type_str
+                if self.current_function is not None:
+                    st = self.symbol_tables[self.current_function]
+                    st.symbols[dec_node.identifier.value] = new_type_str
+            else:
+                if dims[0] != expected_size:
+                    print(
+                        f"[ Error ] line {line}, pos {pos}: string initializer size mismatch: expected {dims[0]} but got {expected_size}")
+                    raise Exception("Array initializer size mismatch")
+            # Converteer de string literal naar een ArrayNode: elk karakter plus de null-terminator
+            array_node = ArrayNode()
+            for ch in expr_node.value:
+                array_node.append_child(LiteralNode(ch))
+            array_node.append_child(LiteralNode('\0'))
+            expr_node = array_node
 
-            dec_node.type.value = new_type_str
-            if self.current_function is not None:
-                st = self.symbol_tables[self.current_function]
-                st.symbols[dec_node.identifier.value] = new_type_str
-
-        else:
-            # If we do have dims, and the initializer is an ArrayNode, do the usual checks
-            if dims:
-                if isinstance(expr_node, ArrayNode):
-                    check_array_initializer(expr_node, base_t, dims, self, line, pos)
-                else:
-                    print(f'[ Error ] line {line}, pos {pos}: array definition requires brace initializer.')
-                    raise Exception("Array definition mismatch")
+        elif dims:
+            # Indien er dimensies aanwezig zijn, en de initializer al een ArrayNode is, doe de reguliere checks
+            if isinstance(expr_node, ArrayNode):
+                check_array_initializer(expr_node, base_t, dims, self, line, pos)
+            else:
+                print(f"[ Error ] line {line}, pos {pos}: array definition requires brace initializer.")
+                raise Exception("Array definition mismatch")
 
         if ('*' in declared_type and isinstance(expr_node, LiteralNode) and expr_node.value == 0):
             expr_type = declared_type
             expr_node.value = 0
 
-        # Then do pointer checks, unify, etc.
-
+        # Voer daarna pointer checks, type-unificatie, etc. uit
         self.check_pointer_compatibility(dec_node.type.value, expr_type, line, pos)
 
         if declared_type and expr_type and not dims and not ('*' in declared_type or '*' in expr_type):
