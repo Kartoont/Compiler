@@ -606,7 +606,29 @@ class LLVMCodeGenerator:
         # Check if either operand is a pointer
         if isinstance(left.type, ir.PointerType) or isinstance(right.type, ir.PointerType):
             result = self.generate_pointer_comparison(left, right, node.value)
+        # Check if either operand is a float
+        elif isinstance(left.type, ir.FloatType) or isinstance(right.type, ir.FloatType):
+            # Convert both operands to float if necessary
+            if not isinstance(left.type, ir.FloatType):
+                left = self.builder.sitofp(left, ir.FloatType())
+            if not isinstance(right.type, ir.FloatType):
+                right = self.builder.sitofp(right, ir.FloatType())
+
+            # Use fcmp for floating point comparisons
+            if node.value == '<':
+                result = self.builder.fcmp_ordered('<', left, right)
+            elif node.value == '>':
+                result = self.builder.fcmp_ordered('>', left, right)
+            elif node.value == '<=':
+                result = self.builder.fcmp_ordered('<=', left, right)
+            elif node.value == '>=':
+                result = self.builder.fcmp_ordered('>=', left, right)
+            elif node.value == '==':
+                result = self.builder.fcmp_ordered('==', left, right)
+            elif node.value == '!=':
+                result = self.builder.fcmp_ordered('!=', left, right)
         else:
+            # Integer comparison
             if node.value == '<':
                 result = self.builder.icmp_signed('<', left, right)
             elif node.value == '>':
@@ -625,13 +647,56 @@ class LLVMCodeGenerator:
 
     def visit_AndOrNode(self, node):
         """Visit an AndOr node"""
+        # We need to implement short-circuit evaluation for && and ||
+        # Create blocks for the right operand and merge point
+        current_block = self.builder.block
+        right_operand_block = self.builder.function.append_basic_block(self.get_next_name())
+        merge_block = self.builder.function.append_basic_block(self.get_next_name())
+
+        # Get the left operand
         left = self.visit(node.leftChild)
+
+        # Convert to i1 (boolean) if not already
+        if left.type != ir.IntType(1):
+            left = self.builder.icmp_signed('!=', left, ir.Constant(left.type, 0))
+
+        # Branch conditionally based on the operation
+        if node.value == '&&':
+            # For AND: only evaluate right if left is true
+            # If left is false, short circuit to false result
+            self.builder.cbranch(left, right_operand_block, merge_block)
+        elif node.value == '||':
+            # For OR: only evaluate right if left is false
+            # If left is true, short circuit to true result
+            self.builder.cbranch(left, merge_block, right_operand_block)
+
+        # Right operand evaluation block
+        self.builder.position_at_end(right_operand_block)
         right = self.visit(node.rightChild)
 
+        # Convert to i1 (boolean) if not already
+        if right.type != ir.IntType(1):
+            right = self.builder.icmp_signed('!=', right, ir.Constant(right.type, 0))
+
+        # Branch to merge block
+        self.builder.branch(merge_block)
+        right_block = self.builder.block
+
+        # Merge block
+        self.builder.position_at_end(merge_block)
+        phi = self.builder.phi(ir.IntType(1))
+
         if node.value == '&&':
-            pass  # Fix this
+            # For AND: if left is false, result is false; otherwise, take right's value
+            phi.add_incoming(ir.Constant(ir.IntType(1), 0), current_block)
+            phi.add_incoming(right, right_block)
         elif node.value == '||':
-            pass  # Fix this
+            # For OR: if left is true, result is true; otherwise, take right's value
+            phi.add_incoming(ir.Constant(ir.IntType(1), 1), current_block)
+            phi.add_incoming(right, right_block)
+
+        # Convert the boolean result to an integer (i32)
+        return self.builder.zext(phi, ir.IntType(32))
 
     def visit_UnaryNode(self, node):
         """Visit a Unary node"""

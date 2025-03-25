@@ -546,31 +546,29 @@ class CSTtoASTTransformer(GrammarVisitor):
 
     def visitUnary(self, ctx: GrammarParser.UnaryContext):
         child = self.visit(ctx.expr())
+        op = ctx.getChild(0).getText()
         node = None
+
         if self.folding:
             (child,) = self.process_cast_and_fold(child)
             if isinstance(child, LiteralNode):
-                op = ctx.getChild(0).getText()
                 if op == '-':
                     node = LiteralNode(-child.value)
                 elif op == '~':
                     node = LiteralNode(~child.value)
                 elif op == '!':
-                    node = LiteralNode(not child.value)
+                    node = LiteralNode(1 if not child.value else 0)  # Ensure boolean result is 0 or 1
+                elif op == '+':  # Handle unary plus as well
+                    node = child  # Unary plus doesn't change the value
                 else:
-                    node = child
-            elif isinstance(child, IdentifierNode):
-                node = UnaryNode(ctx.getChild(0).getText(), child)
+                    # Fallback for other operators
+                    node = UnaryNode(op, child)
 
+        # If we couldn't fold the expression or folding is disabled
         if node is None:
-            if isinstance(child, LiteralNode):
-                op = ctx.getChild(0).getText()
-                node = UnaryNode(op, child)
-            elif isinstance(child, IdentifierNode):
-                node = UnaryNode(ctx.getChild(0).getText(), child)
+            node = UnaryNode(op, child)
 
         return node
-
     def visitRelational(self, ctx: GrammarParser.RelationalContext):
         line = ctx.start.line
         pos = ctx.start.column
