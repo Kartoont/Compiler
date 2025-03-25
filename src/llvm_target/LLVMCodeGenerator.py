@@ -1193,3 +1193,96 @@ class LLVMCodeGenerator:
         zero = ir.Constant(ir.IntType(32), 0)
         indices_for_gep = [zero] + index_values
         return self.builder.gep(array_ptr, indices_for_gep)
+
+    def visit_IfNode(self, node):
+        """
+        Generate LLVM IR for an if statement.
+        """
+        # Get the condition expression
+        condition = self.visit(node.condition)
+        # Convert condition to i1 boolean type
+        # Convert condition to i1 boolean type - using correct icmp method
+        condition = self.builder.icmp_signed('!=', condition, ir.Constant(condition.type, 0))
+
+        # Create basic blocks for the if branch, else branch (if it exists), and merge point
+        function = self.builder.block.parent
+        then_block = function.append_basic_block(self.get_next_name())
+        else_block = function.append_basic_block(self.get_next_name())
+        merge_block = function.append_basic_block(self.get_next_name())
+
+        # Create the conditional branch
+        self.builder.cbranch(condition, then_block, else_block)
+
+        # Generate code for the then block
+        self.builder.position_at_end(then_block)
+        self.visit(node.then_block)
+        # Add branch to merge block if there's no terminator
+        if not self.builder.block.is_terminated:
+            self.builder.branch(merge_block)
+
+        # Generate code for the else block
+        self.builder.position_at_end(else_block)
+        # If there's no else clause, just branch to the merge point
+        if not node.else_block:
+            self.builder.branch(merge_block)
+        else:
+            self.visit(node.else_block)
+            # Add branch to merge block if there's no terminator
+            if not self.builder.block.is_terminated:
+                self.builder.branch(merge_block)
+
+        # Position builder at the merge point
+        self.builder.position_at_end(merge_block)
+        return None  # Control flow statements don't return a value
+
+    def visit_BlockNode(self, node):
+        """
+        Generate LLVM IR for a block of statements.
+        """
+        result = None
+        # Visit each statement in the block
+        for statement in node.statements:
+            result = self.visit(statement)
+        return result
+
+    def visit_ElseNode(self, node):
+        """
+        Generate LLVM IR for an else statement.
+        """
+        # The else node has child nodes which are the statements in the else block
+        return self.visit(node.then_block)
+
+    def visit_ElseIfNode(self, node):
+        """
+        Generate LLVM IR for an else-if statement.
+        """
+        # An else-if is essentially an if statement nested in an else clause
+        # So handle it similar to an if statement
+        condition = self.visit(node.condition)
+        condition = self.builder.icmp_signed('!=', condition, ir.Constant(condition.type, 0))
+
+        function = self.builder.block.parent
+        then_block = function.append_basic_block(self.get_next_name())
+        else_block = function.append_basic_block(self.get_next_name())
+        merge_block = function.append_basic_block(self.get_next_name())
+
+        self.builder.cbranch(condition, then_block, else_block)
+
+        # Generate code for the then block
+        self.builder.position_at_end(then_block)
+        self.visit(node.then_block)
+        # Add branch to merge block if there's no terminator
+        if not self.builder.block.is_terminated:
+            self.builder.branch(merge_block)
+
+        # Generate code for the else block
+        self.builder.position_at_end(else_block)
+        # If there's an else clause (for example, another else-if), visit it
+        if node.then_block:
+            self.visit(node.then_block)
+        # Add branch to merge block if there's no terminator
+        if not self.builder.block.is_terminated:
+            self.builder.branch(merge_block)
+
+        self.builder.position_at_end(merge_block)
+        return None

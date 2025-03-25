@@ -1517,7 +1517,7 @@ class CSTtoASTTransformer(GrammarVisitor):
             stmt_node = self.visit(stmt)
             else_block.add_statement(stmt_node)
 
-        return ElseNode(else_block, None)
+        return ElseNode(None, else_block, None)
 
 
 def decode_char_literal(c_str: str) -> str:

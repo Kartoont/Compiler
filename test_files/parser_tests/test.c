@@ -2,7 +2,7 @@
 
 int main() {
     int a = 10;
-    int b = 20;
+    float b = 20;
 
     if (a < b) {
         printf("a is kleiner dan b\n");
@@ -24,8 +24,11 @@ int main() {
     }
 
     if (a < b) {
-        if (a > 5) {
+        if (a < 5) {
             printf("a is tussen 5 en b\n");
+        }
+        else {
+            printf("a is niet tussen 5 en b\n");
         }
     }
 
