@@ -1351,3 +1351,69 @@ class LLVMCodeGenerator:
 
         self.builder.position_at_end(merge_block)
         return None
+
+    def visit_WhileNode(self, node):
+        """
+        Generate LLVM IR for a while loop.
+        """
+        function = self.builder.block.parent
+        condition_block = function.append_basic_block(self.get_next_name())
+        body_block = function.append_basic_block(self.get_next_name())
+        merge_block = function.append_basic_block(self.get_next_name())
+
+        # Branch to the condition block
+        self.builder.branch(condition_block)
+
+        # Generate code for the condition block
+        self.builder.position_at_end(condition_block)
+        condition = self.visit(node.condition)
+        condition = self.builder.icmp_signed('!=', condition, ir.Constant(condition.type, 0))
+        self.builder.cbranch(condition, body_block, merge_block)
+
+        # Generate code for the body block
+        self.builder.position_at_end(body_block)
+        self.visit(node.body)
+        # Add branch back to the condition block
+        self.builder.branch(condition_block)
+
+        # Position builder at the merge point
+        self.builder.position_at_end(merge_block)
+        return None
+
+    def visit_DoWhileNode(self, node):
+        """
+        Generate LLVM IR for a do-while loop.
+        """
+        function = self.builder.block.parent
+
+        # Create the necessary blocks
+        body_block = function.append_basic_block(self.get_next_name())
+        condition_block = function.append_basic_block(self.get_next_name())
+        merge_block = function.append_basic_block(self.get_next_name())
+
+        # First, branch to the body block (do-while always executes the body first)
+        self.builder.branch(body_block)
+
+        # Generate code for the body block
+        self.builder.position_at_end(body_block)
+        self.visit(node.body)
+        # After executing the body, branch to the condition block
+        self.builder.branch(condition_block)
+
+        # Generate code for the condition block
+        self.builder.position_at_end(condition_block)
+        condition = self.visit(node.condition)
+
+        # Important: Create fresh comparison for proper i1 boolean result
+        # The value from RelationalNode is already the result of a comparison
+        # We don't want to apply another comparison on top of it
+        # Use truncation directly as the lower bit has the boolean value
+        condition_bool = self.builder.trunc(condition, ir.IntType(1))
+
+        # If condition is true, jump back to the body; otherwise, exit the loop
+        self.builder.cbranch(condition_bool, body_block, merge_block)
+
+        # Position builder at the merge point for code after the loop
+        self.builder.position_at_end(merge_block)
+
+        return None

@@ -404,21 +404,19 @@ class ReturnNode(TreeNode):
         self.expression = self.append_child(expression)
         self.value = "return"
 
-
-# class BlockNode(TreeNode):
-#     def __init__(self, statements: List[TreeNode]):
-#         super().__init__()
-#         self.value = "Block"
-#         for stmt in statements:
-#             self.append_child(stmt)
-
-
 class WhileNode(TreeNode):
     def __init__(self, condition: TreeNode, body: TreeNode):
         super().__init__()
         self.condition = self.append_child(condition)
         self.body = self.append_child(body)
         self.value = "whileLoop"
+
+class DoWhileNode(TreeNode):
+    def __init__(self, condition: TreeNode, body: TreeNode):
+        super().__init__()
+        self.condition = self.append_child(condition)
+        self.body = self.append_child(body)
+        self.value = "doWhileLoop"
 
 
 class IfNode(TreeNode):
@@ -475,3 +473,4 @@ class BlockNode(TreeNode):
     def add_statement(self, stmt):
         self.statements.append(stmt)
         self.append_child(stmt)
+

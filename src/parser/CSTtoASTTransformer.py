@@ -228,6 +228,12 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         return block_node
 
+    def visitDoWhileLoop(self, ctx:GrammarParser.DoWhileLoopContext):
+        block_node = self.visit(ctx.block())
+        condition = self.visit(ctx.expr())
+        return DoWhileNode(block_node, condition)
+
+
     # ------------------------------------------------
     # Block
     # ------------------------------------------------
