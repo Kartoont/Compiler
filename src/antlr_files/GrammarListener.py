@@ -80,12 +80,12 @@ class GrammarListener(ParseTreeListener):
         pass
 
 
-    # Enter a parse tree produced by GrammarParser#statementBlock.
-    def enterStatementBlock(self, ctx:GrammarParser.StatementBlockContext):
+    # Enter a parse tree produced by GrammarParser#block.
+    def enterBlock(self, ctx:GrammarParser.BlockContext):
         pass
 
-    # Exit a parse tree produced by GrammarParser#statementBlock.
-    def exitStatementBlock(self, ctx:GrammarParser.StatementBlockContext):
+    # Exit a parse tree produced by GrammarParser#block.
+    def exitBlock(self, ctx:GrammarParser.BlockContext):
         pass
 
 

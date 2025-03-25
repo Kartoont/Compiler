@@ -23,21 +23,21 @@ conditionalStatement
     ;
 
 ifStatement
-    : 'if' '(' condition=expr ')' '{' thenBranch=statementBlock '}'
+    : 'if' '(' condition=expr ')' thenBranch=block
       elseIfStatement*
       elseStatement?                                    # IfStmt
     ;
 
 elseIfStatement
-    : 'else' 'if' '(' condition=expr ')' '{' thenBranch=statementBlock '}'  # ElseIfStmt
+    : 'else' 'if' '(' condition=expr ')' thenBranch=block  # ElseIfStmt
     ;
 
 elseStatement
-    : 'else' '{' elseBranch=statementBlock '}'           # ElseStmt
+    : 'else' elseBranch=block           # ElseStmt
     ;
 
-statementBlock
-    : statement*
+block
+    : '{' statement* '}'
     ;
 
 

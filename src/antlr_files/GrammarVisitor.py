@@ -49,8 +49,8 @@ class GrammarVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
-    # Visit a parse tree produced by GrammarParser#statementBlock.
-    def visitStatementBlock(self, ctx:GrammarParser.StatementBlockContext):
+    # Visit a parse tree produced by GrammarParser#block.
+    def visitBlock(self, ctx:GrammarParser.BlockContext):
         return self.visitChildren(ctx)
 
 
