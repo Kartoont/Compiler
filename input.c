@@ -1,13 +1,13 @@
-// pointer_assignment.c
 #include <stdio.h>
 
 int main() {
-    int arr[3] = {1, 2, 3};
-    int *p = arr;
+    int n = 0;
+    int i = 1;
+    while (i < 10) {
+        n = n + i;
+        printf("n = %d\n", n);
+        i++;
+    }
 
-    int result = *p;
-    int result2 = *(p + 1);
-    printf("%d \n", result);
-    printf("%d", result2);
     return 0;
 }

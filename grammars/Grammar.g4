@@ -15,6 +15,8 @@ statement
     | functionCall ';' inlineComment?
     | conditionalStatement inlineComment?
     | standaloneComment
+    | block
+    | loop
     ;
 
 
@@ -23,13 +25,13 @@ conditionalStatement
     ;
 
 ifStatement
-    : 'if' '(' condition=expr ')' thenBranch=block
+    : 'if' '(' condition ')' thenBranch=block
       elseIfStatement*
       elseStatement?                                    # IfStmt
     ;
 
 elseIfStatement
-    : 'else' 'if' '(' condition=expr ')' thenBranch=block  # ElseIfStmt
+    : 'else' 'if' '(' condition ')' thenBranch=block  # ElseIfStmt
     ;
 
 elseStatement
@@ -39,11 +41,6 @@ elseStatement
 block
     : '{' statement* '}'
     ;
-
-
-
-
-
 
 ret : 'return' expr ';' inlineComment?;
 
@@ -58,6 +55,17 @@ functionCall
 argumentList
     : expr (',' (expr | ID ('[' expr ']')* ) )*
     ;
+
+// Loops
+loop
+    : 'while' '(' expr ')' block # WhileLoop
+    | 'for' '(' forInit? ';' condition? ';' update? ')' block # ForLoop // expr is needs to be a condition
+    | 'do' block 'while' '(' expr ')' ';' # DoWhileLoop
+    ;
+
+forInit : definition (',' assignment )* ;
+condition : expr ;
+update : (expr | assignment) (',' (expr | assignment) )* ;
 
 // EXPRESSION
 expr
@@ -79,6 +87,7 @@ expr
     | ID                                           # Identifier
     | ID ('[' expr ']')+                           # ArrayAccess
     ;
+
 
 literal
     : INTEGER
@@ -114,6 +123,7 @@ assignment
     : ID ( '[' expr ']' )* '=' expr           # SimpleAssignment
     | '*' ID '=' expr                         # DereferenceAssignment
     ;
+
 
 // TOKENS / LEXER RULES
 STAR    : '*' ;

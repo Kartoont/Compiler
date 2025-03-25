@@ -227,9 +227,6 @@ class BitwiseNotNode(TreeNode):
         self.value = '~'
 
 
-
-
-
 class SimpleAssignmentNode(TreeNode):
     def __init__(self, identifier: IdentifierNode, expression: TreeNode):
         super().__init__()
@@ -333,6 +330,7 @@ class IncludeNode(TreeNode):
         header_node.value = header_name
         self.append_child(header_node)
 
+
 class PrintfNode(TreeNode):
     def __init__(self, format_string: LiteralNode, arguments: List[TreeNode]):
         super().__init__()
@@ -342,6 +340,7 @@ class PrintfNode(TreeNode):
         for arg in arguments:
             self.append_child(arg)
             self.args.append(arg)
+
 
 class ScanfNode(TreeNode):
     def __init__(self, format_string: LiteralNode, arguments: List[TreeNode]):
@@ -359,6 +358,7 @@ class ArgumentNode(TreeNode):
         super().__init__()
         self.expression = self.append_child(expression)
 
+
 class FunctionCallNode:
     def __init__(self, function_name, arguments):
         self.function_name = function_name
@@ -366,6 +366,7 @@ class FunctionCallNode:
 
     def __repr__(self):
         return f"FunctionCallNode({self.function_name}, {self.arguments})"
+
 
 class ArrayNode(TreeNode):
     """
@@ -375,6 +376,7 @@ class ArrayNode(TreeNode):
       - an ArrayNode (nested braces)
       - any expression
     """
+
     def __init__(self):
         super().__init__()
         self.value = "ArrayInit "  # or "Initializer"
@@ -386,6 +388,7 @@ class ArrayAccessNode(TreeNode):
     'identifier' is the array name (IdentifierNode),
     'indices' is a list of index expressions (TreeNode).
     """
+
     def __init__(self, identifier: IdentifierNode, indices: List[TreeNode]):
         super().__init__()
         self.identifier = self.append_child(identifier)
@@ -394,11 +397,29 @@ class ArrayAccessNode(TreeNode):
             self.indices.append(self.append_child(idx_expr))
         self.value = "ArrayAccess"
 
+
 class ReturnNode(TreeNode):
     def __init__(self, expression: TreeNode):
         super().__init__()
         self.expression = self.append_child(expression)
         self.value = "return"
+
+
+# class BlockNode(TreeNode):
+#     def __init__(self, statements: List[TreeNode]):
+#         super().__init__()
+#         self.value = "Block"
+#         for stmt in statements:
+#             self.append_child(stmt)
+
+
+class WhileNode(TreeNode):
+    def __init__(self, condition: TreeNode, body: TreeNode):
+        super().__init__()
+        self.condition = self.append_child(condition)
+        self.body = self.append_child(body)
+        self.value = "whileLoop"
+
 
 class IfNode(TreeNode):
     def __init__(self, condition, then_block, else_block=None):
@@ -414,6 +435,7 @@ class IfNode(TreeNode):
         if else_block:
             self.append_child(else_block)
 
+
 class ElseIfNode(TreeNode):
     def __init__(self, condition, then_block, else_block=None):
         super().__init__()
@@ -427,6 +449,7 @@ class ElseIfNode(TreeNode):
             self.append_child(then_block)
         if else_block:
             self.append_child(else_block)
+
 
 class ElseNode(TreeNode):
     def __init__(self, condition, then_block, else_block=None):
@@ -444,13 +467,11 @@ class ElseNode(TreeNode):
 
 
 class BlockNode(TreeNode):
-    def __init__(self):
+    def __init__(self, value="Then"):
         super().__init__()
         self.statements = []
-        self.value = "Then"
+        self.value = value
 
     def add_statement(self, stmt):
         self.statements.append(stmt)
         self.append_child(stmt)
-
-

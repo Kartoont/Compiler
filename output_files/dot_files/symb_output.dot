@@ -2,12 +2,8 @@ digraph SymbolTable {
 node [shape=record];
 symboltable [label="Symbol Table", style=filled, fillcolor=lightgray];
 symboltable [label="main", style=filled, fillcolor=lightblue];
-node0 [label="{arr | Type: int[3]}", style=filled, fillcolor=white];
+node0 [label="{n | Type: int}", style=filled, fillcolor=white];
 symboltable -> node0;
-node1 [label="{p | Type: int*}", style=filled, fillcolor=lightyellow];
+node1 [label="{i | Type: int}", style=filled, fillcolor=white];
 symboltable -> node1;
-node2 [label="{result | Type: int}", style=filled, fillcolor=white];
-symboltable -> node2;
-node3 [label="{result2 | Type: int}", style=filled, fillcolor=white];
-symboltable -> node3;
 }

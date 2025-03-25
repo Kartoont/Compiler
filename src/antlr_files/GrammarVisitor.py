@@ -84,6 +84,36 @@ class GrammarVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by GrammarParser#WhileLoop.
+    def visitWhileLoop(self, ctx:GrammarParser.WhileLoopContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#ForLoop.
+    def visitForLoop(self, ctx:GrammarParser.ForLoopContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#DoWhileLoop.
+    def visitDoWhileLoop(self, ctx:GrammarParser.DoWhileLoopContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#forInit.
+    def visitForInit(self, ctx:GrammarParser.ForInitContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#condition.
+    def visitCondition(self, ctx:GrammarParser.ConditionContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#update.
+    def visitUpdate(self, ctx:GrammarParser.UpdateContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by GrammarParser#Cast.
     def visitCast(self, ctx:GrammarParser.CastContext):
         return self.visitChildren(ctx)

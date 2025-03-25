@@ -143,6 +143,60 @@ class GrammarListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by GrammarParser#WhileLoop.
+    def enterWhileLoop(self, ctx:GrammarParser.WhileLoopContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#WhileLoop.
+    def exitWhileLoop(self, ctx:GrammarParser.WhileLoopContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#ForLoop.
+    def enterForLoop(self, ctx:GrammarParser.ForLoopContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#ForLoop.
+    def exitForLoop(self, ctx:GrammarParser.ForLoopContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#DoWhileLoop.
+    def enterDoWhileLoop(self, ctx:GrammarParser.DoWhileLoopContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#DoWhileLoop.
+    def exitDoWhileLoop(self, ctx:GrammarParser.DoWhileLoopContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#forInit.
+    def enterForInit(self, ctx:GrammarParser.ForInitContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#forInit.
+    def exitForInit(self, ctx:GrammarParser.ForInitContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#condition.
+    def enterCondition(self, ctx:GrammarParser.ConditionContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#condition.
+    def exitCondition(self, ctx:GrammarParser.ConditionContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#update.
+    def enterUpdate(self, ctx:GrammarParser.UpdateContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#update.
+    def exitUpdate(self, ctx:GrammarParser.UpdateContext):
+        pass
+
+
     # Enter a parse tree produced by GrammarParser#Cast.
     def enterCast(self, ctx:GrammarParser.CastContext):
         pass

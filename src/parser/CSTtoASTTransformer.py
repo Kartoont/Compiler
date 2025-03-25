@@ -2,6 +2,7 @@ from antlr4.tree.Tree import TerminalNode
 
 from src.antlr_files.GrammarParser import GrammarParser
 from src.antlr_files.GrammarVisitor import GrammarVisitor
+from src.parser.TransformHelperFunctions import *
 from src.parser.TreeNode import *
 from src.parser.AST import AST
 
@@ -185,6 +186,60 @@ class CSTtoASTTransformer(GrammarVisitor):
                 final_args.append(n)
 
         return ScanfNode(format_string, final_args)
+
+    #-------------------------------------------------
+    # Loops
+    #-------------------------------------------------
+    def visitWhileLoop(self, ctx: GrammarParser.WhileLoopContext):
+        condition = self.visit(ctx.expr())
+        # Visit the block
+        block_node = self.visit(ctx.block())
+
+        return WhileNode(condition, block_node)
+
+    def visitForLoop(self, ctx: GrammarParser.ForLoopContext):
+        # Translate to While loop
+        init = self.visit(ctx.forInit()) if ctx.forInit() else None
+        condition = self.visit(ctx.condition()) if ctx.condition() else None
+        update = self.visit(ctx.update()) if ctx.update() else None
+        new_while_block = self.visit(ctx.block())
+
+        # Create a list of statements, starting with the initialization (if it exists)
+        statements = []
+        if init:
+            statements.append(init)
+
+        # Create the WhileNode. If there's no condition, use a LiteralNode with the value 1 (true)
+        if condition:
+            while_node = WhileNode(condition, new_while_block)
+        else:
+            while_node = WhileNode(LiteralNode(1), new_while_block)  # Always true
+
+        statements.append(while_node)
+
+        # Add the update at the end of the block
+        if update:
+            new_while_block.add_statement(update)
+
+        # Create a BlockNode to encapsulate the statements
+        block_node = BlockNode("For loop to while loop translation")
+        for stmt in statements:
+            block_node.add_statement(stmt)
+
+        return block_node
+
+    # ------------------------------------------------
+    # Block
+    # ------------------------------------------------
+    def visitBlock(self, ctx: GrammarParser.BlockContext):
+        block_node = BlockNode()
+
+        for statement_ctx in ctx.statement():
+            node = self.visit(statement_ctx)
+            node.source_text = statement_ctx.getText()
+            block_node.add_statement(node)
+
+        return block_node
 
     # ------------------------------------------------
     # Comments
@@ -402,6 +457,8 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         return DereferenceOfNode(expr_node, amount_of_dereferences)
 
+
+
     # ------------------------------------------------
     # Op-helper: check pointer compatibility
     # ------------------------------------------------
@@ -463,6 +520,12 @@ class CSTtoASTTransformer(GrammarVisitor):
         # Voor && ||
         if op in ['&&', '||']:
             return
+
+    # ------------------------------------------------
+    # Conditional visitor
+    # ------------------------------------------------
+    def visitCondition(self, ctx: GrammarParser.ConditionContext):
+        return self.visit(ctx.expr())
 
     # ------------------------------------------------
     # Expression Visitors (AddSub, MulDiv, etc.)
@@ -1516,142 +1579,3 @@ class CSTtoASTTransformer(GrammarVisitor):
             else_block.add_statement(stmt_node)
 
         return ElseNode(None, else_block, None)
-
-
-def decode_char_literal(c_str: str) -> str:
-    """
-    Zet een C-achtige escape-sequentie om naar het bijbehorende python-karakter.
-    Voorbeelden:
-      '\\n' -> '\n'
-      '\\t' -> '\t'
-      '\\0' -> '\x00' (NUL-char)
-    """
-    # Met unicode_escape decode je de standaard backslash-escapes van Python.
-    # Daardoor wordt '\\n' -> '\n', '\\t' -> '\t', etc.
-    decoded = c_str.encode('utf-8').decode('unicode_escape')
-    return decoded
-
-
-def parse_array_type(type_str: str):
-    """
-    Given a type string like 'int[2][3]', return (base_type='int', dimensions=[2,3]).
-    If there are no brackets, return (type_str, []).
-    """
-    base = []
-    dims = []
-    i = 0
-    while i < len(type_str):
-        if type_str[i] == '[':
-            # collect digits up to ']'
-            i += 1
-            size_str = []
-            while i < len(type_str) and type_str[i] != ']':
-                size_str.append(type_str[i])
-                i += 1
-            # skip ']'
-            # parse integer if possible
-            dim_val_str = "".join(size_str).strip()
-            if dim_val_str:  # e.g. '2'
-                dim_val = int(dim_val_str)  # if not int, might raise ValueError
-            else:
-                dim_val = 0  # or treat as unknown
-            dims.append(dim_val)
-        else:
-            base.append(type_str[i])
-        i += 1
-
-    base_type = "".join(base).strip()
-    if base_type.endswith('*'):
-        # If pointer star is possible, handle that if needed
-        # but we'll assume none here. Or parse them carefully.
-        pass
-
-    return base_type, dims
-
-
-def get_array_element_type(full_type: str, index_count: int) -> str:
-    """
-    E.g. full_type = 'int[2][3]', index_count=2 => 'int'
-         full_type = 'float[4]', index_count=1 => 'float'
-    If leftover dims remain, we might return something like 'int[3]' or an error if index_count is too large.
-    """
-    base_type, dims = parse_array_type(full_type)
-
-    if index_count > len(dims):
-        # e.g. we did matrix[0][0][0] with only 2 dims => error
-        # Return something to indicate mismatch
-        return None
-
-    leftover = dims[index_count:]
-    if not leftover:
-        # No more dims => base type
-        return base_type
-    else:
-        # Rebuild a partial type
-        sub = base_type
-        for d in leftover:
-            sub += f"[{d}]"
-        return sub
-
-
-def check_array_initializer(
-        arr_node: ArrayNode,
-        base_type: str,
-        dims: list[int],
-        transformer: "CSTtoASTTransformer",
-        line: int,
-        pos: int
-):
-    """
-    Recursively verify that arr_node has the correct number of elements
-    and shape for dims[0], and if dims > 1, each child must be another
-    ArrayNode of shape dims[1..].
-    Also cast leaf elements if needed (e.g. if base_type is 'int', cast them).
-    """
-    if not dims:
-        # If for some reason we have no dims, it's an error in the definition
-        print(
-            f"[ Error ] line {line}, position {pos}: too many elements in initializer for non-array type '{base_type}'.")
-        raise Exception("Initializer shape mismatch")
-
-    # The top dimension count must match the child_nodes length
-    required_size = dims[0]
-    actual_size = len(arr_node.child_nodes)
-    if actual_size != required_size:
-        print(
-            f"[ Error ] line {line}, position {pos}: array dimension mismatch, expected {required_size} but got {actual_size}.")
-        raise Exception("Array dimension mismatch")
-
-    # If dims == 1, then each child is a leaf that should unify with base_type
-    if len(dims) == 1:
-        # cast each child to base_type if needed
-        for i, child in enumerate(arr_node.child_nodes):
-            # child might be an expression node, literal, etc.
-            # unify or cast it to base_type
-            child_type = transformer.infer_type(child)
-            if child_type is not None and (
-                    base_type not in transformer.type_ranks or child_type not in transformer.type_ranks):
-                # e.g. pointer mismatch => error
-                # or other type. We'll do a simple approach: if 'int', we cast numeric, else error
-                if base_type in ("int", "float", "char"):
-                    # We'll forcibly cast
-                    arr_node.child_nodes[i] = CastNode(TypeNode(base_type), child)
-                else:
-                    print(f"[ Error ] line {line}, position {pos}: cannot cast initializer element to '{base_type}'.")
-                    raise Exception("Initializer type mismatch")
-            else:
-                # If it's e.g. a float or int, let's do normal unify
-                new_child = transformer.unify_scalar(child, base_type)
-                arr_node.child_nodes[i] = new_child
-    else:
-        # We have multiple dims, so each child must be an ArrayNode
-        sub_dims = dims[1:]
-        for child in arr_node.child_nodes:
-            if not isinstance(child, ArrayNode):
-                print(
-                    f"[ Error ] line {line}, position {pos}: initializer expects nested braces but got a scalar expression.")
-                raise Exception("Array dimension mismatch")
-
-            check_array_initializer(child, base_type, sub_dims, transformer, line, pos)
-
-
