@@ -400,3 +400,57 @@ class ReturnNode(TreeNode):
         self.expression = self.append_child(expression)
         self.value = "return"
 
+class IfNode(TreeNode):
+    def __init__(self, condition, then_block, else_block=None):
+        super().__init__()
+        self.value = "if"
+        self.condition = condition
+        self.then_block = then_block
+        self.else_block = else_block
+        if condition:
+            self.append_child(condition)
+        if then_block:
+            self.append_child(then_block)
+        if else_block:
+            self.append_child(else_block)
+
+class ElseIfNode(TreeNode):
+    def __init__(self, condition, then_block, else_block=None):
+        super().__init__()
+        self.value = "Else If"
+        self.condition = condition
+        self.then_block = then_block
+        self.else_block = else_block
+        if condition:
+            self.append_child(condition)
+        if then_block:
+            self.append_child(then_block)
+        if else_block:
+            self.append_child(else_block)
+
+class ElseNode(TreeNode):
+    def __init__(self, condition, then_block, else_block=None):
+        super().__init__()
+        self.value = "Else"
+        self.condition = condition
+        self.then_block = then_block
+        self.else_block = else_block
+        if condition:
+            self.append_child(condition)
+        if then_block:
+            self.append_child(then_block)
+        if else_block:
+            self.append_child(else_block)
+
+
+class BlockNode(TreeNode):
+    def __init__(self):
+        super().__init__()
+        self.statements = []
+        self.value = "Then"
+
+    def add_statement(self, stmt):
+        self.statements.append(stmt)
+        self.append_child(stmt)
+
+

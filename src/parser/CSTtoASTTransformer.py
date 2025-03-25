@@ -1456,6 +1456,69 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         return args
 
+    # ------------------------------------------------
+    # If-elseIf-else Statements
+    # ------------------------------------------------
+    # Add these methods to the CSTtoASTTransformer class
+    def visitIfStmt(self, ctx: GrammarParser.IfStmtContext):
+        # Evalueer de voorwaarde
+        condition_node = self.visit(ctx.condition)
+
+        # Maak een BlockNode voor de then-branch en voeg alle statements toe
+        then_block = BlockNode()
+        for stmt in ctx.thenBranch.statement():
+            stmt_node = self.visit(stmt)
+            then_block.add_statement(stmt_node)
+
+        # Verwerk de else-if branches (als er meerdere zijn, koppel ze als een keten)
+        else_node = None
+        if ctx.elseIfStatement():
+            for else_if_ctx in ctx.elseIfStatement():
+                else_if_node = self.visitElseIfStmt(else_if_ctx)
+                if else_node is None:
+                    else_node = else_if_node
+                else:
+                    current = else_node
+                    while isinstance(current, IfNode) and current.else_block is not None and isinstance(
+                            current.else_block, IfNode):
+                        current = current.else_block
+                    current.else_block = else_if_node
+
+        # Verwerk de else branch (indien aanwezig)
+        if ctx.elseStatement():
+            else_block = self.visitElseStmt(ctx.elseStatement())
+            if else_node is None:
+                else_node = else_block
+            else:
+                current = else_node
+                while isinstance(current, IfNode) and current.else_block is not None and isinstance(current.else_block,
+                                                                                                    IfNode):
+                    current = current.else_block
+                current.else_block = else_block
+
+        return IfNode(condition_node, then_block, else_node)
+
+    def visitElseIfStmt(self, ctx: GrammarParser.ElseIfStmtContext):
+        # Evalueer de voorwaarde voor de else-if branch
+        condition_node = self.visit(ctx.condition)
+
+        # Maak een BlockNode voor de then-branch en voeg alle statements toe
+        then_block = BlockNode()
+        for stmt in ctx.thenBranch.statement():
+            stmt_node = self.visit(stmt)
+            then_block.add_statement(stmt_node)
+
+        return ElseIfNode(condition_node, then_block, None)
+
+    def visitElseStmt(self, ctx : GrammarParser.ElseStmtContext):
+        # Maak een BlockNode voor de else branch en voeg alle statements toe
+        else_block = BlockNode()
+        for stmt in ctx.elseBranch.statement():
+            stmt_node = self.visit(stmt)
+            else_block.add_statement(stmt_node)
+
+        return ElseNode(else_block, None)
+
 
 def decode_char_literal(c_str: str) -> str:
     """

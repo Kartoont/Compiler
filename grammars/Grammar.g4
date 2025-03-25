@@ -13,8 +13,37 @@ statement
     | declaration ';' inlineComment?
     | assignment ';' inlineComment?
     | functionCall ';' inlineComment?
+    | conditionalStatement inlineComment?
     | standaloneComment
     ;
+
+
+conditionalStatement
+    : ifStatement
+    ;
+
+ifStatement
+    : 'if' '(' condition=expr ')' '{' thenBranch=statementBlock '}'
+      elseIfStatement*
+      elseStatement?                                    # IfStmt
+    ;
+
+elseIfStatement
+    : 'else' 'if' '(' condition=expr ')' '{' thenBranch=statementBlock '}'  # ElseIfStmt
+    ;
+
+elseStatement
+    : 'else' '{' elseBranch=statementBlock '}'           # ElseStmt
+    ;
+
+statementBlock
+    : statement*
+    ;
+
+
+
+
+
 
 ret : 'return' expr ';' inlineComment?;
 

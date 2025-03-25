@@ -1,9 +1,33 @@
 #include <stdio.h>
-int main() {
-    char numbers[5] = {'a', 'b', 'c','d', 'e'};
-    char *p;
 
-    p = numbers;
-    printf("p = %c", *(p++));
+int main() {
+    int a = 10;
+    int b = 20;
+
+    if (a < b) {
+        printf("a is kleiner dan b\n");
+    }
+
+
+    if (a > b) {
+        printf("a is groter dan b\n");
+    } else {
+        printf("a is niet groter dan b\n");
+    }
+
+    if (a == b) {
+        printf("a is gelijk aan b\n");
+    } else if (a < b) {
+        printf("a is nog steeds kleiner dan b\n");
+    } else {
+        printf("geen van bovenstaande\n");
+    }
+
+    if (a < b) {
+        if (a > 5) {
+            printf("a is tussen 5 en b\n");
+        }
+    }
+
     return 0;
 }

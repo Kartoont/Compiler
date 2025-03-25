@@ -44,6 +44,51 @@ class GrammarListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by GrammarParser#conditionalStatement.
+    def enterConditionalStatement(self, ctx:GrammarParser.ConditionalStatementContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#conditionalStatement.
+    def exitConditionalStatement(self, ctx:GrammarParser.ConditionalStatementContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#IfStmt.
+    def enterIfStmt(self, ctx:GrammarParser.IfStmtContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#IfStmt.
+    def exitIfStmt(self, ctx:GrammarParser.IfStmtContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#ElseIfStmt.
+    def enterElseIfStmt(self, ctx:GrammarParser.ElseIfStmtContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#ElseIfStmt.
+    def exitElseIfStmt(self, ctx:GrammarParser.ElseIfStmtContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#ElseStmt.
+    def enterElseStmt(self, ctx:GrammarParser.ElseStmtContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#ElseStmt.
+    def exitElseStmt(self, ctx:GrammarParser.ElseStmtContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#statementBlock.
+    def enterStatementBlock(self, ctx:GrammarParser.StatementBlockContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#statementBlock.
+    def exitStatementBlock(self, ctx:GrammarParser.StatementBlockContext):
+        pass
+
+
     # Enter a parse tree produced by GrammarParser#ret.
     def enterRet(self, ctx:GrammarParser.RetContext):
         pass

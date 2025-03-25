@@ -29,6 +29,31 @@ class GrammarVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by GrammarParser#conditionalStatement.
+    def visitConditionalStatement(self, ctx:GrammarParser.ConditionalStatementContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#IfStmt.
+    def visitIfStmt(self, ctx:GrammarParser.IfStmtContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#ElseIfStmt.
+    def visitElseIfStmt(self, ctx:GrammarParser.ElseIfStmtContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#ElseStmt.
+    def visitElseStmt(self, ctx:GrammarParser.ElseStmtContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#statementBlock.
+    def visitStatementBlock(self, ctx:GrammarParser.StatementBlockContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by GrammarParser#ret.
     def visitRet(self, ctx:GrammarParser.RetContext):
         return self.visitChildren(ctx)
