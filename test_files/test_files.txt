@@ -65,3 +65,6 @@
 ../test_files/parser_tests/additional_tests/additional_test_file_3.c
 ../test_files/parser_tests/additional_tests/additional_test_file_4.c
 ../test_files/parser_tests/additional_tests/additional_test_file_5.c
+../test_files/parser_tests/if-else-tests/if_test_file_0.c
+../test_files/parser_tests/if-else-tests/if_test_file_1.c
+../test_files/parser_tests/if-else-tests/if_test_file_2.c

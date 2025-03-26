@@ -1,5 +1,5 @@
-; ModuleID = "input.c"
-target triple = "x86_64-unknown-linux-gnu"
+; ModuleID = "./test_files/parser_tests/test.c"
+target triple = "arm64-apple-darwin24.3.0"
 target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-f80:128-n8:16:32:64-S128"
 
 declare i32 @"printf"(i8* %".1", ...)
@@ -9,84 +9,45 @@ declare i32 @"scanf"(i8* %".1", ...)
 define dso_local i32 @"main"() noinline nounwind optnone uwtable
 {
 entry:
-  ; // Nested while loops
-  ; inti=0;
-  %".4" = alloca i32, align 4
-  store i32 0, i32* %".4", align 4
-  ; while(i<3){intj=0;while(j<2){printf(\"Nested while: i=%d, j=%d\n\",i,j);j++;}i++;}
-  br label %"0"
-"0":
-  %".8" = load i32, i32* %".4"
-  %".9" = icmp slt i32 %".8", 3
-  %".10" = zext i1 %".9" to i32
-  %".11" = icmp ne i32 %".10", 0
-  br i1 %".11", label %"1", label %"2"
-"1":
-  %".13" = alloca i32, align 4
-  store i32 0, i32* %".13", align 4
-  br label %"3"
-"2":
-  ; // Nested for-do-while
-  ; for(intx=0;x<2;x++){inty=0;do{printf(\"For-do-while: x=%d, y=%d\n\",x,y);y++;}while(y<2);}
-  %".35" = alloca i32, align 4
-  store i32 0, i32* %".35", align 4
-  br label %"7"
-"3":
-  %".16" = load i32, i32* %".13"
-  %".17" = icmp slt i32 %".16", 2
-  %".18" = zext i1 %".17" to i32
-  %".19" = icmp ne i32 %".18", 0
-  br i1 %".19", label %"4", label %"5"
-"4":
-  %".21" = bitcast [27 x i8]* @"printf_fmt_6" to i8*
-  %".22" = load i32, i32* %".4"
-  %".23" = load i32, i32* %".13"
-  %".24" = call i32 (i8*, ...) @"printf"(i8* %".21", i32 %".22", i32 %".23")
-  %".25" = load i32, i32* %".13"
-  %".26" = add i32 %".25", 1
-  store i32 %".26", i32* %".13"
-  br label %"3"
-"5":
-  %".29" = load i32, i32* %".4"
-  %".30" = add i32 %".29", 1
-  store i32 %".30", i32* %".4"
-  br label %"0"
-"7":
-  %".38" = load i32, i32* %".35"
-  %".39" = icmp slt i32 %".38", 2
-  %".40" = zext i1 %".39" to i32
-  %".41" = icmp ne i32 %".40", 0
-  br i1 %".41", label %"8", label %"9"
-"8":
-  %".43" = alloca i32, align 4
-  store i32 0, i32* %".43", align 4
-  br label %"10"
-"9":
+  ; inta=5;
+  %".3" = alloca i32, align 4
+  store i32 5, i32* %".3", align 4
+  ; intb=10;
+  %".6" = alloca i32, align 4
+  store i32 10, i32* %".6", align 4
+  ; intc=15;
+  %".9" = alloca i32, align 4
+  store i32 15, i32* %".9", align 4
+  ; intd=5;
+  %".12" = alloca i32, align 4
+  store i32 5, i32* %".12", align 4
+  ; floatx=7.5;
+  %".15" = alloca float, align 4
+  store float 0x401e000000000000, float* %".15", align 4
+  ; floaty=12.3;
+  %".18" = alloca float, align 4
+  store float 0x40289999a0000000, float* %".18", align 4
+  ; intresult=0;
+  %".21" = alloca i32, align 4
+  store i32 0, i32* %".21", align 4
+  ; printf(\"result=%d\n\",result=a+b);
+  %".24" = bitcast [11 x i8]* @"printf_fmt_0" to i8*
+  %".25" = load i32, i32* %".3"
+  %".26" = load i32, i32* %".6"
+  %".27" = add i32 %".25", %".26"
+  store i32 %".27", i32* %".21"
+  %".29" = call i32 (i8*, ...) @"printf"(i8* %".24", i32 %".27")
+  ; printf(\"result=%d\n\",result=result*2);
+  %".31" = bitcast [11 x i8]* @"printf_fmt_1" to i8*
+  %".32" = load i32, i32* %".21"
+  %".33" = mul i32 %".32", 2
+  store i32 %".33", i32* %".21"
+  %".35" = call i32 (i8*, ...) @"printf"(i8* %".31", i32 %".33")
   ret i32 0
-"10":
-  %".46" = load i32, i32* %".43"
-  %".47" = icmp slt i32 %".46", 2
-  %".48" = zext i1 %".47" to i32
-  br label %"11"
-"11":
-  %".50" = bitcast [27 x i8]* @"printf_fmt_13" to i8*
-  %".51" = load i32, i32* %".35"
-  %".52" = load i32, i32* %".43"
-  %".53" = call i32 (i8*, ...) @"printf"(i8* %".50", i32 %".51", i32 %".52")
-  %".54" = load i32, i32* %".43"
-  %".55" = add i32 %".54", 1
-  store i32 %".55", i32* %".43"
-  %".57" = trunc i32 %".54" to i1
-  br i1 %".57", label %"10", label %"12"
-"12":
-  %".59" = load i32, i32* %".35"
-  %".60" = add i32 %".59", 1
-  store i32 %".60", i32* %".35"
-  br label %"7"
 }
 
-@"printf_fmt_6" = global [27 x i8] c"Nested while: i=%d, j=%d\5cn\00"
-@"printf_fmt_13" = global [27 x i8] c"For-do-while: x=%d, y=%d\5cn\00"
+@"printf_fmt_0" = global [11 x i8] c"result=%d\0a\00"
+@"printf_fmt_1" = global [11 x i8] c"result=%d\0a\00"
 !llvm.module.flags = !{ !0, !1, !2, !3, !4 }
 !llvm.ident = !{ !5 }
 !0 = !{ i32 1, !"wchar_size", i32 4 }

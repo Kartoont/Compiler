@@ -1442,6 +1442,11 @@ class CSTtoASTTransformer(GrammarVisitor):
                     node = self.visit(next_child)
                     args.append(node)
                     i += 1
+                if isinstance(next_child,GrammarParser.AssignmentContext):
+                    # Dit is een assignment (bijv. a = b)
+                    node = self.visit(next_child)
+                    args.append(node)
+                    i += 1
 
                 else:
                     # Hier hebben we: ID ('[' expr ']')*
@@ -1451,6 +1456,8 @@ class CSTtoASTTransformer(GrammarVisitor):
                     # Check of deze ID gedefinieerd is
                     st = self.symbol_tables[self.current_function]
                     if not st.is_defined(var_name):
+                        #if possible visit the next child to get the line and pos
+                        next_child = ctx.getChild(i)
                         line = next_child.symbol.line
                         pos = next_child.symbol.column
                         print(f"[ Error ] line {line}, position {pos}: use of undefined variable '{var_name}'")

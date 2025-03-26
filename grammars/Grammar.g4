@@ -53,7 +53,7 @@ functionCall
     | 'scanf' '(' argumentList ')'                # ScanfCall
     ;
 argumentList
-    : expr (',' (expr | ID ('[' expr ']')* ) )*
+    : (expr|assignment) (',' ((expr|assignment) | ID ('[' (expr|assignment) ']')* ) )*
     ;
 
 // Loops

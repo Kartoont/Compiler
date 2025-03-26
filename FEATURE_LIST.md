@@ -68,5 +68,7 @@ Additional features:
 - Return in main function possible, but not necessary.
 - Automatic casting from char to int and back.
 - Comments outside main function are ignored.
+- Assignment inside of printf is supported.
+- Assignment inside of if condition is supported.
 
 TODO: shorter += implementation
