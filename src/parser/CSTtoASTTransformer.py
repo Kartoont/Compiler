@@ -1549,6 +1549,7 @@ class CSTtoASTTransformer(GrammarVisitor):
         return ElseNode(None, else_block, None)
 
 
+
     def visitEnumDeclaration(self, ctx: GrammarParser.EnumDeclarationContext):
         enum_name = ctx.ID().getText()
         enum_values = {}
