@@ -17,7 +17,7 @@ statement
     | standaloneComment
     | block
     | loop
-    | enumDeclaration inlineComment?
+    | enumDeclaration ';' inlineComment?
     ;
 
 conditionalStatement
