@@ -458,5 +458,59 @@ class GrammarListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by GrammarParser#switch.
+    def enterSwitch(self, ctx:GrammarParser.SwitchContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#switch.
+    def exitSwitch(self, ctx:GrammarParser.SwitchContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#CaseLabel.
+    def enterCaseLabel(self, ctx:GrammarParser.CaseLabelContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#CaseLabel.
+    def exitCaseLabel(self, ctx:GrammarParser.CaseLabelContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#DefaultLabel.
+    def enterDefaultLabel(self, ctx:GrammarParser.DefaultLabelContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#DefaultLabel.
+    def exitDefaultLabel(self, ctx:GrammarParser.DefaultLabelContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#constExpr.
+    def enterConstExpr(self, ctx:GrammarParser.ConstExprContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#constExpr.
+    def exitConstExpr(self, ctx:GrammarParser.ConstExprContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#break.
+    def enterBreak(self, ctx:GrammarParser.BreakContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#break.
+    def exitBreak(self, ctx:GrammarParser.BreakContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#continue.
+    def enterContinue(self, ctx:GrammarParser.ContinueContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#continue.
+    def exitContinue(self, ctx:GrammarParser.ContinueContext):
+        pass
+
+
 
 del GrammarParser

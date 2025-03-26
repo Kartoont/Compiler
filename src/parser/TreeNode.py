@@ -469,6 +469,7 @@ class BlockNode(TreeNode):
         super().__init__()
         self.statements = []
         self.value = value
+        self.isDifferentScope = True
 
     def add_statement(self, stmt):
         self.statements.append(stmt)
@@ -477,11 +478,33 @@ class BlockNode(TreeNode):
 class EnumNode(TreeNode):
     def __init__(self, name, values):
         super().__init__()
-        self.value = "Enum"
+        self.value = "Enum: " + f"{name}"
         self.name = name
-        self.values = values
+        self.values = {val: idx for idx, val in enumerate(values)}
 
-        self.append_child(TreeNode(name))
+        for val, num in self.values.items():
+            label_node = IdentifierNode(f"{val}")
+            self.append_child(label_node)
 
-        for val in values:
-            self.append_child(TreeNode(val))
+class CaseLabelNode(TreeNode):
+    def __init__(self, expr, statements):
+        super().__init__()
+        self.value = "case"
+        self.expr = self.append_child(expr)
+        self.statements = []
+        for stmt in statements:
+            self.statements.append(self.append_child(stmt))
+
+
+class DefaultLabelNode(TreeNode):
+    def __init__(self, statements):
+        super().__init__()
+        self.value = "default"
+        self.statements = []
+        for stmt in statements:
+            self.statements.append(self.append_child(stmt))
+
+class BreakNode(TreeNode):
+    def __init__(self):
+        super().__init__()
+        self.value = "break"
