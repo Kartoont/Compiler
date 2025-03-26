@@ -127,7 +127,10 @@ enumDeclaration
     : 'enum' ID '{' enumList '}' ';' ;
 
 enumList
-    : ID (',' ID)* ;
+    : enumValue (',' enumValue)* ;
+
+enumValue
+    : ID ('=' INTEGER)? ;
 
 // TOKENS / LEXER RULES
 STAR    : '*' ;

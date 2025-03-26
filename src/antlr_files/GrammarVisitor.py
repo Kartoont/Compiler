@@ -259,5 +259,10 @@ class GrammarVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by GrammarParser#enumValue.
+    def visitEnumValue(self, ctx:GrammarParser.EnumValueContext):
+        return self.visitChildren(ctx)
+
+
 
 del GrammarParser
