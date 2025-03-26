@@ -40,7 +40,7 @@ entry:
   %".28" = call i32 (i8*, ...) @"printf"(i8* %".27")
   br label %"2"
 "2":
-  ; if(a>b){printf(\"Test 2.1: a is groter dan b\n\");}elseif(a==c){printf(\"Test 2.2: a is gelijk aan c\n\");}elseif(a!=d){printf(\"Test 2.3: a is niet gelijk aan d\n\");}else{printf(\"Test 2.4: Geen van bovenstaande voorwaarden is waar\n\");}
+  ; if(a>b){printf(\"Test 2.1: a is groter dan b\n\");}else if(a==c){printf(\"Test 2.2: a is gelijk aan c\n\");}else if(a!=d){printf(\"Test 2.3: a is niet gelijk aan d\n\");}else{printf(\"Test 2.4: Geen van bovenstaande voorwaarden is waar\n\");}
   %".31" = load i32, i32* %".3"
   %".32" = load i32, i32* %".6"
   %".33" = icmp sgt i32 %".31", %".32"
@@ -59,7 +59,7 @@ entry:
   %".44" = icmp ne i32 %".43", 0
   br i1 %".44", label %"9", label %"10"
 "7":
-  ; if(a<=c){printf(\"Test 3: Buitenste if - a <= c\n\");if(b>d){printf(\"Test 3.1: Geneste if - b > d\n\");}else{printf(\"Test 3.1: Geneste else - b <= d\n\");}if(b==c){printf(\"Test 3.2: Nog een geneste if - b == c\n\");}elseif(b>=a+c){printf(\"Test 3.2: Geneste elseif - b >= a + c\n\");if(a*2==b){printf(\"Test 3.2.1: Dubbel geneste if - a * 2 == b\n\");}else{printf(\"Test 3.2.1: Dubbel geneste else - a * 2 != b\n\");}}}
+  ; if(a<=c){printf(\"Test 3: Buitenste if - a <= c\n\");if(b>d){printf(\"Test 3.1: Geneste if - b > d\n\");}else{printf(\"Test 3.1: Geneste else - b <= d\n\");}if(b==c){printf(\"Test 3.2: Nog een geneste if - b == c\n\");}else if(b>=a+c){printf(\"Test 3.2: Geneste elseif - b >= a + c\n\");if(a*2==b){printf(\"Test 3.2.1: Dubbel geneste if - a * 2 == b\n\");}else{printf(\"Test 3.2.1: Dubbel geneste else - a * 2 != b\n\");}}}
   %".54" = load i32, i32* %".3"
   %".55" = load i32, i32* %".9"
   %".56" = icmp sle i32 %".54", %".55"
@@ -89,7 +89,7 @@ entry:
 "15":
   br label %"16"
 "16":
-  ; if(a+b>c*2){printf(\"Test 4: a + b > c * 2\n\");}elseif((a+c)*2<=b+10){printf(\"Test 4: (a + c) * 2 <= b + 10\n\");}
+  ; if(a+b>c*2){printf(\"Test 4: a + b > c * 2\n\");}else if((a+c)*2<=b+10){printf(\"Test 4: (a + c) * 2 <= b + 10\n\");}
   %".128" = load i32, i32* %".3"
   %".129" = load i32, i32* %".6"
   %".130" = add i32 %".128", %".129"
@@ -187,7 +187,7 @@ entry:
   %".148" = icmp ne i32 %".147", 0
   br i1 %".148", label %"46", label %"47"
 "44":
-  ; if(a<b&&c==a){printf(\"Test 5: a < b EN c == a\n\");if(b>a||d<c){printf(\"Test 5.1: b > a OF d < c\n\");if(!(a>c)){printf(\"Test 5.1.1: NIET (a > c)\n\");}}}elseif(a>=0){if(b/a==2){printf(\"Test 5.2: b / a == 2\n\");}else{printf(\"Test 5.2: b / a != 2\n\");}}else{printf(\"Test 5.3: a < 0\n\");}
+  ; if(a<b&&c==a){printf(\"Test 5: a < b EN c == a\n\");if(b>a||d<c){printf(\"Test 5.1: b > a OF d < c\n\");if(!(a>c)){printf(\"Test 5.1.1: NIET (a > c)\n\");}}}else if(a>=0){if(b/a==2){printf(\"Test 5.2: b / a == 2\n\");}else{printf(\"Test 5.2: b / a != 2\n\");}}else{printf(\"Test 5.3: a < 0\n\");}
   %".158" = load i32, i32* %".3"
   %".159" = load i32, i32* %".6"
   %".160" = icmp slt i32 %".158", %".159"
