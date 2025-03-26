@@ -350,6 +350,12 @@ class GrammarParser ( Parser ):
             if hasattr( listener, "exitStart" ):
                 listener.exitStart(self)
 
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitStart" ):
+                return visitor.visitStart(self)
+            else:
+                return visitor.visitChildren(self)
+
 
 
 
@@ -424,6 +430,12 @@ class GrammarParser ( Parser ):
             if hasattr( listener, "exitIncludes" ):
                 listener.exitIncludes(self)
 
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitIncludes" ):
+                return visitor.visitIncludes(self)
+            else:
+                return visitor.visitChildren(self)
+
 
 
 
@@ -478,6 +490,12 @@ class GrammarParser ( Parser ):
         def exitRule(self, listener:ParseTreeListener):
             if hasattr( listener, "exitMainFunction" ):
                 listener.exitMainFunction(self)
+
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitMainFunction" ):
+                return visitor.visitMainFunction(self)
+            else:
+                return visitor.visitChildren(self)
 
 
 
@@ -589,6 +607,12 @@ class GrammarParser ( Parser ):
         def exitRule(self, listener:ParseTreeListener):
             if hasattr( listener, "exitStatement" ):
                 listener.exitStatement(self)
+
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitStatement" ):
+                return visitor.visitStatement(self)
+            else:
+                return visitor.visitChildren(self)
 
 
 
@@ -759,6 +783,12 @@ class GrammarParser ( Parser ):
             if hasattr( listener, "exitConditionalStatement" ):
                 listener.exitConditionalStatement(self)
 
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitConditionalStatement" ):
+                return visitor.visitConditionalStatement(self)
+            else:
+                return visitor.visitChildren(self)
+
 
 
 
@@ -826,6 +856,12 @@ class GrammarParser ( Parser ):
         def exitRule(self, listener:ParseTreeListener):
             if hasattr( listener, "exitIfStmt" ):
                 listener.exitIfStmt(self)
+
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitIfStmt" ):
+                return visitor.visitIfStmt(self)
+            else:
+                return visitor.visitChildren(self)
 
 
 
@@ -914,6 +950,12 @@ class GrammarParser ( Parser ):
             if hasattr( listener, "exitElseIfStmt" ):
                 listener.exitElseIfStmt(self)
 
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitElseIfStmt" ):
+                return visitor.visitElseIfStmt(self)
+            else:
+                return visitor.visitChildren(self)
+
 
 
     def elseIfStatement(self):
@@ -980,6 +1022,12 @@ class GrammarParser ( Parser ):
             if hasattr( listener, "exitElseStmt" ):
                 listener.exitElseStmt(self)
 
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitElseStmt" ):
+                return visitor.visitElseStmt(self)
+            else:
+                return visitor.visitChildren(self)
+
 
 
     def elseStatement(self):
@@ -1026,6 +1074,12 @@ class GrammarParser ( Parser ):
         def exitRule(self, listener:ParseTreeListener):
             if hasattr( listener, "exitBlock" ):
                 listener.exitBlock(self)
+
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitBlock" ):
+                return visitor.visitBlock(self)
+            else:
+                return visitor.visitChildren(self)
 
 
 
@@ -1086,6 +1140,12 @@ class GrammarParser ( Parser ):
             if hasattr( listener, "exitRet" ):
                 listener.exitRet(self)
 
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitRet" ):
+                return visitor.visitRet(self)
+            else:
+                return visitor.visitChildren(self)
+
 
 
 
@@ -1143,6 +1203,12 @@ class GrammarParser ( Parser ):
             if hasattr( listener, "exitStandaloneComment" ):
                 listener.exitStandaloneComment(self)
 
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitStandaloneComment" ):
+                return visitor.visitStandaloneComment(self)
+            else:
+                return visitor.visitChildren(self)
+
 
 
 
@@ -1189,6 +1255,12 @@ class GrammarParser ( Parser ):
         def exitRule(self, listener:ParseTreeListener):
             if hasattr( listener, "exitInlineComment" ):
                 listener.exitInlineComment(self)
+
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitInlineComment" ):
+                return visitor.visitInlineComment(self)
+            else:
+                return visitor.visitChildren(self)
 
 
 
@@ -1245,6 +1317,12 @@ class GrammarParser ( Parser ):
             if hasattr( listener, "exitPrintfCall" ):
                 listener.exitPrintfCall(self)
 
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitPrintfCall" ):
+                return visitor.visitPrintfCall(self)
+            else:
+                return visitor.visitChildren(self)
+
 
     class ScanfCallContext(FunctionCallContext):
 
@@ -1263,6 +1341,12 @@ class GrammarParser ( Parser ):
         def exitRule(self, listener:ParseTreeListener):
             if hasattr( listener, "exitScanfCall" ):
                 listener.exitScanfCall(self)
+
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitScanfCall" ):
+                return visitor.visitScanfCall(self)
+            else:
+                return visitor.visitChildren(self)
 
 
 
@@ -1347,6 +1431,12 @@ class GrammarParser ( Parser ):
         def exitRule(self, listener:ParseTreeListener):
             if hasattr( listener, "exitArgumentList" ):
                 listener.exitArgumentList(self)
+
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitArgumentList" ):
+                return visitor.visitArgumentList(self)
+            else:
+                return visitor.visitChildren(self)
 
 
 
@@ -1487,6 +1577,12 @@ class GrammarParser ( Parser ):
             if hasattr( listener, "exitForLoop" ):
                 listener.exitForLoop(self)
 
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitForLoop" ):
+                return visitor.visitForLoop(self)
+            else:
+                return visitor.visitChildren(self)
+
 
     class DoWhileLoopContext(LoopContext):
 
@@ -1509,6 +1605,12 @@ class GrammarParser ( Parser ):
             if hasattr( listener, "exitDoWhileLoop" ):
                 listener.exitDoWhileLoop(self)
 
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitDoWhileLoop" ):
+                return visitor.visitDoWhileLoop(self)
+            else:
+                return visitor.visitChildren(self)
+
 
     class WhileLoopContext(LoopContext):
 
@@ -1530,6 +1632,12 @@ class GrammarParser ( Parser ):
         def exitRule(self, listener:ParseTreeListener):
             if hasattr( listener, "exitWhileLoop" ):
                 listener.exitWhileLoop(self)
+
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitWhileLoop" ):
+                return visitor.visitWhileLoop(self)
+            else:
+                return visitor.visitChildren(self)
 
 
 
@@ -1655,6 +1763,12 @@ class GrammarParser ( Parser ):
             if hasattr( listener, "exitForInit" ):
                 listener.exitForInit(self)
 
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitForInit" ):
+                return visitor.visitForInit(self)
+            else:
+                return visitor.visitChildren(self)
+
 
 
 
@@ -1710,6 +1824,12 @@ class GrammarParser ( Parser ):
             if hasattr( listener, "exitCondition" ):
                 listener.exitCondition(self)
 
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitCondition" ):
+                return visitor.visitCondition(self)
+            else:
+                return visitor.visitChildren(self)
+
 
 
 
@@ -1761,6 +1881,12 @@ class GrammarParser ( Parser ):
         def exitRule(self, listener:ParseTreeListener):
             if hasattr( listener, "exitUpdate" ):
                 listener.exitUpdate(self)
+
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitUpdate" ):
+                return visitor.visitUpdate(self)
+            else:
+                return visitor.visitChildren(self)
 
 
 
@@ -1856,6 +1982,12 @@ class GrammarParser ( Parser ):
             if hasattr( listener, "exitCast" ):
                 listener.exitCast(self)
 
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitCast" ):
+                return visitor.visitCast(self)
+            else:
+                return visitor.visitChildren(self)
+
 
     class ShiftContext(ExprContext):
 
@@ -1877,6 +2009,12 @@ class GrammarParser ( Parser ):
         def exitRule(self, listener:ParseTreeListener):
             if hasattr( listener, "exitShift" ):
                 listener.exitShift(self)
+
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitShift" ):
+                return visitor.visitShift(self)
+            else:
+                return visitor.visitChildren(self)
 
 
     class MulDivContext(ExprContext):
@@ -1902,6 +2040,12 @@ class GrammarParser ( Parser ):
             if hasattr( listener, "exitMulDiv" ):
                 listener.exitMulDiv(self)
 
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitMulDiv" ):
+                return visitor.visitMulDiv(self)
+            else:
+                return visitor.visitChildren(self)
+
 
     class AddSubContext(ExprContext):
 
@@ -1924,6 +2068,12 @@ class GrammarParser ( Parser ):
             if hasattr( listener, "exitAddSub" ):
                 listener.exitAddSub(self)
 
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitAddSub" ):
+                return visitor.visitAddSub(self)
+            else:
+                return visitor.visitChildren(self)
+
 
     class ParensContext(ExprContext):
 
@@ -1942,6 +2092,12 @@ class GrammarParser ( Parser ):
         def exitRule(self, listener:ParseTreeListener):
             if hasattr( listener, "exitParens" ):
                 listener.exitParens(self)
+
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitParens" ):
+                return visitor.visitParens(self)
+            else:
+                return visitor.visitChildren(self)
 
 
     class RelationalContext(ExprContext):
@@ -1965,6 +2121,12 @@ class GrammarParser ( Parser ):
             if hasattr( listener, "exitRelational" ):
                 listener.exitRelational(self)
 
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitRelational" ):
+                return visitor.visitRelational(self)
+            else:
+                return visitor.visitChildren(self)
+
 
     class AssignmentExprContext(ExprContext):
 
@@ -1984,6 +2146,12 @@ class GrammarParser ( Parser ):
             if hasattr( listener, "exitAssignmentExpr" ):
                 listener.exitAssignmentExpr(self)
 
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitAssignmentExpr" ):
+                return visitor.visitAssignmentExpr(self)
+            else:
+                return visitor.visitChildren(self)
+
 
     class PostfixIncDecContext(ExprContext):
 
@@ -2001,6 +2169,12 @@ class GrammarParser ( Parser ):
         def exitRule(self, listener:ParseTreeListener):
             if hasattr( listener, "exitPostfixIncDec" ):
                 listener.exitPostfixIncDec(self)
+
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitPostfixIncDec" ):
+                return visitor.visitPostfixIncDec(self)
+            else:
+                return visitor.visitChildren(self)
 
 
     class UnaryContext(ExprContext):
@@ -2020,6 +2194,12 @@ class GrammarParser ( Parser ):
         def exitRule(self, listener:ParseTreeListener):
             if hasattr( listener, "exitUnary" ):
                 listener.exitUnary(self)
+
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitUnary" ):
+                return visitor.visitUnary(self)
+            else:
+                return visitor.visitChildren(self)
 
 
     class DerefenceOfContext(ExprContext):
@@ -2047,6 +2227,12 @@ class GrammarParser ( Parser ):
             if hasattr( listener, "exitDerefenceOf" ):
                 listener.exitDerefenceOf(self)
 
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitDerefenceOf" ):
+                return visitor.visitDerefenceOf(self)
+            else:
+                return visitor.visitChildren(self)
+
 
     class ArrayAccessContext(ExprContext):
 
@@ -2071,6 +2257,12 @@ class GrammarParser ( Parser ):
             if hasattr( listener, "exitArrayAccess" ):
                 listener.exitArrayAccess(self)
 
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitArrayAccess" ):
+                return visitor.visitArrayAccess(self)
+            else:
+                return visitor.visitChildren(self)
+
 
     class IdentifierContext(ExprContext):
 
@@ -2088,6 +2280,12 @@ class GrammarParser ( Parser ):
         def exitRule(self, listener:ParseTreeListener):
             if hasattr( listener, "exitIdentifier" ):
                 listener.exitIdentifier(self)
+
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitIdentifier" ):
+                return visitor.visitIdentifier(self)
+            else:
+                return visitor.visitChildren(self)
 
 
     class BitwiseContext(ExprContext):
@@ -2111,6 +2309,12 @@ class GrammarParser ( Parser ):
             if hasattr( listener, "exitBitwise" ):
                 listener.exitBitwise(self)
 
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitBitwise" ):
+                return visitor.visitBitwise(self)
+            else:
+                return visitor.visitChildren(self)
+
 
     class PrefixIncDecContext(ExprContext):
 
@@ -2128,6 +2332,12 @@ class GrammarParser ( Parser ):
         def exitRule(self, listener:ParseTreeListener):
             if hasattr( listener, "exitPrefixIncDec" ):
                 listener.exitPrefixIncDec(self)
+
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitPrefixIncDec" ):
+                return visitor.visitPrefixIncDec(self)
+            else:
+                return visitor.visitChildren(self)
 
 
     class AddressOfContext(ExprContext):
@@ -2153,6 +2363,12 @@ class GrammarParser ( Parser ):
             if hasattr( listener, "exitAddressOf" ):
                 listener.exitAddressOf(self)
 
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitAddressOf" ):
+                return visitor.visitAddressOf(self)
+            else:
+                return visitor.visitChildren(self)
+
 
     class LiteralSupportContext(ExprContext):
 
@@ -2171,6 +2387,12 @@ class GrammarParser ( Parser ):
         def exitRule(self, listener:ParseTreeListener):
             if hasattr( listener, "exitLiteralSupport" ):
                 listener.exitLiteralSupport(self)
+
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitLiteralSupport" ):
+                return visitor.visitLiteralSupport(self)
+            else:
+                return visitor.visitChildren(self)
 
 
     class AndOrContext(ExprContext):
@@ -2193,6 +2415,12 @@ class GrammarParser ( Parser ):
         def exitRule(self, listener:ParseTreeListener):
             if hasattr( listener, "exitAndOr" ):
                 listener.exitAndOr(self)
+
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitAndOr" ):
+                return visitor.visitAndOr(self)
+            else:
+                return visitor.visitChildren(self)
 
 
 
@@ -2555,6 +2783,12 @@ class GrammarParser ( Parser ):
             if hasattr( listener, "exitLiteral" ):
                 listener.exitLiteral(self)
 
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitLiteral" ):
+                return visitor.visitLiteral(self)
+            else:
+                return visitor.visitChildren(self)
+
 
 
 
@@ -2619,6 +2853,12 @@ class GrammarParser ( Parser ):
         def exitRule(self, listener:ParseTreeListener):
             if hasattr( listener, "exitDeclaration" ):
                 listener.exitDeclaration(self)
+
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitDeclaration" ):
+                return visitor.visitDeclaration(self)
+            else:
+                return visitor.visitChildren(self)
 
 
 
@@ -2709,6 +2949,12 @@ class GrammarParser ( Parser ):
             if hasattr( listener, "exitDefinition" ):
                 listener.exitDefinition(self)
 
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitDefinition" ):
+                return visitor.visitDefinition(self)
+            else:
+                return visitor.visitChildren(self)
+
 
 
 
@@ -2768,6 +3014,12 @@ class GrammarParser ( Parser ):
             if hasattr( listener, "exitInitializer" ):
                 listener.exitInitializer(self)
 
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitInitializer" ):
+                return visitor.visitInitializer(self)
+            else:
+                return visitor.visitChildren(self)
+
 
 
 
@@ -2823,6 +3075,12 @@ class GrammarParser ( Parser ):
         def exitRule(self, listener:ParseTreeListener):
             if hasattr( listener, "exitInitList" ):
                 listener.exitInitList(self)
+
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitInitList" ):
+                return visitor.visitInitList(self)
+            else:
+                return visitor.visitChildren(self)
 
 
 
@@ -2883,6 +3141,12 @@ class GrammarParser ( Parser ):
             if hasattr( listener, "exitInitElement" ):
                 listener.exitInitElement(self)
 
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitInitElement" ):
+                return visitor.visitInitElement(self)
+            else:
+                return visitor.visitChildren(self)
+
 
 
 
@@ -2940,6 +3204,12 @@ class GrammarParser ( Parser ):
             if hasattr( listener, "exitType" ):
                 listener.exitType(self)
 
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitType" ):
+                return visitor.visitType(self)
+            else:
+                return visitor.visitChildren(self)
+
 
 
 
@@ -2994,6 +3264,12 @@ class GrammarParser ( Parser ):
         def exitRule(self, listener:ParseTreeListener):
             if hasattr( listener, "exitConst" ):
                 listener.exitConst(self)
+
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitConst" ):
+                return visitor.visitConst(self)
+            else:
+                return visitor.visitChildren(self)
 
 
 
@@ -3054,6 +3330,12 @@ class GrammarParser ( Parser ):
             if hasattr( listener, "exitDereferenceAssignment" ):
                 listener.exitDereferenceAssignment(self)
 
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitDereferenceAssignment" ):
+                return visitor.visitDereferenceAssignment(self)
+            else:
+                return visitor.visitChildren(self)
+
 
     class SimpleAssignmentContext(AssignmentContext):
 
@@ -3077,6 +3359,12 @@ class GrammarParser ( Parser ):
         def exitRule(self, listener:ParseTreeListener):
             if hasattr( listener, "exitSimpleAssignment" ):
                 listener.exitSimpleAssignment(self)
+
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitSimpleAssignment" ):
+                return visitor.visitSimpleAssignment(self)
+            else:
+                return visitor.visitChildren(self)
 
 
 
@@ -3162,6 +3450,12 @@ class GrammarParser ( Parser ):
             if hasattr( listener, "exitEnumDeclaration" ):
                 listener.exitEnumDeclaration(self)
 
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitEnumDeclaration" ):
+                return visitor.visitEnumDeclaration(self)
+            else:
+                return visitor.visitChildren(self)
+
 
 
 
@@ -3215,6 +3509,12 @@ class GrammarParser ( Parser ):
         def exitRule(self, listener:ParseTreeListener):
             if hasattr( listener, "exitEnumList" ):
                 listener.exitEnumList(self)
+
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitEnumList" ):
+                return visitor.visitEnumList(self)
+            else:
+                return visitor.visitChildren(self)
 
 
 
