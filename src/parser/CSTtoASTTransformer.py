@@ -1536,3 +1536,8 @@ class CSTtoASTTransformer(GrammarVisitor):
             else_block.add_statement(stmt_node)
 
         return ElseNode(None, else_block, None)
+
+    def visitAssignmentExpr(self, ctx:GrammarParser.AssignmentExprContext):
+        return self.visitSimpleAssignment(ctx.getChild(0))
+
+    def visitEnum(self, ctx : GrammarParser.EnumDeclarationContext):

@@ -251,6 +251,15 @@ class GrammarListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by GrammarParser#AssignmentExpr.
+    def enterAssignmentExpr(self, ctx:GrammarParser.AssignmentExprContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#AssignmentExpr.
+    def exitAssignmentExpr(self, ctx:GrammarParser.AssignmentExprContext):
+        pass
+
+
     # Enter a parse tree produced by GrammarParser#PostfixIncDec.
     def enterPostfixIncDec(self, ctx:GrammarParser.PostfixIncDecContext):
         pass
@@ -428,6 +437,33 @@ class GrammarListener(ParseTreeListener):
 
     # Exit a parse tree produced by GrammarParser#DereferenceAssignment.
     def exitDereferenceAssignment(self, ctx:GrammarParser.DereferenceAssignmentContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#enumDeclaration.
+    def enterEnumDeclaration(self, ctx:GrammarParser.EnumDeclarationContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#enumDeclaration.
+    def exitEnumDeclaration(self, ctx:GrammarParser.EnumDeclarationContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#enumList.
+    def enterEnumList(self, ctx:GrammarParser.EnumListContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#enumList.
+    def exitEnumList(self, ctx:GrammarParser.EnumListContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#enumValue.
+    def enterEnumValue(self, ctx:GrammarParser.EnumValueContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#enumValue.
+    def exitEnumValue(self, ctx:GrammarParser.EnumValueContext):
         pass
 
 

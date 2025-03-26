@@ -17,8 +17,8 @@ statement
     | standaloneComment
     | block
     | loop
+    | enumDeclaration inlineComment?
     ;
-
 
 conditionalStatement
     : ifStatement
@@ -69,7 +69,6 @@ update : (expr | assignment) (',' (expr | assignment) )* ;
 
 // EXPRESSION
 expr
-//    : expr STAR STAR expr                          # Power // NOT IN LLVM
     : expr ('*' | '/' | '%') expr                  # MulDiv
     | expr ('+' | '-') expr                        # AddSub
     | expr ('>>' | '<<') expr                      # Shift
@@ -82,12 +81,12 @@ expr
     | '(' expr ')'                                 # Parens
     | '(' type ')' expr                            # Cast
     | '&' (ID ('[' expr ']')*)                     # AddressOf
-    | STAR(STAR)* (ID | expr)                               # DerefenceOf
+    | STAR(STAR)* (ID | expr)                      # DerefenceOf
     | literal                                      # LiteralSupport
     | ID                                           # Identifier
     | ID ('[' expr ']')+                           # ArrayAccess
+    | assignment                                   # AssignmentExpr
     ;
-
 
 literal
     : INTEGER
@@ -95,7 +94,6 @@ literal
     | CHAR
     | STRING_LITERAL
     ;
-
 
 declaration : (const)? type (const)? ID ('[' expr? ']')* ;
 
@@ -124,6 +122,15 @@ assignment
     | '*' ID '=' expr                         # DereferenceAssignment
     ;
 
+// ENUM SUPPORT
+enumDeclaration
+    : 'enum' ID '{' enumList '}' ';' ;
+
+enumList
+    : enumValue (',' enumValue)* ;
+
+enumValue
+    : ID ('=' INTEGER)? ;
 
 // TOKENS / LEXER RULES
 STAR    : '*' ;
@@ -133,15 +140,11 @@ CHAR    : '\'' ( ~['\\] | '\\' . ) '\'';
 ID      : [a-zA-Z_][a-zA-Z0-9_]*;
 
 STRING_LITERAL
-
     : '"' ( ~["\\] | '\\' . )* '"'
-
     ;
 
 // Comment support
 SINGLE_LINE_COMMENT : '//' ~[\r\n]* ;
 BLOCK_COMMENT : '/*' .*? '*/' ;
-
-
 
 WS      : [ \t\r\n]+ -> skip;

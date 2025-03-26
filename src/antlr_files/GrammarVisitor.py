@@ -144,6 +144,11 @@ class GrammarVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by GrammarParser#AssignmentExpr.
+    def visitAssignmentExpr(self, ctx:GrammarParser.AssignmentExprContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by GrammarParser#PostfixIncDec.
     def visitPostfixIncDec(self, ctx:GrammarParser.PostfixIncDecContext):
         return self.visitChildren(ctx)
@@ -241,6 +246,21 @@ class GrammarVisitor(ParseTreeVisitor):
 
     # Visit a parse tree produced by GrammarParser#DereferenceAssignment.
     def visitDereferenceAssignment(self, ctx:GrammarParser.DereferenceAssignmentContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#enumDeclaration.
+    def visitEnumDeclaration(self, ctx:GrammarParser.EnumDeclarationContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#enumList.
+    def visitEnumList(self, ctx:GrammarParser.EnumListContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#enumValue.
+    def visitEnumValue(self, ctx:GrammarParser.EnumValueContext):
         return self.visitChildren(ctx)
 
 
