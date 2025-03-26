@@ -474,3 +474,14 @@ class BlockNode(TreeNode):
         self.statements.append(stmt)
         self.append_child(stmt)
 
+class EnumNode(TreeNode):
+    def __init__(self, name, values):
+        super().__init__()
+        self.value = "Enum"
+        self.name = name
+        self.values = values
+
+        self.append_child(TreeNode(name))
+
+        for val in values:
+            self.append_child(TreeNode(val))

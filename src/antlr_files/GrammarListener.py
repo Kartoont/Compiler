@@ -440,5 +440,23 @@ class GrammarListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by GrammarParser#enumDeclaration.
+    def enterEnumDeclaration(self, ctx:GrammarParser.EnumDeclarationContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#enumDeclaration.
+    def exitEnumDeclaration(self, ctx:GrammarParser.EnumDeclarationContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#enumList.
+    def enterEnumList(self, ctx:GrammarParser.EnumListContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#enumList.
+    def exitEnumList(self, ctx:GrammarParser.EnumListContext):
+        pass
+
+
 
 del GrammarParser

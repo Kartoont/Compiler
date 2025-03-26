@@ -1523,3 +1523,5 @@ class CSTtoASTTransformer(GrammarVisitor):
 
     def visitAssignmentExpr(self, ctx:GrammarParser.AssignmentExprContext):
         return self.visitSimpleAssignment(ctx.getChild(0))
+
+    def visitEnum(self, ctx : GrammarParser.EnumDeclarationContext):
