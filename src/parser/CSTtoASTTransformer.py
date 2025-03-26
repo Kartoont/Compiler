@@ -143,6 +143,8 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         # De eerste is de format-string
         format_string = arg_nodes[0]
+        processed_format = process_string_literal(format_string.value)
+        format_string.value = processed_format
 
         # Als je wilt checken of die format_string eigenlijk wél een string is, kun je hier nog extra validaties doen.
         # Voor nu nemen we aan dat de gebruiker "%d" of iets soortgelijks gebruikt.

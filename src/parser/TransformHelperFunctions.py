@@ -139,3 +139,26 @@ def check_array_initializer(
             check_array_initializer(child, base_type, sub_dims, transformer, line, pos)
 
 
+def process_string_literal(s):
+    """Process escape sequences in a string literal."""
+    result = ""
+    i = 0
+    while i < len(s):
+        if s[i] == '\\' and i + 1 < len(s):
+            # Handle escape sequences
+            if s[i+1] == 'n':
+                result += '\n'  # Actual newline character
+            elif s[i+1] == 't':
+                result += '\t'  # Tab character
+            elif s[i+1] == '\\':
+                result += '\\'  # Backslash character
+            elif s[i+1] == '"':
+                result += '"'   # Double quote character
+            else:
+                # Unrecognized escape sequence, keep as is
+                result += '\\' + s[i+1]
+            i += 2  # Skip both the backslash and the following character
+        else:
+            result += s[i]
+            i += 1
+    return result
