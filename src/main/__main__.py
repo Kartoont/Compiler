@@ -48,11 +48,10 @@ def main():
 
         # CST -> AST conversie
         transformer = CSTtoASTTransformer()
-        try:
-            ast = transformer.transform(tree, args.folding)
-        except Exception as e:
-            print("\033[91mError during AST transformation:\033[0m", e)
-            sys.exit(1)
+        ast = transformer.transform(tree, args.folding)
+        # except Exception as e:
+        #     print("\033[91mError during AST transformation:\033[0m", e)
+        #     sys.exit(1)
 
         # Generate AST dot file if requested
         if args.render_ast:
