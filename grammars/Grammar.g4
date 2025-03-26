@@ -85,7 +85,6 @@ expr
     | literal                                      # LiteralSupport
     | ID                                           # Identifier
     | ID ('[' expr ']')+                           # ArrayAccess
-    | assignment                                   # AssignmentExpr
     ;
 
 literal
