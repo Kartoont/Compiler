@@ -133,12 +133,10 @@ class CSTtoASTTransformer(GrammarVisitor):
     #-------------------------------------------------
 
     def visitIncludes(self, ctx: GrammarParser.IncludesContext):
-        # Check if there is an include directive and extract only the header name
         if ctx:
-            includes = []
             header_name = ctx.children[2].getText()
-            includes.append(header_name)
-            self.includes = includes
+            if header_name not in self.includes:
+                self.includes.add(header_name)
 
     #-------------------------------------------------
     #Function Call
