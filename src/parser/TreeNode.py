@@ -477,11 +477,11 @@ class BlockNode(TreeNode):
 class EnumNode(TreeNode):
     def __init__(self, name, values):
         super().__init__()
-        self.value = "Enum"
+        self.value = "Enum: " + f"{name}"
         self.name = name
-        self.values = values
+        self.values = {val: idx for idx, val in enumerate(values)}
 
-        self.append_child(TreeNode(name))
+        for val, num in self.values.items():
+            label_node = IdentifierNode(f"{val}")
+            self.append_child(label_node)
 
-        for val in values:
-            self.append_child(TreeNode(val))

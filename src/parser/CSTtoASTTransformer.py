@@ -51,6 +51,9 @@ class CSTtoASTTransformer(GrammarVisitor):
         # Include headers tracking
         self.includes = set()
 
+        self.enum_values = {}
+        self.enum_nodes = []
+
         # Let op: ranks voor char/int/float. Pointers must be handled separately.
         self.type_ranks = {
             'char': 0,
@@ -73,6 +76,10 @@ class CSTtoASTTransformer(GrammarVisitor):
             include_node = IncludeNode(include)
             ast.append_child(include_node)
 
+        for enum_node in self.enum_nodes:
+            ast.append_child(enum_node)
+
+
         for child in result:
             ast.append_child(child)
 
@@ -90,8 +97,14 @@ class CSTtoASTTransformer(GrammarVisitor):
     # ------------------------------------------------
 
     def visitStart(self, ctx: GrammarParser.StartContext):
-        # Collect the includes first
-        self.visitIncludes(ctx.includes())  # Explicitly visit includes
+        for include_ctx in ctx.getChildren():
+            if isinstance(include_ctx, GrammarParser.IncludesContext):
+                self.visitIncludes(include_ctx)
+
+        for enum_ctx in ctx.getChildren():
+            if isinstance(enum_ctx, GrammarParser.EnumDeclarationContext):
+                enum_node = self.visit(enum_ctx)
+                self.enum_nodes.append(enum_node)
 
         self.current_function = "main"
         self.symbol_tables[self.current_function] = SymbolTable(self.current_function)
@@ -1524,4 +1537,18 @@ class CSTtoASTTransformer(GrammarVisitor):
     def visitAssignmentExpr(self, ctx:GrammarParser.AssignmentExprContext):
         return self.visitSimpleAssignment(ctx.getChild(0))
 
-    def visitEnum(self, ctx : GrammarParser.EnumDeclarationContext):
+    def visitEnumDeclaration(self, ctx: GrammarParser.EnumDeclarationContext):
+        enum_name = ctx.ID().getText()
+        enum_values = {}
+
+        i = 0
+        for enum_value_ctx in ctx.enumList().enumValue():
+            enum_value = enum_value_ctx.ID().getText()
+            enum_values[enum_value] = i
+            i += 1
+
+        enum_node = EnumNode(enum_name, enum_values)
+
+        self.enum_values.update(enum_values)
+
+        return enum_node
