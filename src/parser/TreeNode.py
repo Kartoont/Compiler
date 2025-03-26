@@ -486,9 +486,6 @@ class EnumNode(TreeNode):
             label_node = IdentifierNode(f"{val}")
             self.append_child(label_node)
 
-        for val in values:
-            self.append_child(TreeNode(val))
-
 class CaseLabelNode(TreeNode):
     def __init__(self, expr, statements):
         super().__init__()

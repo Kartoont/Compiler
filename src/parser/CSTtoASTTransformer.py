@@ -103,7 +103,7 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         for enum_ctx in ctx.getChildren():
             if isinstance(enum_ctx, GrammarParser.EnumDeclarationContext):
-                enum_node = self.visit(enum_ctx)
+                enum_node = self.visitEnumDeclaration(enum_ctx)
                 self.enum_nodes.append(enum_node)
 
         self.current_function = "main"
