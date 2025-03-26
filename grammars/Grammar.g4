@@ -18,6 +18,9 @@ statement
     | block
     | loop
     | enumDeclaration  inlineComment?
+    | switch inlineComment?
+    | break ';' inlineComment?
+    | continue ';' inlineComment?
     ;
 
 conditionalStatement
@@ -25,24 +28,24 @@ conditionalStatement
     ;
 
 ifStatement
-    : 'if' '(' condition ')' thenBranch=block
+    : IF '(' condition ')' thenBranch=block
       elseIfStatement*
       elseStatement?                                    # IfStmt
     ;
 
 elseIfStatement
-    : 'else' 'if' '(' condition ')' thenBranch=block  # ElseIfStmt
+    : ELSEIF '(' condition ')' thenBranch=block  # ElseIfStmt
     ;
 
 elseStatement
-    : 'else' elseBranch=block           # ElseStmt
+    : ELSE elseBranch=block           # ElseStmt
     ;
 
 block
     : '{' statement* '}'
     ;
 
-ret : 'return' expr ';' inlineComment?;
+ret : RETURN expr ';' inlineComment?;
 
 standaloneComment : SINGLE_LINE_COMMENT | BLOCK_COMMENT;
 
@@ -58,9 +61,9 @@ argumentList
 
 // Loops
 loop
-    : 'while' '(' expr ')' block # WhileLoop
-    | 'for' '(' forInit? ';' condition? ';' update? ')' block # ForLoop // expr is needs to be a condition
-    | 'do' block 'while' '(' expr ')' ';' # DoWhileLoop
+    : WHILE '(' expr ')' block # WhileLoop
+    | FOR '(' forInit? ';' condition? ';' update? ')' block # ForLoop // expr is needs to be a condition
+    | DO block WHILE '(' expr ')' ';' # DoWhileLoop
     ;
 
 forInit : definition (',' assignment )* ;
@@ -132,7 +135,45 @@ enumList
 enumValue
     : ID ('=' INTEGER)? ;
 
+
+// Switch case support
+switch
+    : SWITCH '(' expr ')' '{' switchCase* '}' ;
+
+switchCase
+    : CASE constExpr ':' statement* (break ';') ? #CaseLabel
+    | DEFAULT ':' statement* (break ';') ? #DefaultLabel
+    ;
+
+constExpr
+    : literal
+    | ID
+    | constExpr ('*' | '/' | '%') constExpr
+    | constExpr ('+' | '-') constExpr
+    | constExpr ('>>' | '<<') constExpr
+    | constExpr ('&' | '|' | '^') constExpr
+    | ('~') constExpr
+    | '(' constExpr ')'
+    ;
+break : BREAK;
+continue : CONTINUE;
+
+
 // TOKENS / LEXER RULES
+// Keywords
+IF      : 'if' ;
+ELSE    : 'else' ;
+ELSEIF  : 'else if' ;
+WHILE   : 'while' ;
+FOR     : 'for' ;
+DO      : 'do' ;
+BREAK   : 'break' ;
+CONTINUE: 'continue' ;
+SWITCH  : 'switch' ;
+CASE    : 'case' ;
+DEFAULT : 'default' ;
+RETURN  : 'return' ;
+
 STAR    : '*' ;
 INTEGER : [0-9]+;
 FLOAT   : [0-9]+ ('.' [0-9]*)?;
@@ -142,6 +183,10 @@ ID      : [a-zA-Z_][a-zA-Z0-9_]*;
 STRING_LITERAL
     : '"' ( ~["\\] | '\\' . )* '"'
     ;
+
+
+
+
 
 // Comment support
 SINGLE_LINE_COMMENT : '//' ~[\r\n]* ;

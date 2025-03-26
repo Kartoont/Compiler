@@ -264,5 +264,35 @@ class GrammarVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by GrammarParser#switch.
+    def visitSwitch(self, ctx:GrammarParser.SwitchContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#CaseLabel.
+    def visitCaseLabel(self, ctx:GrammarParser.CaseLabelContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#DefaultLabel.
+    def visitDefaultLabel(self, ctx:GrammarParser.DefaultLabelContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#constExpr.
+    def visitConstExpr(self, ctx:GrammarParser.ConstExprContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#break.
+    def visitBreak(self, ctx:GrammarParser.BreakContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#continue.
+    def visitContinue(self, ctx:GrammarParser.ContinueContext):
+        return self.visitChildren(ctx)
+
+
 
 del GrammarParser
