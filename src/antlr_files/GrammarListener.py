@@ -251,6 +251,15 @@ class GrammarListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by GrammarParser#AssignmentExpr.
+    def enterAssignmentExpr(self, ctx:GrammarParser.AssignmentExprContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#AssignmentExpr.
+    def exitAssignmentExpr(self, ctx:GrammarParser.AssignmentExprContext):
+        pass
+
+
     # Enter a parse tree produced by GrammarParser#PostfixIncDec.
     def enterPostfixIncDec(self, ctx:GrammarParser.PostfixIncDecContext):
         pass

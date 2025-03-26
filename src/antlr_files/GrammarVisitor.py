@@ -144,6 +144,11 @@ class GrammarVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by GrammarParser#AssignmentExpr.
+    def visitAssignmentExpr(self, ctx:GrammarParser.AssignmentExprContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by GrammarParser#PostfixIncDec.
     def visitPostfixIncDec(self, ctx:GrammarParser.PostfixIncDecContext):
         return self.visitChildren(ctx)
