@@ -1,9 +1,21 @@
+#include <stdio.h>
+
 int main() {
-    char x = 'a';
+    // Test scope of loop variables
+    int sum = 0;
 
-    char* chr_ptr = &x;
+    for (int i = 0; i < 5; i++) {
+        sum = sum + i;
+    }
+    printf("print i: %d\n", i);
 
-    *chr_ptr = 'b';
+    // Using i here would cause an error in proper scoping
+    printf("Sum: %d\n", sum);
 
-    char another_char = *chr_ptr;
+    // Test variable reuse
+    for (int i = 10; i > 5; i--) {
+        printf("Countdown: %d\n", i);
+    }
+
+    return 0;
 }

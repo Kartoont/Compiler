@@ -5,7 +5,7 @@ int main() {
     int sum = 0;
 
     for (int i = 0; i < 5; i++) {
-        sum += i;
+        sum = sum + i;
     }
 
     // Using i here would cause an error in proper scoping

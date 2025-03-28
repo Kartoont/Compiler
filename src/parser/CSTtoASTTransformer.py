@@ -12,6 +12,7 @@ class SymbolTable:
         self.function_name = function_name
         self.symbols = {}
         self.constants = {}
+        self.parent : SymbolTable = None
 
     def define_symbol(self, var_name, var_type, line, pos):
         if self.is_defined(var_name):
@@ -36,6 +37,16 @@ class SymbolTable:
         else:
             # print(f"[Warning] Constant '{name}' not found in the symbol table.")
             return None
+
+    def lookup_symbol(self, name):
+        if name in self.symbols:
+            return self.symbols[name], self
+
+        # Kijk in parent-table als die bestaat
+        if self.parent is not None:
+            return self.parent.lookup_symbol(name)
+
+        return None, None
 
 
 class CSTtoASTTransformer(GrammarVisitor):
@@ -212,6 +223,17 @@ class CSTtoASTTransformer(GrammarVisitor):
 
     def visitForLoop(self, ctx: GrammarParser.ForLoopContext):
         # Translate to While loop
+        parent_function_name = self.current_function
+        parent_table = self.symbol_tables[parent_function_name]
+
+        loop_scope_name = f"{parent_function_name}_for_{ctx.start.line}"
+        loop_symbol_table = SymbolTable(loop_scope_name)
+        loop_symbol_table.parent = parent_table
+
+        self.symbol_tables[loop_scope_name] = loop_symbol_table
+        old_function = self.current_function
+        self.current_function = loop_scope_name
+
         init = self.visit(ctx.forInit()) if ctx.forInit() else None
         condition = self.visit(ctx.condition()) if ctx.condition() else None
         update = self.visit(ctx.update()) if ctx.update() else None
@@ -238,6 +260,8 @@ class CSTtoASTTransformer(GrammarVisitor):
         block_node = BlockNode("For loop to while loop translation")
         for stmt in statements:
             block_node.add_statement(stmt)
+
+        self.current_function = old_function
 
         return block_node
 
@@ -419,18 +443,9 @@ class CSTtoASTTransformer(GrammarVisitor):
         pos = ctx.start.column
         var_name = ctx.getText()
 
-        if self.current_function not in self.symbol_tables:
-            print(f"[ Error ] line {line}, position {pos}: "
-                  f"use of undefined variable '{var_name}' (no current symbol table).")
-            raise Exception("Undefined variable")
+        node = IdentifierNode(var_name)
 
-        st = self.symbol_tables[self.current_function]
-        if not st.is_defined(var_name):
-            print(f"[ Error ] line {line}, position {pos}: "
-                  f"use of undefined variable '{var_name}' in function '{self.current_function}'")
-            raise Exception("Undefined variable")
-
-        return IdentifierNode(var_name)
+        return node
 
     def visitPrefixIncDec(self, ctx: GrammarParser.PrefixIncDecContext):
         line = ctx.start.line
@@ -1180,33 +1195,62 @@ class CSTtoASTTransformer(GrammarVisitor):
     # ------------------------------------------------
 
     def check_identifier_defined(self, identifier_node, line, pos):
-        if self.current_function is not None:
-            st = self.symbol_tables[self.current_function]
-            var_name = identifier_node.value
-            if not st.is_defined(var_name):
-                print(f"[ Error ] line {line}, position {pos}: "
-                      f"use of undefined variable '{var_name}' in function '{self.current_function}'")
-                raise Exception("Undefined variable")
+        if self.current_function is None:
+            return False
+
+        var_name = identifier_node.value
+
+        # Zoek naar de symbol table voor de huidige scope
+        st = self.symbol_tables.get(self.current_function)
+        if st is None:
+            print(f"[ Error ] line {line}, position {pos}: "
+                  f"Internal error: no symbol table found for scope '{self.current_function}'")
+            raise Exception("No symbol table found")
+
+        # Zoek de variabele in de huidige scope en alle parent scopes
+        symbol_info = None
+        current_st = st
+
+        # Recursief doorzoeken van de scope chain
+        while current_st is not None:
+            if current_st.is_defined(var_name):
+                symbol_info = current_st.symbols[var_name]
+                break
+
+            # Ga naar parent scope als die bestaat
+            if hasattr(current_st, 'parent'):
+                current_st = current_st.parent
             else:
-                # Haal het type op uit de symbol table
-                var_type = st.symbols[var_name]
-                # Als het type "const" bevat, voeren we een extra check uit
-                if "const" in var_type:
-                    # Kijk of het om een pointer gaat
-                    if "*" in var_type:
-                        # Split op '*' om te bepalen waar "const" voorkomt
-                        parts = var_type.split("*")
-                        # Als er iets na '*' staat en daarin 'const' voorkomt, dan is de pointer constant
-                        if len(parts) > 1 and "const" in parts[1]:
-                            print(f"[ Error ] line {line}, position {pos}: "
-                                  f"assignment to constant pointer variable '{var_name}' is not allowed")
-                            raise Exception("Assignment to constant pointer variable")
-                        # Anders is het een pointer naar een const waarde, en mag de pointer wel aangepast worden
-                    else:
-                        # Niet-pointer, dus de variabele zelf is constant
-                        print(f"[ Error ] line {line}, position {pos}: "
-                              f"assignment to constant variable '{var_name}' is not allowed")
-                        raise Exception("Assignment to constant variable")
+                current_st = None
+
+        if symbol_info is None:
+            # Variabele is niet gedefinieerd in de huidige of parent scopes
+            print(f"[ Error ] line {line}, position {pos}: "
+                  f"use of undefined variable '{var_name}' in scope '{self.current_function}'")
+            raise Exception("Undefined variable")
+
+        # Variabele is gevonden, check op type-restricties
+        var_type = symbol_info
+
+        # Als het type "const" bevat, voeren we een extra check uit
+        if "const" in var_type:
+            # Kijk of het om een pointer gaat
+            if "*" in var_type:
+                # Split op '*' om te bepalen waar "const" voorkomt
+                parts = var_type.split("*")
+                # Als er iets na '*' staat en daarin 'const' voorkomt, dan is de pointer constant
+                if len(parts) > 1 and "const" in parts[1]:
+                    print(f"[ Error ] line {line}, position {pos}: "
+                          f"assignment to constant pointer variable '{var_name}' is not allowed")
+                    raise Exception("Assignment to constant pointer variable")
+                # Anders is het een pointer naar een const waarde, en mag de pointer wel aangepast worden
+            else:
+                # Niet-pointer, dus de variabele zelf is constant
+                print(f"[ Error ] line {line}, position {pos}: "
+                      f"assignment to constant variable '{var_name}' is not allowed")
+                raise Exception("Assignment to constant variable")
+
+        return True
 
     def get_symbol_type_for_id(self, var_name):
         if self.current_function in self.symbol_tables:
