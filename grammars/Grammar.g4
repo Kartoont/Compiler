@@ -84,11 +84,10 @@ expr
     | '(' expr ')'                                 # Parens
     | '(' type ')' expr                            # Cast
     | '&' (ID ('[' expr ']')*)                     # AddressOf
-    | STAR(STAR)* (ID | expr)                      # DerefenceOf
+    | STAR(STAR)* (ID | expr)                      # DereferenceOf
     | literal                                      # LiteralSupport
     | ID                                           # Identifier
     | ID ('[' expr ']')+                           # ArrayAccess
-    | assignment                                   # AssignmentExpr
     ;
 
 literal

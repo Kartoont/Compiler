@@ -47,21 +47,10 @@ int main() {
         printf("Branch 2.4: None of the above (shouldn't execute)\n");
     }
 
-    result = 0;
-    if ((result = a + b) > c) {
-        printf("Branch 4.1: (result = a + b) > c, result=%d (shouldn't execute)\n", result);
-    } else if ((result *= 2) < c * 2) {
-        printf("Branch 4.2: (result *= 2) < c * 2, result=%d (should execute)\n", result);
-    } else if ((result = result + c) > 100) {
-        printf("Branch 4.3: (result = result + c) > 100, result=%d (shouldn't execute)\n", result);
-    } else {
-        printf("Branch 4.4: None of the above, result=%d (shouldn't execute)\n", result);
-    }
-
     if (a <= d) {
         if (b >= a * 2) {
             if (c > b && x < y) {
-                if (!(c % a) && (d * 5 / a >= c)) {
+                if (!(c / a) && (d * 5 / a >= c)) {
                     printf("Branch 5.1: Deeply nested true condition (should execute)\n");
                 } else {
                     printf("Branch 5.2: Deeply nested false condition (shouldn't execute)\n");

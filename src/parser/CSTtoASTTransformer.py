@@ -706,7 +706,6 @@ class CSTtoASTTransformer(GrammarVisitor):
             node = UnaryNode(op, child)
 
         return node
-
     def visitRelational(self, ctx: GrammarParser.RelationalContext):
         line = ctx.start.line
         pos = ctx.start.column
@@ -921,7 +920,7 @@ class CSTtoASTTransformer(GrammarVisitor):
 
             return SimpleAssignmentNode(identifier_node, right_expr)
 
-    def visitArrayAccess(self, ctx: GrammarParser.ArrayAccessContext):
+    def visitArrayAccess(self, ctx:GrammarParser.ArrayAccessContext):
         line = ctx.start.line
         pos = ctx.start.column
 
@@ -1498,31 +1497,48 @@ class CSTtoASTTransformer(GrammarVisitor):
         i += 1
 
         # 2) Nu alle extra argumenten (expr of ID[...]...).
+        expr_index = 1  # We hebben al expr(0) verwerkt, dus we beginnen met expr(1)
+
         while i < child_count:
-            if ctx.getChild(i).getText() == ',':
+            child = ctx.getChild(i)
+            if child.getText() == ',':
                 i += 1  # sla de komma over
                 if i >= child_count:
                     break
 
-                next_child = ctx.getChild(i)
-                if isinstance(next_child, GrammarParser.ExprContext):
-                    # Dit is een gewone expr (bijv. a + b, of b)
-                    node = self.visit(next_child)
+                # Na een komma kijken we wat het volgende element is
+                if expr_index < len(ctx.expr()):
+                    # Als er nog een expr is, verwerk die
+                    next_expr_ctx = ctx.expr(expr_index)
+                    node = self.visit(next_expr_ctx)
                     args.append(node)
-                    i += 1
-                if isinstance(next_child, GrammarParser.AssignmentContext):
-                    # Dit is een assignment (bijv. a = b)
-                    node = self.visit(next_child)
-                    args.append(node)
-                    i += 1
-                if isinstance(next_child, GrammarParser.ArrayAccessContext):
-                    # Dit is een array access (bijv. a[0], a[0][0])
-                    node = self.visit(next_child)
-                    args.append(node)
-                    i += 1
+                    expr_index += 1
+                    i += 1  # Ga naar het volgende element na de expr
+                else:
+                    # Anders moet het een van de andere typen zijn
+                    next_child = ctx.getChild(i)
 
+                    if isinstance(next_child, GrammarParser.AssignmentContext):
+                        # Dit is een assignment (bijv. a = b)
+                        node = self.visit(next_child)
+                        args.append(node)
+                        i += 1
+                    elif isinstance(next_child, GrammarParser.ArrayAccessContext):
+                        # Dit is een array access (bijv. a[0], a[0][0])
+                        node = self.visit(next_child)
+                        args.append(node)
+                        i += 1
+                    else:
+                        # Voor andere mogelijke typen elementen
+                        try:
+                            node = self.visit(next_child)
+                            args.append(node)
+                        except Exception:
+                            # Alleen vooruitgaan als we niet kunnen bezoeken
+                            pass
+                        i += 1
             else:
-                i += 1
+                i += 1  # Ga door naar het volgende element
 
         return args
 
@@ -1532,7 +1548,7 @@ class CSTtoASTTransformer(GrammarVisitor):
     # Add these methods to the CSTtoASTTransformer class
     def visitIfStmt(self, ctx: GrammarParser.IfStmtContext):
         # Evalueer de voorwaarde
-        condition_node = self.visit(ctx.condition)
+        condition_node = self.visit(ctx.condition())
 
         # Maak een BlockNode voor de then-branch en voeg alle statements toe
         then_block = BlockNode()
@@ -1570,7 +1586,7 @@ class CSTtoASTTransformer(GrammarVisitor):
 
     def visitElseIfStmt(self, ctx: GrammarParser.ElseIfStmtContext):
         # Evalueer de voorwaarde voor de else-if branch
-        condition_node = self.visit(ctx.condition)
+        condition_node = self.visit(ctx.condition())
 
         # Maak een BlockNode voor de then-branch en voeg alle statements toe
         then_block = BlockNode()
@@ -1580,7 +1596,7 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         return ElseIfNode(condition_node, then_block, None)
 
-    def visitElseStmt(self, ctx: GrammarParser.ElseStmtContext):
+    def visitElseStmt(self, ctx : GrammarParser.ElseStmtContext):
         # Maak een BlockNode voor de else branch en voeg alle statements toe
         else_block = BlockNode()
         for stmt in ctx.elseBranch.statement():
@@ -1589,8 +1605,7 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         return ElseNode(None, else_block, None)
 
-    def visitAssignmentExpr(self, ctx:GrammarParser.AssignmentExprContext):
-        return self.visitSimpleAssignment(ctx.getChild(0))
+
 
     def visitEnumDeclaration(self, ctx: GrammarParser.EnumDeclarationContext):
         enum_name = ctx.ID().getText()

@@ -653,8 +653,11 @@ class LLVMCodeGenerator:
         right_operand_block = self.builder.function.append_basic_block(self.get_next_name())
         merge_block = self.builder.function.append_basic_block(self.get_next_name())
 
-        # Get the left operand
+        if self.visit(node.leftChild) == None:
+            print("test")
         left = self.visit(node.leftChild)
+
+
 
         # Convert to i1 (boolean) if not already
         if left.type != ir.IntType(1):
