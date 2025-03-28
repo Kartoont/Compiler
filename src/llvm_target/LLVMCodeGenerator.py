@@ -1420,3 +1420,11 @@ class LLVMCodeGenerator:
         self.builder.position_at_end(merge_block)
 
         return None
+
+    def visit_BreakNode(self, node):
+        """Generate LLVM IR for a break statement"""
+        # Find the loop block or to break out of
+        loop_block = self.find_loop_block()
+        if loop_block:
+            self.builder.branch(loop_block[1])
+        return None
