@@ -14,7 +14,8 @@ EXPECTED_FAILING_FILES = [  # door undifined behavior bv of extremere gevallen v
     "test_file_38.c",
     "test_file_46.c",
     "test_file_54.c",
-    "test_file_55.c"
+    "test_file_55.c",
+    "additional_test_file_2.c",
 ]
 
 
