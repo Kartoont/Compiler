@@ -68,3 +68,8 @@
 ../test_files/parser_tests/if-else-tests/if_test_file_0.c
 ../test_files/parser_tests/if-else-tests/if_test_file_1.c
 ../test_files/parser_tests/if-else-tests/if_test_file_2.c
+../test_files/parser_tests/loop-tests/loop_variable_scope_test.c
+../test_files/parser_tests/loop-tests/multiple_var_in_init_and_update.c
+../test_files/parser_tests/loop-tests/nested_loops.c
+../test_files/parser_tests/loop-tests/should_not_print.c
+../test_files/parser_tests/loop-tests/should_print_once.c

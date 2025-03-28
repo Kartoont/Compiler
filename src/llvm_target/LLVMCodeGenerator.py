@@ -1407,11 +1407,12 @@ class LLVMCodeGenerator:
         self.builder.position_at_end(condition_block)
         condition = self.visit(node.condition)
 
-        # Important: Create fresh comparison for proper i1 boolean result
-        # The value from RelationalNode is already the result of a comparison
-        # We don't want to apply another comparison on top of it
-        # Use truncation directly as the lower bit has the boolean value
-        condition_bool = self.builder.trunc(condition, ir.IntType(1))
+        if condition.type != ir.IntType(1):
+            # If not, we need to compare it with zero to get a boolean
+            condition_bool = self.builder.icmp_signed('!=', condition, ir.Constant(condition.type, 0))
+        else:
+            # If it's already a boolean, use it directly
+            condition_bool = condition
 
         # If condition is true, jump back to the body; otherwise, exit the loop
         self.builder.cbranch(condition_bool, body_block, merge_block)
