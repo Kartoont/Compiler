@@ -21,5 +21,15 @@ int main() {
         } while (y < 2);
     }
 
+    // Nested do-while-for
+    int a = 0;
+    do {
+        for (int i = 0; i < 2; i++){
+            printf("Do-while-for: a=%d, i=%d\n", a, i);
+        }
+        a++;
+        }
+    }
+
     return 0;
 }

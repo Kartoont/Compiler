@@ -125,7 +125,7 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         return statements
 
-    def visitRet(self, ctx:GrammarParser.RetContext):
+    def visitRet(self, ctx: GrammarParser.RetContext):
         return ReturnNode(self.visit(ctx.expr()))
 
     #-------------------------------------------------
@@ -241,7 +241,7 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         return block_node
 
-    def visitDoWhileLoop(self, ctx:GrammarParser.DoWhileLoopContext):
+    def visitDoWhileLoop(self, ctx: GrammarParser.DoWhileLoopContext):
         block_node = self.visit(ctx.block())
         condition = self.visit(ctx.expr())
         return DoWhileNode(block_node, condition)
@@ -305,6 +305,61 @@ class CSTtoASTTransformer(GrammarVisitor):
     # ------------------------------------------------
 
     def visitLiteralSupport(self, ctx: GrammarParser.LiteralSupportContext):
+        node_text = ctx.getText()
+
+        # Strings met dubbele quotes: "Hello world"
+        if len(node_text) >= 2 and node_text.startswith('"') and node_text.endswith('"'):
+            # Verwijder de omringende dubbele quotes
+            unquoted = node_text[1:-1]
+            node = LiteralNode(unquoted)
+
+        # Karakter-literals met enkele quotes: 'x'
+        elif len(node_text) >= 2 and node_text.startswith("'") and node_text.endswith("'"):
+            # Verwijder de omringende enkele quotes
+            content = node_text[1:-1]
+            # Decode C-escape-sequenties zoals '\\n' -> '\n'
+            decoded_char = decode_char_literal(content)
+            node = LiteralNode(decoded_char)
+
+        else:
+            # Anders (e.g. numerieke literal, etc.)
+            node = LiteralNode(node_text)
+
+        # Inferred type
+        t = self.infer_type(node)
+
+        # Indien het literal een getal is of iets anders, probeer te converteren
+        if isinstance(node.value, int):
+            if t == 'float':
+                node.value = float(node.value)
+            elif t == 'char':
+                node.value = chr(node.value)
+        elif isinstance(node.value, float):
+            if t == 'int':
+                node.value = int(node.value)
+            elif t == 'char':
+                node.value = chr(int(node.value))
+        elif isinstance(node.value, str):
+            # Bijv. t == 'int' of 'float' of 'char'
+            if t == 'int':
+                try:
+                    node.value = int(node.value)
+                except ValueError:
+                    pass
+            elif t == 'float':
+                try:
+                    node.value = float(node.value)
+                except ValueError:
+                    pass
+            # Bij t == 'char' laten we het gewoon zo; 'x' is dan 1 karakter
+
+        # Als het een ConstNode is, registreren in symbol table (optioneel)
+        if isinstance(node, ConstNode):
+            self.symbol_tables[self.current_function].define_constant(node_text, node.value)
+
+        return node
+
+    def visitLiteral(self, ctx: GrammarParser.LiteralContext):
         node_text = ctx.getText()
 
         # Strings met dubbele quotes: "Hello world"
@@ -651,6 +706,7 @@ class CSTtoASTTransformer(GrammarVisitor):
             node = UnaryNode(op, child)
 
         return node
+
     def visitRelational(self, ctx: GrammarParser.RelationalContext):
         line = ctx.start.line
         pos = ctx.start.column
@@ -865,7 +921,7 @@ class CSTtoASTTransformer(GrammarVisitor):
 
             return SimpleAssignmentNode(identifier_node, right_expr)
 
-    def visitArrayAccess(self, ctx:GrammarParser.ArrayAccessContext):
+    def visitArrayAccess(self, ctx: GrammarParser.ArrayAccessContext):
         line = ctx.start.line
         pos = ctx.start.column
 
@@ -952,7 +1008,8 @@ class CSTtoASTTransformer(GrammarVisitor):
         if '*' in declared_type:  # If we're declaring a pointer
             # Check if right side is an array access (which produces a value, not an address)
             if isinstance(expr_node, ArrayAccessNode):
-                print(f"[ Warning ] line {line}, pos {pos}: cannot initialize pointer with array access. Using automatic fallback, & operator.")
+                print(
+                    f"[ Warning ] line {line}, pos {pos}: cannot initialize pointer with array access. Using automatic fallback, & operator.")
                 # Could also modify the AST to add & operator automatically as a fallback
                 expr_node = AddressOfNode(expr_node)
 
@@ -1453,7 +1510,7 @@ class CSTtoASTTransformer(GrammarVisitor):
                     node = self.visit(next_child)
                     args.append(node)
                     i += 1
-                if isinstance(next_child,GrammarParser.AssignmentContext):
+                if isinstance(next_child, GrammarParser.AssignmentContext):
                     # Dit is een assignment (bijv. a = b)
                     node = self.visit(next_child)
                     args.append(node)
@@ -1523,7 +1580,7 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         return ElseIfNode(condition_node, then_block, None)
 
-    def visitElseStmt(self, ctx : GrammarParser.ElseStmtContext):
+    def visitElseStmt(self, ctx: GrammarParser.ElseStmtContext):
         # Maak een BlockNode voor de else branch en voeg alle statements toe
         else_block = BlockNode()
         for stmt in ctx.elseBranch.statement():
@@ -1550,3 +1607,80 @@ class CSTtoASTTransformer(GrammarVisitor):
         self.enum_values.update(enum_values)
 
         return enum_node
+
+    def visitSwitch(self, ctx: GrammarParser.SwitchContext):
+        # Visit the expression to switch on
+        switch_expr = self.visit(ctx.expr())
+
+        # handle switch cases with break of fallthrough
+        cases = []
+        for case_label in ctx.switchCase():
+            case_node = self.visit(case_label)
+            if case_label == ctx.switchCase(0):
+                cases.append(IfNode(switch_expr, case_node, None))
+            elif isinstance(case_node, DefaultLabelNode):
+                cases[0].else_block = case_node
+            else:
+                cases.append(ElseIfNode(switch_expr, case_node, None))
+
+
+        # handle default case
+        return switch_expr
+
+    def visitCaseLabel(self, ctx: GrammarParser.CaseLabelContext):
+        case_expr = self.visit(ctx.constExpr())
+
+        # Check if the expression is a constant
+        if not self.is_constant_expression(case_expr):
+            line = ctx.start.line
+            pos = ctx.start.column
+            print(f"[ Error ] line {line}, position {pos}: case expression must be a constant expression")
+            raise Exception("Invalid case expression")
+
+        statements = []
+        for stmt_ctx in ctx.statement():
+            stmt = self.visit(stmt_ctx)
+            statements.append(stmt)
+
+        return CaseLabelNode(case_expr, statements)
+
+    def visitDefaultLabel(self, ctx: GrammarParser.DefaultLabelContext):
+        statements = []
+        for stmt_ctx in ctx.statement():
+            stmt = self.visit(stmt_ctx)
+            statements.append(stmt)
+
+        return DefaultLabelNode(statements)
+
+    def is_constant_expression(self, node):
+        """Check if the given node is a constant expression."""
+        if isinstance(node, LiteralNode):
+            return True
+        if isinstance(node, IdentifierNode):
+            # Check if the identifier is a constant
+            if self.current_function in self.symbol_tables:
+                st = self.symbol_tables[self.current_function]
+                return node.value in st.constants
+        return False
+
+    def visitConstExpr(self, ctx: GrammarParser.ConstExprContext):
+        if ctx.ID():
+            # If it's an identifier, check if it's a constant
+            id_name = ctx.ID().getText()
+            # Check if it's a defined constant in the symbol table
+            if self.current_function in self.symbol_tables:
+                st = self.symbol_tables[self.current_function]
+                if id_name in st.constants:
+                    if self.folding:
+                        return LiteralNode(st.constants[id_name])
+                    else:
+                        return IdentifierNode(id_name)
+
+            return IdentifierNode
+        elif ctx.literal():
+            return self.visit(ctx.literal())
+
+        return self.visit(ctx.getChild(0))
+
+    def visitBreak(self, ctx: GrammarParser.BreakContext):
+        return BreakNode()
