@@ -2299,6 +2299,38 @@ class GrammarParser ( Parser ):
                 return visitor.visitChildren(self)
 
 
+    class DereferenceOfContext(ExprContext):
+
+        def __init__(self, parser, ctx:ParserRuleContext): # actually a GrammarParser.ExprContext
+            super().__init__(parser)
+            self.copyFrom(ctx)
+
+        def STAR(self, i:int=None):
+            if i is None:
+                return self.getTokens(GrammarParser.STAR)
+            else:
+                return self.getToken(GrammarParser.STAR, i)
+        def ID(self):
+            return self.getToken(GrammarParser.ID, 0)
+        def expr(self):
+            return self.getTypedRuleContext(GrammarParser.ExprContext,0)
+
+
+        def enterRule(self, listener:ParseTreeListener):
+            if hasattr( listener, "enterDereferenceOf" ):
+                listener.enterDereferenceOf(self)
+
+        def exitRule(self, listener:ParseTreeListener):
+            if hasattr( listener, "exitDereferenceOf" ):
+                listener.exitDereferenceOf(self)
+
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitDereferenceOf" ):
+                return visitor.visitDereferenceOf(self)
+            else:
+                return visitor.visitChildren(self)
+
+
     class UnaryContext(ExprContext):
 
         def __init__(self, parser, ctx:ParserRuleContext): # actually a GrammarParser.ExprContext
@@ -2320,38 +2352,6 @@ class GrammarParser ( Parser ):
         def accept(self, visitor:ParseTreeVisitor):
             if hasattr( visitor, "visitUnary" ):
                 return visitor.visitUnary(self)
-            else:
-                return visitor.visitChildren(self)
-
-
-    class DerefenceOfContext(ExprContext):
-
-        def __init__(self, parser, ctx:ParserRuleContext): # actually a GrammarParser.ExprContext
-            super().__init__(parser)
-            self.copyFrom(ctx)
-
-        def STAR(self, i:int=None):
-            if i is None:
-                return self.getTokens(GrammarParser.STAR)
-            else:
-                return self.getToken(GrammarParser.STAR, i)
-        def ID(self):
-            return self.getToken(GrammarParser.ID, 0)
-        def expr(self):
-            return self.getTypedRuleContext(GrammarParser.ExprContext,0)
-
-
-        def enterRule(self, listener:ParseTreeListener):
-            if hasattr( listener, "enterDerefenceOf" ):
-                listener.enterDerefenceOf(self)
-
-        def exitRule(self, listener:ParseTreeListener):
-            if hasattr( listener, "exitDerefenceOf" ):
-                listener.exitDerefenceOf(self)
-
-        def accept(self, visitor:ParseTreeVisitor):
-            if hasattr( visitor, "visitDerefenceOf" ):
-                return visitor.visitDerefenceOf(self)
             else:
                 return visitor.visitChildren(self)
 
@@ -2658,7 +2658,7 @@ class GrammarParser ( Parser ):
                 pass
 
             elif la_ == 7:
-                localctx = GrammarParser.DerefenceOfContext(self, localctx)
+                localctx = GrammarParser.DereferenceOfContext(self, localctx)
                 self._ctx = localctx
                 _prevctx = localctx
                 self.state = 333

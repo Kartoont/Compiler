@@ -456,7 +456,7 @@ class CSTtoASTTransformer(GrammarVisitor):
         node = IdentifierNode(node.getText())
         return node
 
-    def visitDerefenceOf(self, ctx: GrammarParser.DerefenceOfContext):
+    def visitDereferenceOf(self, ctx: GrammarParser.DereferenceOfContext):
         amount_of_dereferences = 0
         while ctx.getChild(amount_of_dereferences).getText() == '*':
             amount_of_dereferences += 1

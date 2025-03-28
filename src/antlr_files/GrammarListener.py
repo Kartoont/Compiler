@@ -260,21 +260,21 @@ class GrammarListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by GrammarParser#DereferenceOf.
+    def enterDereferenceOf(self, ctx:GrammarParser.DereferenceOfContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#DereferenceOf.
+    def exitDereferenceOf(self, ctx:GrammarParser.DereferenceOfContext):
+        pass
+
+
     # Enter a parse tree produced by GrammarParser#Unary.
     def enterUnary(self, ctx:GrammarParser.UnaryContext):
         pass
 
     # Exit a parse tree produced by GrammarParser#Unary.
     def exitUnary(self, ctx:GrammarParser.UnaryContext):
-        pass
-
-
-    # Enter a parse tree produced by GrammarParser#DerefenceOf.
-    def enterDerefenceOf(self, ctx:GrammarParser.DerefenceOfContext):
-        pass
-
-    # Exit a parse tree produced by GrammarParser#DerefenceOf.
-    def exitDerefenceOf(self, ctx:GrammarParser.DerefenceOfContext):
         pass
 
 

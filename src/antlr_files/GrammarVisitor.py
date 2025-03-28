@@ -149,13 +149,13 @@ class GrammarVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
-    # Visit a parse tree produced by GrammarParser#Unary.
-    def visitUnary(self, ctx:GrammarParser.UnaryContext):
+    # Visit a parse tree produced by GrammarParser#DereferenceOf.
+    def visitDereferenceOf(self, ctx:GrammarParser.DereferenceOfContext):
         return self.visitChildren(ctx)
 
 
-    # Visit a parse tree produced by GrammarParser#DerefenceOf.
-    def visitDerefenceOf(self, ctx:GrammarParser.DerefenceOfContext):
+    # Visit a parse tree produced by GrammarParser#Unary.
+    def visitUnary(self, ctx:GrammarParser.UnaryContext):
         return self.visitChildren(ctx)
 
 
