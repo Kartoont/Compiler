@@ -21,6 +21,7 @@ def main():
 
     args = parser.parse_args()
 
+
     if args.test:
         import subprocess
         result = subprocess.run(['pytest', 'test_files/test_compiler.py'])
