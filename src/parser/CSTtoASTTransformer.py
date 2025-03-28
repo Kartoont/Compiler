@@ -1671,20 +1671,69 @@ class CSTtoASTTransformer(GrammarVisitor):
         # Visit the expression to switch on
         switch_expr = self.visit(ctx.expr())
 
+        # Process all cases first to identify fallthrough
+        case_nodes = []
+        for case_ctx in ctx.switchCase():
+            case_node = self.visit(case_ctx)
+            case_nodes.append(case_node)
+
         # handle switch cases with break of fallthrough
-        cases = []
-        for case_label in ctx.switchCase():
-            case_node = self.visit(case_label)
-            if case_label == ctx.switchCase(0):
-                cases.append(IfNode(switch_expr, case_node, None))
-            elif isinstance(case_node, DefaultLabelNode):
-                cases[0].else_block = case_node
+        if_node = None
+        i = 0
+
+        while i < len(case_nodes):
+            case_node = case_nodes[i]
+
+            # Build the condition
+            if isinstance(case_node, DefaultLabelNode):
+                condition = None # Default case
             else:
-                cases.append(ElseIfNode(switch_expr, case_node, None))
+                condition = RelationalNode('==', switch_expr, case_node.expr)
 
+            # Collect all statements, include from fallthrough cases
+            all_statements = []
+            current_idx = i
+            has_break = False
 
-        # handle default case
-        return switch_expr
+            while current_idx < len(case_nodes):
+                current_case = case_nodes[current_idx]
+
+                # Add statements from this case
+                for stmt in current_case.statements:
+                    if isinstance(stmt, BreakNode):
+                        has_break = True
+                    else:
+                        all_statements.append(stmt)
+
+                if has_break:
+                    break
+
+                current_idx += 1
+
+            # Create block with all collected statements
+            then_block = BlockNode()
+            then_block.isDifferentScope = False
+            for stmt in all_statements:
+                then_block.add_statement(stmt)
+
+            # Add to if-elif-else structure
+            if condition is None:  # Default case
+                if if_node:
+                    if_node.add_else_block(then_block)
+                else:
+                    print(f"[ Error ] line {ctx.start.line}, position {ctx.start.column}: default case must be last")
+                    raise Exception("Invalid default case position")
+
+            elif if_node is None:  # First case
+                if_node = IfNode(condition, then_block, None)
+                if_node.transformed_from_switch()
+            else:  # Subsequent cases
+                if_node.add_elif_block(condition, then_block, None)
+
+            # Move to the next unprocessed case
+            i = current_idx + 1
+
+        return if_node
 
     def visitCaseLabel(self, ctx: GrammarParser.CaseLabelContext):
         case_expr = self.visit(ctx.constExpr())

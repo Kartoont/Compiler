@@ -1,36 +1,27 @@
 #include <stdio.h>
 
 int main() {
-    // Nested while loops
-    int i = 0;
-    while (i < 3) {
-        int j = 0;
-        while (j < 2) {
-            printf("Nested while: i=%d, j=%d\n", i, j);
-            j++;
-        }
-        i++;
+    if (1) {
+        printf("1 is true\n");
+    }
+    else {
+        printf("1 is false\n");
     }
 
-    // Nested for-do-while
-    for (int x = 0; x < 2; x++) {
-        int y = 0;
-        do {
-            printf("For-do-while: x=%d, y=%d\n", x, y);
-            y++;
-        } while (y < 2);
+    int x = 2;
+
+    switch (x) {
+        case 1:
+            printf("x is 1\n");
+//            break;
+        case 2:
+            printf("x is 2\n");
+            break;
+        case 3:
+            printf("x is 3\n");
+            break;
+        default:
+            printf("x is not 1, 2, or 3\n");
     }
-
-    // Nested do-while-for
-    int a = 0;
-    do {
-        for (int i = 0; i < 2; i++){
-            printf("Do-while-for: a=%d, i=%d\n", a, i);
-        }
-        a++;
-    } while (a < 2);
-
-
     return 0;
 }
-

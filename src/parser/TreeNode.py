@@ -433,6 +433,16 @@ class IfNode(TreeNode):
         if else_block:
             self.append_child(else_block)
 
+    def add_elif_block(self, condition, then_block, else_block=None):
+        elif_node = ElseIfNode(condition, then_block, else_block)
+        self.append_child(elif_node)
+
+    def add_else_block(self, then_block):
+        else_node = ElseNode(None, then_block)
+        self.append_child(else_node)
+
+    def transformed_from_switch(self):
+        self.value = "Switch: if"
 
 class ElseIfNode(TreeNode):
     def __init__(self, condition, then_block, else_block=None):
