@@ -1,3 +1,4 @@
+#include <stdio.h>
 int main() {
 int number = -55;
 
@@ -9,4 +10,8 @@ int n = number++;
 n = n - n++;
 
 ++n;
+
+printf("%d\n", number);
+printf("%d\n", n);
+
 }

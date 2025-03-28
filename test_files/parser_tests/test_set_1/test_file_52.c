@@ -1,3 +1,4 @@
+#include <stdio.h>
 int main() {
 /*
  * This is a comment
@@ -25,4 +26,10 @@ float f = 45;
 char c = 'b';
 
 int x = 5;
+
+printf("%d\n", line_of_code);
+printf("%f\n", f);
+printf("%c\n", c);
+printf("%d\n", x);
+
 }

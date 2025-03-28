@@ -15,7 +15,7 @@ int main() {
     ptr2 >= ptr;
     ptr2 <= ptr;
     ptr > &x;
-    ptr < 32;
+    ptr < (int*)32;
 
     int num_skip_elements = 4;
 

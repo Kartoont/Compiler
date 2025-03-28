@@ -1,3 +1,4 @@
+#include <stdio.h>
 int main() {
 
 
@@ -12,4 +13,9 @@ f = 33.0 * z + x;
 z = f * 0.7;
 
 int k = 'a' + 'z';
+
+printf("%d\n", k);
+printf("%d\n", z);
+printf("%f\n", f);
+printf("%d\n", x);
 }

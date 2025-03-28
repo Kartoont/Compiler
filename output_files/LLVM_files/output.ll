@@ -1,5 +1,5 @@
-; ModuleID = "input.c"
-target triple = "x86_64-unknown-linux-gnu"
+; ModuleID = "test_files/parser_tests/loop-tests/should_print_once.c"
+target triple = "arm64-apple-darwin24.3.0"
 target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-f80:128-n8:16:32:64-S128"
 
 declare i32 @"printf"(i8* %".1", ...)
@@ -9,43 +9,28 @@ declare i32 @"scanf"(i8* %".1", ...)
 define dso_local i32 @"main"() noinline nounwind optnone uwtable
 {
 entry:
-  ; if(1){printf(\"1 is true\n\");}else{printf(\"1 is false\n\");}
-  %".3" = icmp ne i32 1, 0
-  br i1 %".3", label %"0", label %"1"
+  ; inty=10;
+  %".3" = alloca i32, align 4
+  store i32 10, i32* %".3", align 4
+  ; do{printf(\"This should print once\n\");y++;}while(y<5);
+  br label %"0"
 "0":
-  %".5" = bitcast [11 x i8]* @"printf_fmt_3" to i8*
-  %".6" = call i32 (i8*, ...) @"printf"(i8* %".5")
-  br label %"2"
+  %".7" = bitcast [24 x i8]* @"printf_fmt_3" to i8*
+  %".8" = call i32 (i8*, ...) @"printf"(i8* %".7")
+  %".9" = load i32, i32* %".3"
+  %".10" = add i32 %".9", 1
+  store i32 %".10", i32* %".3"
+  br label %"1"
 "1":
-  %".8" = bitcast [12 x i8]* @"printf_fmt_4" to i8*
-  %".9" = call i32 (i8*, ...) @"printf"(i8* %".8")
-  br label %"2"
+  %".13" = load i32, i32* %".3"
+  %".14" = icmp slt i32 %".13", 5
+  %".15" = zext i1 %".14" to i32
+  %".16" = icmp ne i32 %".15", 0
+  br i1 %".16", label %"0", label %"2"
 "2":
-  ; intx=2;
-  %".12" = alloca i32, align 4
-  store i32 2, i32* %".12", align 4
-  ; switch(x){case1:printf(\"x is 1\n\");//            break;case2:printf(\"x is 2\n\");break;case3:printf(\"x is 3\n\");break;default:printf(\"x is not 1, 2, or 3\n\");}
-  %".15" = load i32, i32* %".12"
-  %".16" = icmp eq i32 %".15", 1
-  %".17" = zext i1 %".16" to i32
-  %".18" = icmp ne i32 %".17", 0
-  br i1 %".18", label %"5", label %"6"
-"5":
-  %".20" = bitcast [8 x i8]* @"printf_fmt_8" to i8*
-  %".21" = call i32 (i8*, ...) @"printf"(i8* %".20")
-  %".22" = bitcast [8 x i8]* @"printf_fmt_9" to i8*
-  %".23" = call i32 (i8*, ...) @"printf"(i8* %".22")
-  br label %"7"
-"6":
-  br label %"7"
-"7":
-  ret i32 0
 }
 
-@"printf_fmt_3" = global [11 x i8] c"1 is true\0a\00"
-@"printf_fmt_4" = global [12 x i8] c"1 is false\0a\00"
-@"printf_fmt_8" = global [8 x i8] c"x is 1\0a\00"
-@"printf_fmt_9" = global [8 x i8] c"x is 2\0a\00"
+@"printf_fmt_3" = global [24 x i8] c"This should print once\0a\00"
 !llvm.module.flags = !{ !0, !1, !2, !3, !4 }
 !llvm.ident = !{ !5 }
 !0 = !{ i32 1, !"wchar_size", i32 4 }

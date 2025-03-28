@@ -65,7 +65,7 @@ def test_compiler_and_execution(c_file):
     try:
         print("\n[STAP 2] Genereren van LLVM IR (.ll) bestand met onze compiler...")
         # Run de compiler die het .ll-bestand genereert.
-        command = ["python", "-m", "src.main", "--input", c_file_relative, "--target_llvm", "LLVM_files/output.ll"]
+        command = ["python", "-m", "src.main", "--input", c_file_relative, "--target_llvm", "output.ll"]
         print(f"Uitvoeren: {' '.join(command)}")
 
         result = subprocess.run(
