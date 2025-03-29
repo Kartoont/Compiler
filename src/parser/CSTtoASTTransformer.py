@@ -154,7 +154,6 @@ class CSTtoASTTransformer(GrammarVisitor):
 
 
 
-
         self.current_function = "main"
         self.symbol_tables[self.current_function] = SymbolTable(self.current_function)
 
