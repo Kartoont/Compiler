@@ -1820,7 +1820,6 @@ class CSTtoASTTransformer(GrammarVisitor):
                 if expr_index < len(ctx.expr()):
                     # Als er nog een expr is, verwerk die
                     next_expr_ctx = ctx.expr(expr_index)
-
                     node = self.visit(next_expr_ctx)
                     args.append(node)
                     expr_index += 1
