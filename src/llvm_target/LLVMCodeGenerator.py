@@ -392,6 +392,7 @@ class LLVMCodeGenerator:
         return expr_value
 
     def visit_IdentifierNode(self, node):
+        """Visit an Identifier node"""
         var_name = node.value
         var_info = self.variables.get(var_name)
 
@@ -399,12 +400,7 @@ class LLVMCodeGenerator:
             print(f"Error: Variable '{var_name}' is not declared.")
             return None
 
-        # Als het een array is, retourneer de pointer naar het eerste element.
-        if isinstance(var_info['type'], ir.ArrayType):
-            return self.builder.bitcast(var_info['ptr'], ir.PointerType(var_info['type'].element))
-        else:
-            # Voor scalars, voer een load uit.
-            return self.builder.load(var_info['ptr'])
+        return self.builder.load(var_info['ptr'])
 
     def visit_LiteralNode(self, node):
         """Visit a literal node"""
@@ -1073,56 +1069,34 @@ class LLVMCodeGenerator:
         return self.builder.call(self.scanf, args)
 
     def visit_PrintfNode(self, node):
-        # Haal de format-string op uit de parse-tree
+        # Get format string
         format_str = node.format_string.value
         format_name = f"printf_fmt_{self.name_counter}"
         self.name_counter += 1
+        format_const = ir.GlobalVariable(self.module, ir.ArrayType(ir.IntType(8), len(format_str) + 1),
+                                         name=format_name)
+        format_const.initializer = ir.Constant(ir.ArrayType(ir.IntType(8), len(format_str) + 1),
+                                               bytearray(format_str.encode("utf8") + b"\00"))
 
-        # Maak een globale constant aan voor de format-string
-        str_len = len(format_str) + 1
-        string_ty = ir.ArrayType(ir.IntType(8), str_len)
-        format_const = ir.GlobalVariable(self.module, string_ty, name=format_name)
-        format_const.initializer = ir.Constant(
-            string_ty,
-            bytearray(format_str.encode("utf8") + b"\00")
-        )
+        # Load arguments
+        args = [self.builder.bitcast(format_const, ir.PointerType(ir.IntType(8)))]
 
-        # Maak een pointer (i8*) naar de format-string
-        format_ptr = self.builder.bitcast(format_const, ir.PointerType(ir.IntType(8)))
-
-        # Bouw de lijst van argumenten op, met de format-string als eerste
-        args = [format_ptr]
-
-        # Verwerk elk argument in 'node.args'
+        # Process each argument
         for arg in node.args:
             arg_value = self.visit(arg)
 
-            # Als het argument een pointer is, moeten we kijken of het een pointer
-            # naar i8 is (een string), of een pointer naar een ander basistype
+            # Check if the argument is a pointer, if so load the value
             if isinstance(arg_value.type, ir.PointerType):
-                pointee = arg_value.type.pointee
+                arg_value = self.builder.load(arg_value)
 
-                # 1) Is het al pointer naar i8? -> meteen goed voor printf("%s")
-                if isinstance(pointee, ir.IntType) and pointee.width == 8:
-                    pass  # niets doen, pointer is correct
-
-                # 2) Is het pointer naar [N x i8]? -> bitcast naar i8*
-                elif (isinstance(pointee, ir.ArrayType) and
-                      isinstance(pointee.element, ir.IntType) and
-                      pointee.element.width == 8):
-                    arg_value = self.builder.bitcast(arg_value, ir.IntType(8).as_pointer())
-
-                # 3) Anders is het bv. pointer naar int -> load de waarde
-                else:
-                    arg_value = self.builder.load(arg_value)
-
-            # Promoot float naar double indien de format-string '%f' bevat
-            if isinstance(arg_value.type, ir.FloatType) and '%f' in format_str:
+            # For printf, if we have a float value, make sure it's properly promoted
+            if isinstance(arg_value.type, ir.FloatType) and "%f" in format_str:
+                # For printf, floating point values smaller than double are promoted to double
                 arg_value = self.builder.fpext(arg_value, ir.DoubleType())
 
             args.append(arg_value)
 
-        # Roep printf aan met de verzamelde argumenten
+        # Call printf
         return self.builder.call(self.printf, args)
 
     def visit_ReturnNode(self, node):
@@ -1433,12 +1407,11 @@ class LLVMCodeGenerator:
         self.builder.position_at_end(condition_block)
         condition = self.visit(node.condition)
 
-        if condition.type != ir.IntType(1):
-            # If not, we need to compare it with zero to get a boolean
-            condition_bool = self.builder.icmp_signed('!=', condition, ir.Constant(condition.type, 0))
-        else:
-            # If it's already a boolean, use it directly
-            condition_bool = condition
+        # Important: Create fresh comparison for proper i1 boolean result
+        # The value from RelationalNode is already the result of a comparison
+        # We don't want to apply another comparison on top of it
+        # Use truncation directly as the lower bit has the boolean value
+        condition_bool = self.builder.trunc(condition, ir.IntType(1))
 
         # If condition is true, jump back to the body; otherwise, exit the loop
         self.builder.cbranch(condition_bool, body_block, merge_block)
@@ -1455,3 +1428,16 @@ class LLVMCodeGenerator:
         if loop_block:
             self.builder.branch(loop_block[1])
         return None
+
+    def visit_EnumNode(self, node):
+        """Generate LLVM IR code for an enumeration."""
+        enum_type = ir.IntType(32)
+        enum_values = {}
+
+        for name, value in node.values.items():
+            global_var = ir.GlobalVariable(self.module, enum_type, name)
+            global_var.initializer = ir.Constant(enum_type, value)
+            global_var.global_constant = True
+            enum_values[name] = global_var
+
+        return enum_values

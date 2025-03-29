@@ -1,6 +1,6 @@
 grammar Grammar;
 
-start : inlineComment? includes* inlineComment? enumDeclaration? mainFunction inlineComment? EOF ;
+start : inlineComment? includes* inlineComment? globalDeclarations* mainFunction inlineComment? EOF ;
 
 includes
     : '#include' '<' 'stdio.h' '>' ;
@@ -17,7 +17,7 @@ statement
     | standaloneComment
     | block
     | loop
-    | enumDeclaration  inlineComment?
+    | enumDeclaration inlineComment?
     | switch inlineComment?
     | break ';' inlineComment?
     | continue ';' inlineComment?
@@ -62,7 +62,7 @@ argumentList
 // Loops
 loop
     : WHILE '(' expr ')' block # WhileLoop
-    | FOR '(' forInit? ';' condition? ';' update? ')' block # ForLoop // expr is needs to be a condition
+    | FOR '(' forInit? ';' condition? ';' update? ')' block # ForLoop
     | DO block WHILE '(' expr ')' ';' # DoWhileLoop
     ;
 
@@ -114,7 +114,7 @@ initElement
     | initializer
     ;
 type
-    : ('char' | 'int' | 'float') STAR*;
+    : ('char' | 'int' | 'float' | 'enum' ID) STAR*;
 
 const : 'const';
 
@@ -157,6 +157,15 @@ constExpr
 break : BREAK;
 continue : CONTINUE;
 
+// Global Declarations
+globalDeclarations
+    : definition ';' inlineComment?
+    | expr ';' inlineComment?
+    | declaration ';' inlineComment?
+    | assignment ';' inlineComment?
+    | functionCall ';' inlineComment?
+    | enumDeclaration inlineComment?
+    ;
 
 // TOKENS / LEXER RULES
 // Keywords
@@ -182,10 +191,6 @@ ID      : [a-zA-Z_][a-zA-Z0-9_]*;
 STRING_LITERAL
     : '"' ( ~["\\] | '\\' . )* '"'
     ;
-
-
-
-
 
 // Comment support
 SINGLE_LINE_COMMENT : '//' ~[\r\n]* ;

@@ -64,6 +64,7 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         self.enum_values = {}
         self.enum_nodes = []
+        self.globalVar = []
 
         # Let op: ranks voor char/int/float. Pointers must be handled separately.
         self.type_ranks = {
@@ -87,9 +88,8 @@ class CSTtoASTTransformer(GrammarVisitor):
             include_node = IncludeNode(include)
             ast.append_child(include_node)
 
-        for enum_node in self.enum_nodes:
-            ast.append_child(enum_node)
-
+        for globalvar in self.globalVar:
+            ast.append_child(globalvar)
 
         for child in result:
             ast.append_child(child)
@@ -108,20 +108,25 @@ class CSTtoASTTransformer(GrammarVisitor):
     # ------------------------------------------------
 
     def visitStart(self, ctx: GrammarParser.StartContext):
-        for include_ctx in ctx.getChildren():
-            if isinstance(include_ctx, GrammarParser.IncludesContext):
-                self.visitIncludes(include_ctx)
+        result = []
+        for ctx_content in ctx.children:
+            if isinstance(ctx_content, GrammarParser.IncludesContext):
+                self.visitIncludes(ctx_content)
+            elif isinstance(ctx_content, GrammarParser.GlobalDeclarationsContext):
+                if "global" not in self.symbol_tables:
+                    self.current_function = "global"
+                    self.symbol_tables[self.current_function] = SymbolTable(self.current_function)
+                self.visit(ctx_content)
 
-        for enum_ctx in ctx.getChildren():
-            if isinstance(enum_ctx, GrammarParser.EnumDeclarationContext):
-                enum_node = self.visitEnumDeclaration(enum_ctx)
-                self.enum_nodes.append(enum_node)
 
         self.current_function = "main"
         self.symbol_tables[self.current_function] = SymbolTable(self.current_function)
 
-        # Now visit the main function (after collecting the includes)
         return self.visit(ctx.mainFunction())
+
+    def visitGlobalDeclarations(self, ctx: GrammarParser.GlobalDeclarationsContext):
+        node = self.visit(ctx.children[0])
+        self.globalVar.append(node)
 
     def visitMainFunction(self, ctx: GrammarParser.MainFunctionContext):
         statements = []
@@ -443,9 +448,18 @@ class CSTtoASTTransformer(GrammarVisitor):
         pos = ctx.start.column
         var_name = ctx.getText()
 
-        node = IdentifierNode(var_name)
+        # Check global symbol table first
+        if "global" in self.symbol_tables and var_name in self.symbol_tables["global"].symbols:
+            return IdentifierNode(var_name)
 
-        return node
+        # Then check the current function's symbol table
+        if self.current_function in self.symbol_tables and var_name in self.symbol_tables[
+            self.current_function].symbols:
+            return IdentifierNode(var_name)
+
+        st = self.symbol_tables[self.current_function]
+
+        return IdentifierNode(var_name)
 
     def visitPrefixIncDec(self, ctx: GrammarParser.PrefixIncDecContext):
         line = ctx.start.line
@@ -477,10 +491,14 @@ class CSTtoASTTransformer(GrammarVisitor):
         """
         line = ctx.start.line
         pos = ctx.start.column
-
         var_name = ctx.ID().getText()
         st = self.symbol_tables[self.current_function]
+
         if not st.is_defined(var_name):
+            if var_name in self.symbol_tables['global'].symbols:
+                return
+
+            # If still not found, print an error
             print(f'[ Error ] line {line}, position {pos}: use of undefined variable \"{var_name}\"')
             raise Exception('Undefined variable')
 
@@ -1139,6 +1157,11 @@ class CSTtoASTTransformer(GrammarVisitor):
         type_ctx = ctx.getChild(offset)
         type_node = self.visit(type_ctx)
         id_or_const_ctx = ctx.getChild(offset + 1)
+
+        # If the type is an enum, simplify to 'enum'
+        if 'enum' in type_node.value:
+            type_node.value = 'enum'
+
         if is_const:
             type_node.value = 'const ' + type_node.value
             id_node = self.visitConst(id_or_const_ctx)
@@ -1200,6 +1223,9 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         var_name = identifier_node.value
 
+        if "global" in self.symbol_tables and var_name in self.symbol_tables["global"].symbols:
+            return  # Found in global scope, no need to check further
+
         # Zoek naar de symbol table voor de huidige scope
         st = self.symbol_tables.get(self.current_function)
         if st is None:
@@ -1249,8 +1275,33 @@ class CSTtoASTTransformer(GrammarVisitor):
                 print(f"[ Error ] line {line}, position {pos}: "
                       f"assignment to constant variable '{var_name}' is not allowed")
                 raise Exception("Assignment to constant variable")
+        var_name = identifier_node.value
 
-        return True
+
+        # Then check in the current function's symbol table
+        if self.current_function is not None:
+            st = self.symbol_tables[self.current_function]
+            if var_name in st.symbols:
+                var_type = st.symbols[var_name]
+                # Handle 'const' variables and pointers
+                if "const" in var_type:
+                    if "*" in var_type:
+                        parts = var_type.split("*")
+                        if len(parts) > 1 and "const" in parts[1]:
+                            print(f"[ Error ] line {line}, position {pos}: "
+                                  f"assignment to constant pointer variable '{var_name}' is not allowed")
+                            raise Exception("Assignment to constant pointer variable")
+                    else:
+                        print(f"[ Error ] line {line}, position {pos}: "
+                              f"assignment to constant variable '{var_name}' is not allowed")
+                        raise Exception("Assignment to constant variable")
+                return  # Found in function scope, so it's valid
+
+        # If not found in either, raise an error
+        print(f"[ Error ] line {line}, position {pos}: "
+              f"use of undefined variable '{var_name}'")
+        raise Exception("Undefined variable")
+
 
     def get_symbol_type_for_id(self, var_name):
         if self.current_function in self.symbol_tables:
@@ -1655,13 +1706,21 @@ class CSTtoASTTransformer(GrammarVisitor):
         enum_name = ctx.ID().getText()
         enum_values = {}
 
+        line = ctx.start.line
+        pos = ctx.start.column
+
         i = 0
         for enum_value_ctx in ctx.enumList().enumValue():
             enum_value = enum_value_ctx.ID().getText()
             enum_values[enum_value] = i
             i += 1
 
+        if self.current_function is not None:
+            st = self.symbol_tables[self.current_function]
+            st.define_symbol(ctx.children[1].getText(), ctx.children[0].getText(), line, pos)
+
         enum_node = EnumNode(enum_name, enum_values)
+        self.enum_nodes.append(enum_node)
 
         self.enum_values.update(enum_values)
 

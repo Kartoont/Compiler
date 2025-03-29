@@ -50,11 +50,10 @@ def main():
 
         # CST -> AST conversie
         transformer = CSTtoASTTransformer()
-        try:
-            ast = transformer.transform(tree)
-        except Exception as e:
-            print(f"Error during AST transformation: {e}")
-            sys.exit(1)
+        ast = transformer.transform(tree, args.folding)
+        # except Exception as e:
+        #     print(f"Error during AST transformation: {e}")
+        #     sys.exit(1)
 
         # Generate AST dot file if requested
         if args.render_ast:

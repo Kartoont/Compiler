@@ -98,8 +98,8 @@ WS=62
 '='=36
 'char'=37
 'float'=38
-'const'=39
-'enum'=40
+'enum'=39
+'const'=40
 ':'=41
 'if'=42
 'else'=43

@@ -518,3 +518,10 @@ class BreakNode(TreeNode):
     def __init__(self):
         super().__init__()
         self.value = "break"
+
+class GlobalDeclarationNode(TreeNode):
+    def __init__(self, type, identifier):
+        super().__init__()
+        self.type = self.append_child(type)
+        self.identifier = self.append_child(identifier)
+        self.value = 'GlobalDeclaration'
