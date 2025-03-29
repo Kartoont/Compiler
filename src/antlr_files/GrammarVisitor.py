@@ -324,5 +324,10 @@ class GrammarVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by GrammarParser#globalDeclarations.
+    def visitGlobalDeclarations(self, ctx:GrammarParser.GlobalDeclarationsContext):
+        return self.visitChildren(ctx)
+
+
 
 del GrammarParser
