@@ -108,7 +108,6 @@ class CSTtoASTTransformer(GrammarVisitor):
     # ------------------------------------------------
 
     def visitStart(self, ctx: GrammarParser.StartContext):
-        result = []
         for ctx_content in ctx.children:
             if isinstance(ctx_content, GrammarParser.IncludesContext):
                 self.visitIncludes(ctx_content)
