@@ -39,6 +39,12 @@ class LLVMCodeGenerator:
         #comments
         self.comments = []
 
+        # Stack to track loop/switch exit blocks
+        self.break_targets = []
+
+        # Stack to track loop condition blocks (for continue)
+        self.continue_targets = []
+
         # stdio.h functions
         for child in self.ast.root.child_nodes:
             if isinstance(child, IncludeNode):
@@ -240,12 +246,6 @@ class LLVMCodeGenerator:
 
         return value_expr
 
-    def visit_Block(self, node):
-        """Visit a block of statements"""
-        last_result = None
-        for child in node.child_nodes:
-            last_result = self.visit(child)
-        return last_result
 
     def visit_DeclarationNode(self, node):
         """Visit a variable declaration with proper alignment"""
@@ -1353,6 +1353,7 @@ class LLVMCodeGenerator:
         # An else-if is essentially an if statement nested in an else clause
         # So handle it similar to an if statement
         condition = self.visit(node.condition)
+
         condition = self.builder.icmp_signed('!=', condition, ir.Constant(condition.type, 0))
 
         function = self.builder.block.parent
@@ -1382,37 +1383,81 @@ class LLVMCodeGenerator:
         return None
 
     def visit_WhileNode(self, node):
-        """
-        Generate LLVM IR for a while loop.
-        """
+        """Generate LLVM IR for a while loop or transformed for loop."""
         function = self.builder.block.parent
-        condition_block = function.append_basic_block(self.get_next_name())
-        body_block = function.append_basic_block(self.get_next_name())
-        merge_block = function.append_basic_block(self.get_next_name())
+        current_block = self.builder.block
 
-        # Branch to the condition block
-        self.builder.branch(condition_block)
+        # Create the necessary blocks
+        condition_block = function.append_basic_block(self.get_next_name() + "_while_cond")
+        body_block = function.append_basic_block(self.get_next_name() + "_while_body")
+        merge_block = function.append_basic_block(self.get_next_name() + "_while_end")
 
-        # Generate code for the condition block
+        # Branch from current block to condition
+        if not current_block.is_terminated:
+            self.builder.branch(condition_block)
+
+        # Set up condition block
         self.builder.position_at_end(condition_block)
         condition = self.visit(node.condition)
-        condition = self.builder.icmp_signed('!=', condition, ir.Constant(condition.type, 0))
-        self.builder.cbranch(condition, body_block, merge_block)
 
-        # Generate code for the body block
-        self.builder.position_at_end(body_block)
-        self.visit(node.body)
-        # Add branch back to the condition block
-        self.builder.branch(condition_block)
+        # Convert to boolean if needed
+        if condition.type != ir.IntType(1):
+            condition = self.builder.icmp_signed('!=', condition, ir.Constant(condition.type, 0))
 
-        # Position builder at the merge point
+        # Create special handling for for-loops vs while loops
+        if hasattr(node, 'isForLoop') and node.isForLoop:
+            # For loops need an increment block
+            increment_block = function.append_basic_block(self.get_next_name() + "_for_inc")
+
+            # Set break and continue targets
+            self.break_targets.append(merge_block)
+            self.continue_targets.append(increment_block)  # continue goes to increment in for loops
+
+            # Branch based on condition
+            self.builder.cbranch(condition, body_block, merge_block)
+
+            # Generate body code
+            self.builder.position_at_end(body_block)
+            self.visit(node.body)
+
+            # If body doesn't terminate, branch to increment
+            if not self.builder.block.is_terminated:
+                self.builder.branch(increment_block)
+
+            # Generate increment code
+            self.builder.position_at_end(increment_block)
+            if hasattr(node, 'increment') and node.increment:
+                self.visit(node.increment)
+
+            # Branch back to condition
+            self.builder.branch(condition_block)
+        else:
+            # Regular while loop
+            self.break_targets.append(merge_block)
+            self.continue_targets.append(condition_block)  # continue goes to condition in while loops
+
+            # Branch based on condition
+            self.builder.cbranch(condition, body_block, merge_block)
+
+            # Generate body code
+            self.builder.position_at_end(body_block)
+            self.visit(node.body)
+
+            # If body doesn't terminate, branch back to condition
+            if not self.builder.block.is_terminated:
+                self.builder.branch(condition_block)
+
+        # Continue after the loop
         self.builder.position_at_end(merge_block)
+
+        # Clean up targets
+        self.break_targets.pop()
+        self.continue_targets.pop()
+
         return None
 
     def visit_DoWhileNode(self, node):
-        """
-        Generate LLVM IR for a do-while loop.
-        """
+        """Generate LLVM IR for a do-while loop."""
         function = self.builder.block.parent
 
         # Create the necessary blocks
@@ -1420,38 +1465,68 @@ class LLVMCodeGenerator:
         condition_block = function.append_basic_block(self.get_next_name())
         merge_block = function.append_basic_block(self.get_next_name())
 
-        # First, branch to the body block (do-while always executes the body first)
+        # Add merge block as break target
+        self.break_targets.append(merge_block)
+        self.continue_targets.append(condition_block)
+
+        # First, branch to the body block
         self.builder.branch(body_block)
 
         # Generate code for the body block
         self.builder.position_at_end(body_block)
         self.visit(node.body)
-        # After executing the body, branch to the condition block
-        self.builder.branch(condition_block)
+
+        # Make sure the body block is terminated
+        if not self.builder.block.is_terminated:
+            self.builder.branch(condition_block)
 
         # Generate code for the condition block
         self.builder.position_at_end(condition_block)
         condition = self.visit(node.condition)
 
+        # Ensure boolean condition
         if condition.type != ir.IntType(1):
-            # If not, we need to compare it with zero to get a boolean
-            condition_bool = self.builder.icmp_signed('!=', condition, ir.Constant(condition.type, 0))
-        else:
-            # If it's already a boolean, use it directly
-            condition_bool = condition
+            condition = self.builder.icmp_signed('!=', condition, ir.Constant(condition.type, 0))
 
-        # If condition is true, jump back to the body; otherwise, exit the loop
-        self.builder.cbranch(condition_bool, body_block, merge_block)
+        # Branch based on condition
+        self.builder.cbranch(condition, body_block, merge_block)
 
-        # Position builder at the merge point for code after the loop
+        # Position builder at the merge point
         self.builder.position_at_end(merge_block)
+
+        # Clean up
+        self.break_targets.pop()
+        self.continue_targets.pop()
 
         return None
 
     def visit_BreakNode(self, node):
-        """Generate LLVM IR for a break statement"""
-        # Find the loop block or to break out of
-        loop_block = self.find_loop_block()
-        if loop_block:
-            self.builder.branch(loop_block[1])
+        if not self.break_targets:
+            print("Error: Break statement used outside of a loop.")
+            return None
+
+        self.builder.branch(self.break_targets[-1])
+
+        # Create an unreachable block for any code after the break
+        dead_block = self.builder.function.append_basic_block(self.get_next_name())
+        self.builder.position_at_end(dead_block)
+        self.builder.unreachable()
+
+        return None
+
+    def visit_ContinueNode(self, node):
+        """Generate LLVM IR for a continue statement."""
+        # Check if we're in a loop
+        if not self.continue_targets:
+            raise Exception("'continue' statement not within a loop")
+
+        # Branch to the continue target
+        self.builder.branch(self.continue_targets[-1])
+
+        # Create a new unreachable block for any code that might follow
+        # This is necessary to maintain valid LLVM IR
+        function = self.builder.block.parent
+        unreachable_block = function.append_basic_block(self.get_next_name())
+        self.builder.position_at_end(unreachable_block)
+
         return None

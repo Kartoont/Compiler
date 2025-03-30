@@ -28,8 +28,7 @@ int main() {
             printf("Do-while-for: a=%d, i=%d\n", a, i);
         }
         a++;
-        }
-    }
+    } while (a < 2);
 
     return 0;
 }

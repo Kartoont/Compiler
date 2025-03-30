@@ -5,7 +5,7 @@ start : inlineComment? includes* inlineComment? enumDeclaration? mainFunction in
 includes
     : '#include' '<' 'stdio.h' '>' ;
 
-mainFunction : 'int' 'main' '(' ')' '{' statement* (ret)? '}' ;
+mainFunction : 'int' 'main' '(' ')' '{' statement* ret '}' ;
 
 statement
     : definition ';' inlineComment?
@@ -19,8 +19,6 @@ statement
     | loop
     | enumDeclaration  inlineComment?
     | switch inlineComment?
-    | break ';' inlineComment?
-    | continue ';' inlineComment?
     ;
 
 conditionalStatement
@@ -42,7 +40,7 @@ elseStatement
     ;
 
 block
-    : '{' statement* '}'
+    : '{' statement* (break ';' | continue ';' )? '}'
     ;
 
 ret : RETURN expr ';' inlineComment?;
@@ -66,7 +64,7 @@ loop
     | DO block WHILE '(' expr ')' ';' # DoWhileLoop
     ;
 
-forInit : definition (',' assignment )* ;
+forInit : (definition | assignment) (',' assignment )* ;
 condition : expr ;
 update : (expr | assignment) (',' (expr | assignment) )* ;
 
@@ -182,6 +180,7 @@ ID      : [a-zA-Z_][a-zA-Z0-9_]*;
 STRING_LITERAL
     : '"' ( ~["\\] | '\\' . )* '"'
     ;
+
 
 
 

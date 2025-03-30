@@ -404,12 +404,15 @@ class ReturnNode(TreeNode):
         self.expression = self.append_child(expression)
         self.value = "return"
 
+
 class WhileNode(TreeNode):
     def __init__(self, condition: TreeNode, body: TreeNode):
         super().__init__()
         self.condition = self.append_child(condition)
         self.body = self.append_child(body)
         self.value = "whileLoop"
+        self.isForLoop = False
+
 
 class DoWhileNode(TreeNode):
     def __init__(self, condition: TreeNode, body: TreeNode):
@@ -443,6 +446,7 @@ class IfNode(TreeNode):
 
     def transformed_from_switch(self):
         self.value = "Switch: if"
+
 
 class ElseIfNode(TreeNode):
     def __init__(self, condition, then_block, else_block=None):
@@ -485,6 +489,7 @@ class BlockNode(TreeNode):
         self.statements.append(stmt)
         self.append_child(stmt)
 
+
 class EnumNode(TreeNode):
     def __init__(self, name, values):
         super().__init__()
@@ -495,6 +500,7 @@ class EnumNode(TreeNode):
         for val, num in self.values.items():
             label_node = IdentifierNode(f"{val}")
             self.append_child(label_node)
+
 
 class CaseLabelNode(TreeNode):
     def __init__(self, expr, statements):
@@ -514,7 +520,14 @@ class DefaultLabelNode(TreeNode):
         for stmt in statements:
             self.statements.append(self.append_child(stmt))
 
+
 class BreakNode(TreeNode):
     def __init__(self):
         super().__init__()
         self.value = "break"
+
+
+class ContinueNode(TreeNode):
+    def __init__(self):
+        super().__init__()
+        self.value = "continue"
