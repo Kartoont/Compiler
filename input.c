@@ -1,27 +1,14 @@
 #include <stdio.h>
 
 int main() {
-    if (1) {
-        printf("1 is true\n");
-    }
-    else {
-        printf("1 is false\n");
-    }
-
-    int x = 2;
-
-    switch (x) {
-        case 1:
-            printf("x is 1\n");
-//            break;
-        case 2:
-            printf("x is 2\n");
+    int i = 0;
+    while (i < 10) {
+        if (i == 4) {
             break;
-        case 3:
-            printf("x is 3\n");
-            break;
-        default:
-            printf("x is not 1, 2, or 3\n");
+        }
+        printf("%d\n", i);
+        i++;
     }
     return 0;
 }
+
