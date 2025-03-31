@@ -669,8 +669,17 @@ class CSTtoASTTransformer(GrammarVisitor):
         # Controle of het een pointer-type is (indien mogelijk)
         if isinstance(expr_node, IdentifierNode):
             self.check_identifier_defined(expr_node, ctx.start.line, ctx.start.column)
+
+            # Check local symbol table
             symbol_table = self.symbol_tables[self.current_function]
-            if expr_node.value not in symbol_table.symbols or not symbol_table.symbols[expr_node.value].endswith("*"):
+            is_pointer = expr_node.value in symbol_table.symbols and symbol_table.symbols[expr_node.value].endswith("*")
+
+            if not is_pointer and "global" in self.symbol_tables:
+                global_table = self.symbol_tables["global"]
+                is_pointer = expr_node.value in global_table.symbols and global_table.symbols[expr_node.value].endswith(
+                    "*")
+
+            if not is_pointer:
                 print(f"[ Error ] line {ctx.start.line}, position {ctx.start.column}: "
                       f"expression '{expr_node.value}' is not a pointer")
                 raise Exception("Dereferencing non-pointer expression")
