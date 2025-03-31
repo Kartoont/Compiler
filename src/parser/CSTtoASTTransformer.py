@@ -495,7 +495,7 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         if not st.is_defined(var_name):
             if var_name in self.symbol_tables['global'].symbols:
-                return
+                return AddressOfNode(IdentifierNode(var_name))
 
             # If still not found, print an error
             print(f'[ Error ] line {line}, position {pos}: use of undefined variable \"{var_name}\"')
@@ -1157,9 +1157,18 @@ class CSTtoASTTransformer(GrammarVisitor):
         type_node = self.visit(type_ctx)
         id_or_const_ctx = ctx.getChild(offset + 1)
 
-        # If the type is an enum, simplify to 'enum'
         if 'enum' in type_node.value:
-            type_node.value = 'enum'
+            type_str = type_node.value.lstrip()  # Remove any leading spaces
+            enum_keyword = "enum"
+            pointers = ""
+
+            while type_str and type_str[-1] == '*':
+                pointers += '*'
+                type_str = type_str[:-1]  # Remove last character
+
+            enum_name = type_str[len("enum"):].lstrip()  # Remove "enum" and spaces
+
+            type_node.value = f"{enum_keyword} {enum_name}{pointers}"
 
         if is_const:
             type_node.value = 'const ' + type_node.value
