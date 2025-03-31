@@ -65,6 +65,8 @@ class CSTtoASTTransformer(GrammarVisitor):
         self.enum_values = {}
         self.enum_nodes = []
 
+        self.define_nodes = []
+
         # Let op: ranks voor char/int/float. Pointers must be handled separately.
         self.type_ranks = {
             'char': 0,
@@ -112,10 +114,17 @@ class CSTtoASTTransformer(GrammarVisitor):
             if isinstance(include_ctx, GrammarParser.IncludesContext):
                 self.visitIncludes(include_ctx)
 
+        for define_ctx in ctx.getChildren():
+            if isinstance(define_ctx, GrammarParser.DefineContext):
+                define_node = self.visitDefine(define_ctx)
+                self.define_nodes.append(define_node)
+
         for enum_ctx in ctx.getChildren():
             if isinstance(enum_ctx, GrammarParser.EnumDeclarationContext):
                 enum_node = self.visitEnumDeclaration(enum_ctx)
                 self.enum_nodes.append(enum_node)
+
+
 
         self.current_function = "main"
         self.symbol_tables[self.current_function] = SymbolTable(self.current_function)
@@ -269,6 +278,37 @@ class CSTtoASTTransformer(GrammarVisitor):
         block_node = self.visit(ctx.block())
         condition = self.visit(ctx.expr())
         return DoWhileNode(condition, block_node)
+
+    #-------------------------------------------------
+    # define
+    #-------------------------------------------------
+    def visitDefine(self, ctx: GrammarParser.DefineContext):
+        macro_name = ctx.ID().getText()
+        id_node = IdentifierNode(macro_name)
+
+        if ctx.const():
+            value_node = self.visit(ctx.const())
+            value = value_node.value
+        else:
+            value_node = self.visit(ctx.expr())
+            if isinstance(value_node, LiteralNode):
+                value = value_node.value
+            else:
+                value = value_node
+
+        # Need to be changed to support global scopes
+        if not self.current_function:
+            target_function = "main"
+        else:
+            target_function = self.current_function
+
+        if target_function not in self.symbol_tables:
+            self.symbol_tables[target_function] = SymbolTable(target_function)
+
+        self.symbol_tables[target_function].define_constant(macro_name, value)
+
+        return DefineNode(id_node, value_node)
+
 
 
     # ------------------------------------------------

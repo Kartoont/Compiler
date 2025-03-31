@@ -518,3 +518,14 @@ class BreakNode(TreeNode):
     def __init__(self):
         super().__init__()
         self.value = "break"
+
+class DefineNode(TreeNode):
+    def __init__(self, macro_node, value_node):
+        super().__init__()
+        self.macro_node = macro_node
+        self.value_node = value_node
+
+    def __repr__(self):
+        return f"#define {self.macro_node} {self.value_node}"
+
+
