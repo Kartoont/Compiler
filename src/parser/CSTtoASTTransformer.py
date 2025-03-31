@@ -1158,15 +1158,15 @@ class CSTtoASTTransformer(GrammarVisitor):
         id_or_const_ctx = ctx.getChild(offset + 1)
 
         if 'enum' in type_node.value:
-            type_str = type_node.value.lstrip()  # Remove any leading spaces
+            type_str = type_node.value.lstrip()
             enum_keyword = "enum"
             pointers = ""
 
             while type_str and type_str[-1] == '*':
                 pointers += '*'
-                type_str = type_str[:-1]  # Remove last character
+                type_str = type_str[:-1]
 
-            enum_name = type_str[len("enum"):].lstrip()  # Remove "enum" and spaces
+            enum_name = type_str[len("enum"):].lstrip()
 
             type_node.value = f"{enum_keyword} {enum_name}{pointers}"
 
