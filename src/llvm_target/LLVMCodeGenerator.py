@@ -349,40 +349,36 @@ class LLVMCodeGenerator:
         # Evaluate the expression
         expr_value = self.visit(node.literal)
 
+        # If it's an enum global, load its value
+        if isinstance(expr_value, ir.GlobalVariable):
+            expr_value = self.builder.load(expr_value)
+
         var_target_type = var_info['ptr'].type.pointee
 
-        # Bepaal de pointerdiepte van de doelwaarde (het type dat in de variabele moet komen)
-        target_depth = self.pointer_depth(var_info['ptr'].type.pointee)
-        # Bepaal de pointerdiepte van de uitdrukking
+        # Determine pointer depth of target variable
+        target_depth = self.pointer_depth(var_target_type)
+        # Determine pointer depth of the expression
         expr_depth = self.pointer_depth(expr_value.type)
 
-        # Zolang de expressie te "diep" is, voeren we load uit om pointerlagen te verwijderen
+        # Load until the pointer depths match
         while expr_depth > target_depth:
             expr_value = self.builder.load(expr_value)
             expr_depth = self.pointer_depth(expr_value.type)
 
-        # Check if we need type conversion (e.g., 0 to nullptr)
-        if var_info['ptr'].type.pointee != expr_value.type:
-            # Handle null pointer initialization (int 0 to pointer null)
-            if (isinstance(var_info['ptr'].type.pointee, ir.PointerType) and
+        # Type conversion handling
+        if var_target_type != expr_value.type:
+            if (isinstance(var_target_type, ir.PointerType) and
                     isinstance(expr_value.type, ir.IntType) and
                     isinstance(expr_value, ir.Constant) and
                     expr_value.constant == 0):
-                # Convert 0 to nullptr
-                expr_value = ir.Constant(var_info['ptr'].type.pointee, None)
-            # Handle boolean to integer conversion
-            elif (isinstance(var_info['ptr'].type.pointee, ir.IntType) and var_info['ptr'].type.pointee.width == 32 and
+                expr_value = ir.Constant(var_target_type, None)
+            elif (isinstance(var_target_type, ir.IntType) and var_target_type.width == 32 and
                   isinstance(expr_value.type, ir.IntType) and expr_value.type.width == 1):
-                # Convert boolean to integer
                 expr_value = self.builder.zext(expr_value, ir.IntType(32))
-            # Handle integer to pointer conversion
-            elif isinstance(var_info['ptr'].type.pointee, ir.PointerType) and isinstance(expr_value.type, ir.IntType):
-                # Convert integer to pointer
-                expr_value = self.builder.inttoptr(expr_value, var_info['ptr'].type.pointee)
-            # Handle i8 to i32 conversion
-            elif (isinstance(var_info['ptr'].type.pointee, ir.IntType) and var_info['ptr'].type.pointee.width == 32 and
+            elif isinstance(var_target_type, ir.PointerType) and isinstance(expr_value.type, ir.IntType):
+                expr_value = self.builder.inttoptr(expr_value, var_target_type)
+            elif (isinstance(var_target_type, ir.IntType) and var_target_type.width == 32 and
                   isinstance(expr_value.type, ir.IntType) and expr_value.type.width == 8):
-                # Convert i8 to i32
                 expr_value = self.builder.zext(expr_value, ir.IntType(32))
 
         # Store the value in the variable
@@ -400,7 +396,11 @@ class LLVMCodeGenerator:
             print(f"Error: Variable '{var_name}' is not declared.")
             return None
 
-        return self.builder.load(var_info['ptr'])
+        # Check if var_info is a dictionary (normal variable) or a direct GlobalVariable (enum/global)
+        if isinstance(var_info, dict):
+            return self.builder.load(var_info['ptr'])
+        else:
+            return self.builder.load(var_info)
 
     def visit_LiteralNode(self, node):
         """Visit a literal node"""
@@ -1437,7 +1437,11 @@ class LLVMCodeGenerator:
         for name, value in node.values.items():
             global_var = ir.GlobalVariable(self.module, enum_type, name)
             global_var.initializer = ir.Constant(enum_type, value)
-            global_var.global_constant = True
+            global_var.linkage = "internal"
+            global_var.global_constant = False
+
             enum_values[name] = global_var
+            self.variables[name] = global_var
 
         return enum_values
+

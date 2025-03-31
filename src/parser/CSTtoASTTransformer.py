@@ -447,7 +447,6 @@ class CSTtoASTTransformer(GrammarVisitor):
         pos = ctx.start.column
         var_name = ctx.getText()
 
-        # Check global symbol table first
         if "global" in self.symbol_tables and var_name in self.symbol_tables["global"].symbols:
             return IdentifierNode(var_name)
 
@@ -456,8 +455,11 @@ class CSTtoASTTransformer(GrammarVisitor):
             self.current_function].symbols:
             return IdentifierNode(var_name)
 
-        st = self.symbol_tables[self.current_function]
+        if not self.check_enum_value_in_scope(var_name, line, pos):
+            print(f"[ Error ] line {line}, pos {pos}: '{var_name}' is not a valid enum value.")
+            raise Exception(f"Invalid enum value: {var_name}")
 
+        st = self.symbol_tables[self.current_function]
         return IdentifierNode(var_name)
 
     def visitPrefixIncDec(self, ctx: GrammarParser.PrefixIncDecContext):
@@ -482,59 +484,65 @@ class CSTtoASTTransformer(GrammarVisitor):
     # ------------------------------------------------
     # Address & Dereference
     # ------------------------------------------------
-
     def visitAddressOf(self, ctx: GrammarParser.AddressOfContext):
         """
-        Herkent &a of &a[0], &a[i], etc.
-        Bouwt een AddressOfNode met eventueel een onderliggend ArrayAccessNode.
+        Recognizes &a or &a[0], &a[i], etc.
+        Builds an AddressOfNode with an underlying IdentifierNode or ArrayAccessNode.
         """
         line = ctx.start.line
         pos = ctx.start.column
         var_name = ctx.ID().getText()
         st = self.symbol_tables[self.current_function]
 
-        if not st.is_defined(var_name):
-            if var_name in self.symbol_tables['global'].symbols:
-                return AddressOfNode(IdentifierNode(var_name))
+        # Check if the variable is defined in the current function scope
+        if st.is_defined(var_name):
+            return AddressOfNode(IdentifierNode(var_name))
 
-            # If still not found, print an error
-            print(f'[ Error ] line {line}, position {pos}: use of undefined variable \"{var_name}\"')
-            raise Exception('Undefined variable')
+        # Check if the variable is defined in the global scope
+        if "global" in self.symbol_tables and var_name in self.symbol_tables["global"].symbols:
+            return AddressOfNode(IdentifierNode(var_name))
+
+        # Check if var_name is an enum value in the current or global scope
+        if self.check_enum_value_in_scope(var_name, line, pos):
+            print(f"[ Error ] line {line}, position {pos}: cannot take address of enum value \"{var_name}\"")
+            raise Exception("Invalid address-of operation on enum value")
+
+        # If still not found, print an error
+        if var_name not in st.symbols:
+            print(f"[ Error ] line {line}, position {pos}: use of undefined variable \"{var_name}\"")
+            raise Exception("Undefined variable")
 
         var_type = st.symbols[var_name]
         base_type, declared_dims = parse_array_type(var_type)
 
-        # Verwerk alle optionele bracketexpressies: [ expr ] [ expr ] ...
+        # Process all optional bracket expressions: [ expr ] [ expr ] ...
         array_indices = []
-        # We weten niet precies welke child-indices de '[' zijn, dus we doorlopen getChildren()
-        # (of we tellen in een lus). Hier is één manier:
         child_count = ctx.getChildCount()
-        i = 2  # 0 = '&', 1 = ID, dus start bij 2
+        i = 2  # 0 = '&', 1 = ID, so start at 2
         while i < child_count:
             if ctx.getChild(i).getText() == '[':
                 index_expr_ctx = ctx.getChild(i + 1)
                 idx_node = self.visit(index_expr_ctx)
                 array_indices.append(idx_node)
-                i += 3  # sla '[' expr ']' over
+                i += 3  # skip '[' expr ']'
             else:
                 i += 1
 
-        # Check of we indices hebben
+        # Check if we have indices
         if len(array_indices) == 0:
-            # Gewoon &a
+            # Just &a
             return AddressOfNode(IdentifierNode(var_name))
         else:
             # &a[...]
             if len(array_indices) > len(declared_dims):
-                print(f'[ Error ] line {line}, position {pos}: too many indexes for array \"{var_name}\".')
-                raise Exception('Array dimension mismatch')
+                print(f"[ Error ] line {line}, position {pos}: too many indexes for array \"{var_name}\".")
+                raise Exception("Array dimension mismatch")
 
-            # Eventueel vereisen dat je exact evenveel indexen als dims hebt
             if len(array_indices) < len(declared_dims):
-                print(f'[ Error ] line {line}, position {pos}: not enough indexes for array \"{var_name}\".')
-                raise Exception('Partial indexing not allowed')
+                print(f"[ Error ] line {line}, position {pos}: not enough indexes for array \"{var_name}\".")
+                raise Exception("Partial indexing not allowed")
 
-            # Bouw een ArrayAccessNode voor a[i][j]...
+            # Build an ArrayAccessNode for a[i][j]...
             arr_node = ArrayAccessNode(IdentifierNode(var_name), array_indices)
             return AddressOfNode(arr_node)
 
@@ -548,18 +556,25 @@ class CSTtoASTTransformer(GrammarVisitor):
         while ctx.getChild(amount_of_dereferences).getText() == '*':
             amount_of_dereferences += 1
 
-        # De expressie na alle sterretjes (*...)
-        expr_ctx = ctx.getChild(amount_of_dereferences)  # Dit kan een ID of een andere expressie zijn
+        # The expression after all asterisks (*...)
+        expr_ctx = ctx.getChild(amount_of_dereferences)  # This can be an ID or another expression
         expr_node = self.visit(expr_ctx)
 
-        # Controle of het een pointer-type is (indien mogelijk)
+        # Check if the expression is a valid identifier
         if isinstance(expr_node, IdentifierNode):
             self.check_identifier_defined(expr_node, ctx.start.line, ctx.start.column)
+
+            # Check if it is an enum value
+            if self.check_enum_value_in_scope(expr_node.value, ctx.start.line, ctx.start.column):
+                print(f"[ Error ] line {ctx.start.line}, position {ctx.start.column}: "
+                      f"cannot dereference enum value '{expr_node.value}'")
+                raise Exception("Dereferencing an enum value is invalid")
 
             # Check local symbol table
             symbol_table = self.symbol_tables[self.current_function]
             is_pointer = expr_node.value in symbol_table.symbols and symbol_table.symbols[expr_node.value].endswith("*")
 
+            # Check global symbol table
             if not is_pointer and "global" in self.symbol_tables:
                 global_table = self.symbol_tables["global"]
                 is_pointer = expr_node.value in global_table.symbols and global_table.symbols[expr_node.value].endswith(
@@ -571,8 +586,6 @@ class CSTtoASTTransformer(GrammarVisitor):
                 raise Exception("Dereferencing non-pointer expression")
 
         return DereferenceOfNode(expr_node, amount_of_dereferences)
-
-
 
     # ------------------------------------------------
     # Op-helper: check pointer compatibility
@@ -1083,6 +1096,12 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         expr_type = self.infer_type(expr_node)
 
+        # Check for enum* on left side and ensure right side is address-of the enum
+        if '*' in declared_type and 'enum' in declared_type:
+            if not isinstance(expr_node, AddressOfNode) or not isinstance(expr_node.child_nodes[0], IdentifierNode):
+                print(f"[ Error ] line {line}, pos {pos}: cannot assign a non-address value to a pointer of enum type.")
+                raise Exception("Invalid assignment: right side must be an address-of an enum variable.")
+
         # Parse de basistype + dimensies, bijvoorbeeld 'char[ ]'
         base_t, dims = parse_array_type(declared_type)
 
@@ -1266,9 +1285,8 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         # 3. If not found in variables, check for enum values
         if symbol_info is None:
-            for enum_name, enum_dict in self.enum_values.items():
-                if var_name == enum_name:  # Check if var_name is a key inside the enum dictionary
-                    return  # Enum value found, it's valid
+            if self.check_enum_value_in_scope(var_name, line, pos):
+                return  # Enum value found, it's valid
 
             # 4. If not found anywhere, raise an error
             print(f"[ Error ] line {line}, position {pos}: "
@@ -1288,6 +1306,7 @@ class CSTtoASTTransformer(GrammarVisitor):
                 print(f"[ Error ] line {line}, position {pos}: "
                       f"assignment to constant variable '{var_name}' is not allowed")
                 raise Exception("Assignment to constant variable")
+
 
     def get_symbol_type_for_id(self, var_name):
         if self.current_function in self.symbol_tables:
@@ -1686,29 +1705,29 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         return ElseNode(None, else_block, None)
 
-
-
     def visitEnumDeclaration(self, ctx: GrammarParser.EnumDeclarationContext):
-        enum_name = ctx.ID().getText()
+        enum_name = ctx.ID().getText()  # Get the enum name (e.g., "Color")
         enum_values = {}
 
         line = ctx.start.line
         pos = ctx.start.column
 
-        i = 0
+        i = 1  # Starting index as 1 to match your desired output
         for enum_value_ctx in ctx.enumList().enumValue():
             enum_value = enum_value_ctx.ID().getText()
             enum_values[enum_value] = i
             i += 1
 
+        # Storing the enum values under the enum's name
         if self.current_function is not None:
             st = self.symbol_tables[self.current_function]
             st.define_symbol(ctx.children[1].getText(), ctx.children[0].getText(), line, pos)
 
+        # Save enum values in a dictionary under the enum's name
+        self.enum_values[enum_name] = enum_values
+
         enum_node = EnumNode(enum_name, enum_values)
         self.enum_nodes.append(enum_node)
-
-        self.enum_values.update(enum_values)
 
         return enum_node
 
@@ -1837,3 +1856,26 @@ class CSTtoASTTransformer(GrammarVisitor):
 
     def visitBreak(self, ctx: GrammarParser.BreakContext):
         return BreakNode()
+
+    def check_enum_value_in_scope(self, enum_value, line, pos):
+        # Find all enums in the current function's scope
+        if self.current_function is not None:
+            st = self.symbol_tables.get(self.current_function)
+            if st:
+                # Iterate over symbols in current function to find enum declarations
+                for enum_name, enum_data in self.enum_values.items():
+                    if enum_name in st.symbols:  # If the enum is declared in the current function
+                        # Check if the enum value exists within this enum
+                        if enum_value in enum_data:
+                            return True
+
+        # Now check in the global scope
+        if 'global' in self.symbol_tables:
+            global_st = self.symbol_tables['global']
+            for enum_name, enum_data in self.enum_values.items():
+                if enum_name in global_st.symbols:  # If the enum is declared in the global scope
+                    # Check if the enum value exists within this enum
+                    if enum_value in enum_data:
+                        return True
+        return False
+
