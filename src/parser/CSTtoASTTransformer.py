@@ -1222,85 +1222,54 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         var_name = identifier_node.value
 
+        # 1. Check global variables first
         if "global" in self.symbol_tables and var_name in self.symbol_tables["global"].symbols:
             return  # Found in global scope, no need to check further
 
-        # Zoek naar de symbol table voor de huidige scope
+        # 2. Check the current function's scope and its parents
         st = self.symbol_tables.get(self.current_function)
         if st is None:
             print(f"[ Error ] line {line}, position {pos}: "
                   f"Internal error: no symbol table found for scope '{self.current_function}'")
             raise Exception("No symbol table found")
 
-        # Zoek de variabele in de huidige scope en alle parent scopes
         symbol_info = None
         current_st = st
 
-        # Recursief doorzoeken van de scope chain
         while current_st is not None:
             if current_st.is_defined(var_name):
                 symbol_info = current_st.symbols[var_name]
                 break
 
-            # Ga naar parent scope als die bestaat
             if hasattr(current_st, 'parent'):
                 current_st = current_st.parent
             else:
                 current_st = None
 
+        # 3. If not found in variables, check for enum values
         if symbol_info is None:
-            # Variabele is niet gedefinieerd in de huidige of parent scopes
+            for enum_name, enum_dict in self.enum_values.items():
+                if var_name == enum_name:  # Check if var_name is a key inside the enum dictionary
+                    return  # Enum value found, it's valid
+
+            # 4. If not found anywhere, raise an error
             print(f"[ Error ] line {line}, position {pos}: "
-                  f"use of undefined variable '{var_name}' in scope '{self.current_function}'")
-            raise Exception("Undefined variable")
+                  f"use of undefined variable or enum value '{var_name}' in scope '{self.current_function}'")
+            raise Exception("Undefined variable or enum value")
 
-        # Variabele is gevonden, check op type-restricties
+        # 5. Handle constant variables and pointers
         var_type = symbol_info
-
-        # Als het type "const" bevat, voeren we een extra check uit
         if "const" in var_type:
-            # Kijk of het om een pointer gaat
             if "*" in var_type:
-                # Split op '*' om te bepalen waar "const" voorkomt
                 parts = var_type.split("*")
-                # Als er iets na '*' staat en daarin 'const' voorkomt, dan is de pointer constant
                 if len(parts) > 1 and "const" in parts[1]:
                     print(f"[ Error ] line {line}, position {pos}: "
                           f"assignment to constant pointer variable '{var_name}' is not allowed")
                     raise Exception("Assignment to constant pointer variable")
-                # Anders is het een pointer naar een const waarde, en mag de pointer wel aangepast worden
             else:
-                # Niet-pointer, dus de variabele zelf is constant
                 print(f"[ Error ] line {line}, position {pos}: "
                       f"assignment to constant variable '{var_name}' is not allowed")
                 raise Exception("Assignment to constant variable")
-        var_name = identifier_node.value
-
-
-        # Then check in the current function's symbol table
-        if self.current_function is not None:
-            st = self.symbol_tables[self.current_function]
-            if var_name in st.symbols:
-                var_type = st.symbols[var_name]
-                # Handle 'const' variables and pointers
-                if "const" in var_type:
-                    if "*" in var_type:
-                        parts = var_type.split("*")
-                        if len(parts) > 1 and "const" in parts[1]:
-                            print(f"[ Error ] line {line}, position {pos}: "
-                                  f"assignment to constant pointer variable '{var_name}' is not allowed")
-                            raise Exception("Assignment to constant pointer variable")
-                    else:
-                        print(f"[ Error ] line {line}, position {pos}: "
-                              f"assignment to constant variable '{var_name}' is not allowed")
-                        raise Exception("Assignment to constant variable")
-                return  # Found in function scope, so it's valid
-
-        # If not found in either, raise an error
-        print(f"[ Error ] line {line}, position {pos}: "
-              f"use of undefined variable '{var_name}'")
-        raise Exception("Undefined variable")
-
 
     def get_symbol_type_for_id(self, var_name):
         if self.current_function in self.symbol_tables:
