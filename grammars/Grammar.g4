@@ -1,9 +1,15 @@
 grammar Grammar;
 
-start : inlineComment? includes* inlineComment? enumDeclaration? mainFunction inlineComment? EOF ;
+start : inlineComment* includes* inlineComment* define* inlineComment? enumDeclaration? mainFunction inlineComment? EOF ;
 
 includes
-    : '#include' '<' 'stdio.h' '>' ;
+    : INCLUDE '<' 'stdio.h' '>'
+    | INCLUDE  SOME_FILE_PATH
+    ;
+define
+    : DEFINE ID (const | expr)
+    ;
+
 
 mainFunction : 'int' 'main' '(' ')' '{' statement* (ret)* '}' ;
 
@@ -21,6 +27,28 @@ statement
     | switch inlineComment?
     ;
 
+
+// Function call support //////////////////////////////////////
+returnType
+    : 'int'
+    | 'void'
+    | 'char'
+    | 'float'
+    ;
+
+functionDeclaration
+    : returnType ID '(' functionArgumentList? ')' ';'
+    ;
+
+functionDefinition
+    : returnType ID '(' functionArgumentList? ')' block
+    ;
+
+functionArgumentList
+    : (type ID ('[' expr ']')* (',' type ID ('[' expr ']')*)*)?
+    ;
+
+// Conditional statements ////////////////////////////////////
 conditionalStatement
     : ifStatement
     ;
@@ -170,6 +198,8 @@ SWITCH  : 'switch' ;
 CASE    : 'case' ;
 DEFAULT : 'default' ;
 RETURN  : 'return' ;
+DEFINE  : '#define' ;
+INCLUDE : '#include' ;
 
 STAR    : '*' ;
 INTEGER : [0-9]+;
@@ -182,8 +212,9 @@ STRING_LITERAL
     ;
 
 
-
-
+SOME_FILE_PATH
+    : '"' ( ~["\\] | '\\' . )* '"'
+    ;
 
 
 // Comment support

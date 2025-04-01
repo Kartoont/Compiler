@@ -537,3 +537,24 @@ class ContinueNode(TreeNode):
     def __init__(self):
         super().__init__()
         self.value = "continue"
+
+class DefineNode(TreeNode):
+    def __init__(self, macro_node, value_node):
+        super().__init__()
+        self.macro_node = macro_node
+        self.value_node = value_node
+        self.value = "#define"
+        self.source_text = f"#define {macro_node.value} {value_node.value}"
+
+        self.append_child(macro_node)
+        self.append_child(value_node)
+
+    def __repr__(self):
+        return f"#define {self.macro_node.value} {self.value_node.value}"
+
+class MacroNode(TreeNode):
+    def __init__(self, name):
+        super().__init__()
+        self.value = name
+
+

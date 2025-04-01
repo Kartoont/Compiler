@@ -6,7 +6,7 @@ import os
 import re
 
 from src.parser.CSTtoASTTransformer import parse_array_type
-from src.parser.TreeNode import IncludeNode, CommentNode
+from src.parser.TreeNode import IncludeNode, CommentNode, LiteralNode
 
 
 class LLVMCodeGenerator:
@@ -22,7 +22,7 @@ class LLVMCodeGenerator:
         self.module.data_layout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-f80:128-n8:16:32:64-S128"
 
         # Get target data from the module
-        self.target_data : llvm.TargetData = llvm.create_target_data(self.module.data_layout)
+        self.target_data: llvm.TargetData = llvm.create_target_data(self.module.data_layout)
 
         # Create builder (will be set in function contexts)
         self.builder: ir.IRBuilder = None
@@ -38,6 +38,8 @@ class LLVMCodeGenerator:
 
         #comments
         self.comments = []
+
+        self.macros = {}
 
         # Stack to track loop/switch exit blocks
         self.break_targets = []
@@ -137,6 +139,71 @@ class LLVMCodeGenerator:
                 last_result = self.visit(child)
             return last_result
         return None
+
+    def visit_MacroNode(self, node):
+        """Visit a Macro node"""
+        # Get the macro name
+        macro_name = node.macro_node.value
+
+        # Check if the macro is already defined
+        if macro_name in self.macros:
+            print(f"Warning: Macro '{macro_name}' is already defined. Overwriting.")
+            self.macros[macro_name] = None
+
+        # Process the macro definition
+        self.visit_DefineNode(node)
+
+    def visit_DefineNode(self, node):
+        """Visit a Define node"""
+        # Get the macro name
+        macro_name = node.macro_node.value
+
+        expr_value = None
+
+        # Handle literal value macros
+        if isinstance(node.child_nodes[1], LiteralNode):
+            value_node = node.child_nodes[1]
+            value = value_node.value
+
+            # Create a global constant for this macro
+            if isinstance(value, int):
+                expr_value = ir.Constant(ir.IntType(32), value)
+                constant_type = ir.IntType(32)
+            elif isinstance(value, float):
+                expr_value = ir.Constant(ir.FloatType(), value)
+                constant_type = ir.FloatType()
+            elif isinstance(value, bool):
+                expr_value = ir.Constant(ir.IntType(1), int(value))
+                constant_type = ir.IntType(1)
+            elif isinstance(value, str) and len(value) == 1:
+                # expr_value
+                constant_type = ir.IntType(8)
+                value = ord(value)
+            else:
+                # For strings or complex types, store as metadata
+                md_value = self.module.add_metadata([str(value)])
+                self.module.add_named_metadata(f"macro.{macro_name}").add(md_value)
+                return None
+
+            # Create a global constant for numeric/simple types
+            global_const = ir.GlobalVariable(self.module, constant_type, name=f"__MACRO_{macro_name}")
+            global_const.global_constant = True
+            global_const.initializer = ir.Constant(constant_type, value)
+            global_const.linkage = "private"
+
+        # Handle expression macros
+        else:
+            # The expressions will always be paranthesized
+            expr_value = self.visit(node.value_node)
+
+            # For expressions, we can store the textual representation as metadata
+            expr_str = str(node)
+            md_node = self.module.add_metadata([expr_str])
+            self.module.add_named_metadata(f"macro.{macro_name}").add(md_node)
+            print(f"Expression macro '{macro_name}' stored as metadata")
+
+        # Store in a dictionary for potential use in constant folding
+        self.macros[macro_name] = expr_value
 
     def visit_ProgramNode(self, node):
         """Visit the root Program node"""
@@ -256,6 +323,12 @@ class LLVMCodeGenerator:
 
         return value_expr
 
+    def visit_Block(self, node):
+        """Visit a block of statements"""
+        last_result = None
+        for child in node.child_nodes:
+            last_result = self.visit(child)
+        return last_result
 
     def visit_DeclarationNode(self, node):
         """Visit a variable declaration with proper alignment"""
@@ -661,6 +734,7 @@ class LLVMCodeGenerator:
 
     def visit_AndOrNode(self, node):
         """Visit an AndOr node"""
+        # We need to implement short-circuit evaluation for && and ||
         # Create blocks for the right operand and merge point
         current_block = self.builder.block
         right_operand_block = self.builder.function.append_basic_block(self.get_next_name())
@@ -700,15 +774,9 @@ class LLVMCodeGenerator:
         phi = self.builder.phi(ir.IntType(1))
 
         if node.value == '&&':
-            # For AND:
-            # - If from left_block_end: left was false, so result is false (0)
-            # - If from right_block_end: use the value of right
             phi.add_incoming(ir.Constant(ir.IntType(1), 0), left_block_end)
             phi.add_incoming(right, right_block_end)
         elif node.value == '||':
-            # For OR:
-            # - If from left_block_end: left was true, so result is true (1)
-            # - If from right_block_end: use the value of right
             phi.add_incoming(ir.Constant(ir.IntType(1), 1), left_block_end)
             phi.add_incoming(right, right_block_end)
 
@@ -999,7 +1067,7 @@ class LLVMCodeGenerator:
         # Default to i8* (void*) if neither is a pointer
         return ir.PointerType(ir.IntType(8))
 
-    def visit_CommentNode(self, node : CommentNode):
+    def visit_CommentNode(self, node: CommentNode):
         """Behandel een commentaar-node en plaats de commentaar als inline assembly."""
         # Splits de commentaar op in regels
         lines = node.text.split('\n')
@@ -1007,7 +1075,6 @@ class LLVMCodeGenerator:
             line = line.strip()
             if line:
                 self.builder.comment(line)
-
 
     def get_array_element_ptr(self, array_ptr, index):
         """Helper method to get the pointer to an array element"""
@@ -1166,7 +1233,7 @@ class LLVMCodeGenerator:
                     return_value = self.builder.fptosi(return_value, func_return_type)
 
             # Generate the return instruction with the value
-            # return self.builder.ret(return_value)
+            return self.builder.ret(return_value)
         else:
             # For void functions (no return value)
             return self.builder.ret_void()
@@ -1601,4 +1668,3 @@ class LLVMCodeGenerator:
     #         # Add a return instruction to the merge block
     #         self.builder.position_at_end(merge_block)
     #         self.builder.ret_void()
-

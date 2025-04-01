@@ -26,6 +26,15 @@ class GrammarListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by GrammarParser#define.
+    def enterDefine(self, ctx:GrammarParser.DefineContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#define.
+    def exitDefine(self, ctx:GrammarParser.DefineContext):
+        pass
+
+
     # Enter a parse tree produced by GrammarParser#mainFunction.
     def enterMainFunction(self, ctx:GrammarParser.MainFunctionContext):
         pass
@@ -41,6 +50,42 @@ class GrammarListener(ParseTreeListener):
 
     # Exit a parse tree produced by GrammarParser#statement.
     def exitStatement(self, ctx:GrammarParser.StatementContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#returnType.
+    def enterReturnType(self, ctx:GrammarParser.ReturnTypeContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#returnType.
+    def exitReturnType(self, ctx:GrammarParser.ReturnTypeContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#functionDeclaration.
+    def enterFunctionDeclaration(self, ctx:GrammarParser.FunctionDeclarationContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#functionDeclaration.
+    def exitFunctionDeclaration(self, ctx:GrammarParser.FunctionDeclarationContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#functionDefinition.
+    def enterFunctionDefinition(self, ctx:GrammarParser.FunctionDefinitionContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#functionDefinition.
+    def exitFunctionDefinition(self, ctx:GrammarParser.FunctionDefinitionContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#functionArgumentList.
+    def enterFunctionArgumentList(self, ctx:GrammarParser.FunctionArgumentListContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#functionArgumentList.
+    def exitFunctionArgumentList(self, ctx:GrammarParser.FunctionArgumentListContext):
         pass
 
 
