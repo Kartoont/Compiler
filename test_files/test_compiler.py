@@ -31,6 +31,7 @@ def get_test_files():
     ]
 
 
+
 @pytest.mark.parametrize("c_file", get_test_files())
 def test_compiler_and_execution(c_file):
     print(f"\n{'=' * 60}")

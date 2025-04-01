@@ -80,6 +80,5 @@ int main() {
             printf("Branch 7.1.2: Float arithmetic else branch (shouldn't execute)\n");
         }
     }
-
     return 0;
 }

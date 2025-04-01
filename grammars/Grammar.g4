@@ -11,7 +11,7 @@ define
     ;
 
 
-mainFunction : 'int' 'main' '(' ')' '{' statement* (ret)? '}' ;
+mainFunction : 'int' 'main' '(' ')' '{' statement* (ret)* '}' ;
 
 statement
     : definition ';' inlineComment?
@@ -25,8 +25,6 @@ statement
     | loop
     | enumDeclaration  inlineComment?
     | switch inlineComment?
-    | break ';' inlineComment?
-    | continue ';' inlineComment?
     ;
 
 
@@ -70,7 +68,7 @@ elseStatement
     ;
 
 block
-    : '{' statement* '}'
+    : '{' statement* (break ';' | continue ';' )? '}'
     ;
 
 ret : RETURN expr ';' inlineComment?;
@@ -94,13 +92,15 @@ loop
     | DO block WHILE '(' expr ')' ';' # DoWhileLoop
     ;
 
-forInit : definition (',' assignment )* ;
+forInit : (definition | assignment) (',' assignment )* ;
 condition : expr ;
 update : (expr | assignment) (',' (expr | assignment) )* ;
 
 // EXPRESSION
 expr
-    : expr ('*' | '/' | '%') expr                  # MulDiv
+    : ('+' | '-' | '!' | '~' ) expr                # Unary
+    | '(' expr ')'                                 # Parens
+    | expr ('*' | '/' | '%') expr                  # MulDiv
     | expr ('+' | '-') expr                        # AddSub
     | expr ('>>' | '<<') expr                      # Shift
     | expr ('&' | '|' | '^') expr                  # Bitwise
@@ -108,8 +108,6 @@ expr
     | expr ('&&' | '||') expr                      # AndOr
     | ('++' | '--') ID                           # PrefixIncDec
     | ID ('++' | '--')                           # PostfixIncDec
-    | ('+' | '-' | '!' | '~' ) expr                # Unary
-    | '(' expr ')'                                 # Parens
     | '(' type ')' expr                            # Cast
     | '&' (ID ('[' expr ']')*)                     # AddressOf
     | STAR(STAR)* (ID | expr)                      # DereferenceOf
@@ -217,6 +215,7 @@ STRING_LITERAL
 SOME_FILE_PATH
     : '"' ( ~["\\] | '\\' . )* '"'
     ;
+
 
 // Comment support
 SINGLE_LINE_COMMENT : '//' ~[\r\n]* ;

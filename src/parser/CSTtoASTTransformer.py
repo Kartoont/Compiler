@@ -96,6 +96,7 @@ class CSTtoASTTransformer(GrammarVisitor):
         for enum_node in self.enum_nodes:
             ast.append_child(enum_node)
 
+
         for child in result:
             ast.append_child(child)
 
@@ -142,7 +143,7 @@ class CSTtoASTTransformer(GrammarVisitor):
             statements.append(node)
 
         if ctx.ret():
-            ret_node = self.visit(ctx.ret())
+            ret_node = self.visit(ctx.ret()[0])
             statements.append(ret_node)
 
         return statements
@@ -264,8 +265,10 @@ class CSTtoASTTransformer(GrammarVisitor):
         statements.append(while_node)
 
         # Add the update at the end of the block
-        if update:
-            new_while_block.add_statement(update)
+
+
+        while_node.isForLoop = True
+        while_node.increment = update
 
         # Create a BlockNode to encapsulate the statements
         block_node = BlockNode("For loop to while loop translation")
@@ -327,6 +330,13 @@ class CSTtoASTTransformer(GrammarVisitor):
             node = self.visit(statement_ctx)
             node.source_text = statement_ctx.getText()
             block_node.add_statement(node)
+
+        if ctx.break_():
+            break_node = BreakNode()
+            block_node.add_statement(break_node)
+        if ctx.continue_():
+            continue_node = ContinueNode()
+            block_node.add_statement(continue_node)
 
         return block_node
 
@@ -596,6 +606,8 @@ class CSTtoASTTransformer(GrammarVisitor):
                 raise Exception("Dereferencing non-pointer expression")
 
         return DereferenceOfNode(expr_node, amount_of_dereferences)
+
+
 
     # ------------------------------------------------
     # Op-helper: check pointer compatibility
@@ -1646,63 +1658,66 @@ class CSTtoASTTransformer(GrammarVisitor):
     # ------------------------------------------------
     # Add these methods to the CSTtoASTTransformer class
     def visitIfStmt(self, ctx: GrammarParser.IfStmtContext):
-        # Evalueer de voorwaarde
+        # 1. Evalueer de voorwaarde van 'if'
         condition_node = self.visit(ctx.condition())
 
-        # Maak een BlockNode voor de then-branch en voeg alle statements toe
+        # 2. Bouw een BlockNode voor de if-tak (then_block)
         then_block = BlockNode()
         for stmt in ctx.thenBranch.statement():
             stmt_node = self.visit(stmt)
             then_block.add_statement(stmt_node)
 
-        # Verwerk de else-if branches (als er meerdere zijn, koppel ze als een keten)
-        else_node = None
+        # Eventuele break/continue als die in deze context bestaan
+        if ctx.thenBranch.break_():
+            then_block.add_statement(BreakNode())
+        if ctx.thenBranch.continue_():
+            then_block.add_statement(ContinueNode())
+
+        # 3. Maak de IfNode
+        if_node = IfNode(
+            condition=condition_node,
+            then_block=then_block,
+            else_block=None,
+            elif_nodes=[]
+        )
+
+        # 4. Verwerk alle else-if blokken
+        #    (ctx.elseIfStatement() geeft waarschijnlijk een lijstje met 'else if'-delen)
         if ctx.elseIfStatement():
             for else_if_ctx in ctx.elseIfStatement():
                 else_if_node = self.visitElseIfStmt(else_if_ctx)
-                if else_node is None:
-                    else_node = else_if_node
-                else:
-                    current = else_node
-                    while isinstance(current, IfNode) and current.else_block is not None and isinstance(
-                            current.else_block, IfNode):
-                        current = current.else_block
-                    current.else_block = else_if_node
+                if_node.add_elif_block(else_if_node)
 
-        # Verwerk de else branch (indien aanwezig)
+        # 5. Verwerk de else-branch (indien aanwezig)
         if ctx.elseStatement():
             else_block = self.visitElseStmt(ctx.elseStatement())
-            if else_node is None:
-                else_node = else_block
-            else:
-                current = else_node
-                while isinstance(current, IfNode) and current.else_block is not None and isinstance(current.else_block,
-                                                                                                    IfNode):
-                    current = current.else_block
-                current.else_block = else_block
+            if_node.else_block = else_block  # of else_block.else_block, afhankelijk van jouw AST-structuur
 
-        return IfNode(condition_node, then_block, else_node)
+        return if_node
 
     def visitElseIfStmt(self, ctx: GrammarParser.ElseIfStmtContext):
         # Evalueer de voorwaarde voor de else-if branch
         condition_node = self.visit(ctx.condition())
 
-        # Maak een BlockNode voor de then-branch en voeg alle statements toe
+        # Bouw de block voor de else-if-tak
         then_block = BlockNode()
         for stmt in ctx.thenBranch.statement():
             stmt_node = self.visit(stmt)
             then_block.add_statement(stmt_node)
 
-        return ElseIfNode(condition_node, then_block, None)
+        # Maak een ElseIfNode en geef die terug
+        else_if_node = ElseIfNode(condition_node, then_block)
+        return else_if_node
 
     def visitElseStmt(self, ctx: GrammarParser.ElseStmtContext):
-        # Maak een BlockNode voor de else branch en voeg alle statements toe
         else_block = BlockNode()
         for stmt in ctx.elseBranch.statement():
             stmt_node = self.visit(stmt)
             else_block.add_statement(stmt_node)
 
-        return ElseNode(None, else_block, None)
+        return ElseNode(None, else_block,None)
+
+
 
     def visitEnumDeclaration(self, ctx: GrammarParser.EnumDeclarationContext):
         enum_name = ctx.ID().getText()
@@ -1739,7 +1754,7 @@ class CSTtoASTTransformer(GrammarVisitor):
 
             # Build the condition
             if isinstance(case_node, DefaultLabelNode):
-                condition = None  # Default case
+                condition = None # Default case
             else:
                 condition = RelationalNode('==', switch_expr, case_node.expr)
 
@@ -1845,3 +1860,6 @@ class CSTtoASTTransformer(GrammarVisitor):
 
     def visitBreak(self, ctx: GrammarParser.BreakContext):
         return BreakNode()
+
+    def visitContinue(self, ctx: GrammarParser.ContinueContext):
+        return ContinueNode()

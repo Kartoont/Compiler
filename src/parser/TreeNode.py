@@ -404,12 +404,15 @@ class ReturnNode(TreeNode):
         self.expression = self.append_child(expression)
         self.value = "return"
 
+
 class WhileNode(TreeNode):
     def __init__(self, condition: TreeNode, body: TreeNode):
         super().__init__()
         self.condition = self.append_child(condition)
         self.body = self.append_child(body)
         self.value = "whileLoop"
+        self.isForLoop = False
+
 
 class DoWhileNode(TreeNode):
     def __init__(self, condition: TreeNode, body: TreeNode):
@@ -420,12 +423,13 @@ class DoWhileNode(TreeNode):
 
 
 class IfNode(TreeNode):
-    def __init__(self, condition, then_block, else_block=None):
+    def __init__(self, condition, then_block, else_block=None , elif_nodes=[]):
         super().__init__()
         self.value = "if"
         self.condition = condition
         self.then_block = then_block
         self.else_block = else_block
+        self.elif_nodes = elif_nodes
         if condition:
             self.append_child(condition)
         if then_block:
@@ -433,9 +437,14 @@ class IfNode(TreeNode):
         if else_block:
             self.append_child(else_block)
 
-    def add_elif_block(self, condition, then_block, else_block=None):
+    def add_elif_block(self,elif_node):
+        self.elif_nodes.append(elif_node)
+        self.append_child(elif_node)
+
+    def add_and_make_elif_block(self, condition, then_block, else_block=None):
         elif_node = ElseIfNode(condition, then_block, else_block)
         self.append_child(elif_node)
+        self.elif_nodes.append(elif_node)
 
     def add_else_block(self, then_block):
         else_node = ElseNode(None, then_block)
@@ -443,6 +452,7 @@ class IfNode(TreeNode):
 
     def transformed_from_switch(self):
         self.value = "Switch: if"
+
 
 class ElseIfNode(TreeNode):
     def __init__(self, condition, then_block, else_block=None):
@@ -485,6 +495,7 @@ class BlockNode(TreeNode):
         self.statements.append(stmt)
         self.append_child(stmt)
 
+
 class EnumNode(TreeNode):
     def __init__(self, name, values):
         super().__init__()
@@ -495,6 +506,7 @@ class EnumNode(TreeNode):
         for val, num in self.values.items():
             label_node = IdentifierNode(f"{val}")
             self.append_child(label_node)
+
 
 class CaseLabelNode(TreeNode):
     def __init__(self, expr, statements):
@@ -514,10 +526,17 @@ class DefaultLabelNode(TreeNode):
         for stmt in statements:
             self.statements.append(self.append_child(stmt))
 
+
 class BreakNode(TreeNode):
     def __init__(self):
         super().__init__()
         self.value = "break"
+
+
+class ContinueNode(TreeNode):
+    def __init__(self):
+        super().__init__()
+        self.value = "continue"
 
 class DefineNode(TreeNode):
     def __init__(self, macro_node, value_node):
