@@ -1,27 +1,27 @@
 #include <stdio.h>
 
+int globalInt = 10;
+float globalFloat = 3.14;
+char globalChar = 'A';
+enum Color { RED, GREEN, BLUE };
+
+enum Color globalColor = BLUE;
+
+int* intPtr;
+float* floatPtr;
+char* charPtr;
+enum Color* colorPtr;
+
 int main() {
-    if (1) {
-        printf("1 is true\n");
-    }
-    else {
-        printf("1 is false\n");
-    }
+    intPtr = &globalInt;
+    floatPtr = &globalFloat;
+    charPtr = &globalChar;
+    colorPtr = &globalColor;
 
-    int x = 2;
+    printf("Global int value: %d\n", *intPtr);
+    printf("Global float value: %.2f\n", *floatPtr);
+    printf("Global char value: %c\n", *charPtr);
+    printf("Global enum value: %d (BLUE)\n", *colorPtr);
 
-    switch (x) {
-        case 1:
-            printf("x is 1\n");
-//            break;
-        case 2:
-            printf("x is 2\n");
-            break;
-        case 3:
-            printf("x is 3\n");
-            break;
-        default:
-            printf("x is not 1, 2, or 3\n");
-    }
     return 0;
 }
