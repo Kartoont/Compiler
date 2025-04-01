@@ -1612,33 +1612,22 @@ class CSTtoASTTransformer(GrammarVisitor):
         if ctx.thenBranch.continue_():
             then_block.add_statement(ContinueNode())
 
-        # Verwerk de else-if branches (als er meerdere zijn, koppel ze als een keten)
-        else_node = None
+        # Create the main IfNode
+        if_node = IfNode(condition_node, then_block, None)
+
+        # Verwerk de else-if branches
         if ctx.elseIfStatement():
             for else_if_ctx in ctx.elseIfStatement():
                 else_if_node = self.visitElseIfStmt(else_if_ctx)
-                if else_node is None:
-                    else_node = else_if_node
-                else:
-                    current = else_node
-                    while isinstance(current, IfNode) and current.else_block is not None and isinstance(
-                            current.else_block, IfNode):
-                        current = current.else_block
-                    current.else_block = else_if_node
+                # Add each else-if node as a child of the main if node
+                if_node.child_nodes.append(else_if_node)
 
         # Verwerk de else branch (indien aanwezig)
         if ctx.elseStatement():
             else_block = self.visitElseStmt(ctx.elseStatement())
-            if else_node is None:
-                else_node = else_block
-            else:
-                current = else_node
-                while isinstance(current, IfNode) and current.else_block is not None and isinstance(current.else_block,
-                                                                                                    IfNode):
-                    current = current.else_block
-                current.else_block = else_block
+            if_node.else_block = else_block
 
-        return IfNode(condition_node, then_block, else_node)
+        return if_node
 
     def visitElseIfStmt(self, ctx: GrammarParser.ElseIfStmtContext):
         # Evalueer de voorwaarde voor de else-if branch
@@ -1650,6 +1639,7 @@ class CSTtoASTTransformer(GrammarVisitor):
             stmt_node = self.visit(stmt)
             then_block.add_statement(stmt_node)
 
+        # Return ElseIfNode without setting else_block
         return ElseIfNode(condition_node, then_block, None)
 
     def visitElseStmt(self, ctx: GrammarParser.ElseStmtContext):
