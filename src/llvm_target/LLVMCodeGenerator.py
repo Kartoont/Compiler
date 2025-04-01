@@ -169,10 +169,18 @@ class LLVMCodeGenerator:
             self.visit(child)
 
         # Add return 0 if not already added
-        if not entry_block.is_terminated:
-            self.builder.ret(ir.Constant(ir.IntType(32), 0))
+        if not self.builder.block.is_terminated:
+            func_ret_type = self.builder.function.function_type.return_type
+            if isinstance(func_ret_type, ir.IntType):
+                # bv. return 0
+                self.builder.ret(ir.Constant(func_ret_type, 0))
+            elif isinstance(func_ret_type, ir.VoidType):
+                self.builder.ret_void()
+            else:
+                # Andere types etc.
+                self.builder.ret_void()
 
-        
+
 
         return main_func
 
@@ -653,17 +661,12 @@ class LLVMCodeGenerator:
 
     def visit_AndOrNode(self, node):
         """Visit an AndOr node"""
-        # We need to implement short-circuit evaluation for && and ||
         # Create blocks for the right operand and merge point
         current_block = self.builder.block
         right_operand_block = self.builder.function.append_basic_block(self.get_next_name())
         merge_block = self.builder.function.append_basic_block(self.get_next_name())
 
-        if self.visit(node.leftChild) == None:
-            print("test")
         left = self.visit(node.leftChild)
-
-
 
         # Convert to i1 (boolean) if not already
         if left.type != ir.IntType(1):
@@ -672,12 +675,13 @@ class LLVMCodeGenerator:
         # Branch conditionally based on the operation
         if node.value == '&&':
             # For AND: only evaluate right if left is true
-            # If left is false, short circuit to false result
             self.builder.cbranch(left, right_operand_block, merge_block)
         elif node.value == '||':
             # For OR: only evaluate right if left is false
-            # If left is true, short circuit to true result
             self.builder.cbranch(left, merge_block, right_operand_block)
+
+        # Store the current block before moving to right operand
+        left_block_end = self.builder.block
 
         # Right operand evaluation block
         self.builder.position_at_end(right_operand_block)
@@ -689,20 +693,24 @@ class LLVMCodeGenerator:
 
         # Branch to merge block
         self.builder.branch(merge_block)
-        right_block = self.builder.block
+        right_block_end = self.builder.block
 
         # Merge block
         self.builder.position_at_end(merge_block)
         phi = self.builder.phi(ir.IntType(1))
 
         if node.value == '&&':
-            # For AND: if left is false, result is false; otherwise, take right's value
-            phi.add_incoming(ir.Constant(ir.IntType(1), 0), current_block)
-            phi.add_incoming(right, right_block)
+            # For AND:
+            # - If from left_block_end: left was false, so result is false (0)
+            # - If from right_block_end: use the value of right
+            phi.add_incoming(ir.Constant(ir.IntType(1), 0), left_block_end)
+            phi.add_incoming(right, right_block_end)
         elif node.value == '||':
-            # For OR: if left is true, result is true; otherwise, take right's value
-            phi.add_incoming(ir.Constant(ir.IntType(1), 1), current_block)
-            phi.add_incoming(right, right_block)
+            # For OR:
+            # - If from left_block_end: left was true, so result is true (1)
+            # - If from right_block_end: use the value of right
+            phi.add_incoming(ir.Constant(ir.IntType(1), 1), left_block_end)
+            phi.add_incoming(right, right_block_end)
 
         # Convert the boolean result to an integer (i32)
         return self.builder.zext(phi, ir.IntType(32))
@@ -1296,7 +1304,7 @@ class LLVMCodeGenerator:
         """
         # Get the condition expression
         condition = self.visit(node.condition)
-        # Convert condition to i1 boolean type
+
         # Convert condition to i1 boolean type - using correct icmp method
         condition = self.builder.icmp_signed('!=', condition, ir.Constant(condition.type, 0))
 
@@ -1322,7 +1330,15 @@ class LLVMCodeGenerator:
         if not node.else_block:
             self.builder.branch(merge_block)
         else:
-            self.visit(node.else_block)
+            # Check if the else_block is actually an if-statement (else-if case)
+            from_class = node.else_block.__class__.__name__
+            if from_class == 'IfNode':
+                # This is an else-if, so we need to visit it as an if node
+                self.visit_IfNode(node.else_block)
+            else:
+                # Regular else block
+                self.visit(node.else_block)
+
             # Add branch to merge block if there's no terminator
             if not self.builder.block.is_terminated:
                 self.builder.branch(merge_block)
