@@ -1,9 +1,15 @@
 grammar Grammar;
 
-start : inlineComment? includes* inlineComment? globalDeclarations* mainFunction inlineComment? EOF ;
+start : inlineComment* includes* inlineComment* define* inlineComment* globalDeclarations* mainFunction inlineComment? EOF ;
 
 includes
-    : '#include' '<' 'stdio.h' '>' ;
+    : INCLUDE '<' 'stdio.h' '>'
+    | INCLUDE  SOME_FILE_PATH
+    ;
+define
+    : DEFINE ID (const | expr)
+    ;
+
 
 mainFunction : 'int' 'main' '(' ')' '{' statement* (ret)? '}' ;
 
@@ -23,6 +29,28 @@ statement
     | continue ';' inlineComment?
     ;
 
+
+// Function call support //////////////////////////////////////
+returnType
+    : 'int'
+    | 'void'
+    | 'char'
+    | 'float'
+    ;
+
+functionDeclaration
+    : returnType ID '(' functionArgumentList? ')' ';'
+    ;
+
+functionDefinition
+    : returnType ID '(' functionArgumentList? ')' block
+    ;
+
+functionArgumentList
+    : (type ID ('[' expr ']')* (',' type ID ('[' expr ']')*)*)?
+    ;
+
+// Conditional statements ////////////////////////////////////
 conditionalStatement
     : ifStatement
     ;
@@ -62,7 +90,7 @@ argumentList
 // Loops
 loop
     : WHILE '(' expr ')' block # WhileLoop
-    | FOR '(' forInit? ';' condition? ';' update? ')' block # ForLoop
+    | FOR '(' forInit? ';' condition? ';' update? ')' block # ForLoop // expr is needs to be a condition
     | DO block WHILE '(' expr ')' ';' # DoWhileLoop
     ;
 
@@ -181,6 +209,8 @@ SWITCH  : 'switch' ;
 CASE    : 'case' ;
 DEFAULT : 'default' ;
 RETURN  : 'return' ;
+DEFINE  : '#define' ;
+INCLUDE : '#include' ;
 
 STAR    : '*' ;
 INTEGER : [0-9]+;
@@ -189,6 +219,11 @@ CHAR    : '\'' ( ~['\\] | '\\' . ) '\'';
 ID      : [a-zA-Z_][a-zA-Z0-9_]*;
 
 STRING_LITERAL
+    : '"' ( ~["\\] | '\\' . )* '"'
+    ;
+
+
+SOME_FILE_PATH
     : '"' ( ~["\\] | '\\' . )* '"'
     ;
 
