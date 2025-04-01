@@ -1029,12 +1029,17 @@ class CSTtoASTTransformer(GrammarVisitor):
             print(f"[ Error ] line {line}, position {pos}: variable '{id_node.value}' is not a pointer")
             raise Exception("Dereferencing non-pointer variable")
 
+        amount_of_dereferences = 0
+        while ctx.getChild(amount_of_dereferences).getText() == '*':
+            amount_of_dereferences += 1
+
+
         pointed_type = var_type[:-1].strip()
         if "const" in pointed_type:
             print(f"[ Error ] line {line}, position {pos}: assignment to read-only location '*{id_node.value}'")
             raise Exception("Assignment to read-only location")
 
-        star_node = DereferenceOfNode(id_node)
+        star_node = DereferenceOfNode(id_node, amount_of_dereferences)
         right_expr = self.visit(ctx.expr())
 
         # Check type compatibility
