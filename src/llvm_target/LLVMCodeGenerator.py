@@ -1397,7 +1397,7 @@ class LLVMCodeGenerator:
         if not self.builder.block.is_terminated:
             self.builder.branch(merge_block)
 
-        #
+
         # Verwerk nu de reeks elif_nodes (als ze bestaan).
         #
         current_block = next_block
