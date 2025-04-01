@@ -172,6 +172,8 @@ class LLVMCodeGenerator:
         if not entry_block.is_terminated:
             self.builder.ret(ir.Constant(ir.IntType(32), 0))
 
+        
+
         return main_func
 
     def visit_AddressOfNode(self, node):
@@ -1156,7 +1158,7 @@ class LLVMCodeGenerator:
                     return_value = self.builder.fptosi(return_value, func_return_type)
 
             # Generate the return instruction with the value
-            return self.builder.ret(return_value)
+            # return self.builder.ret(return_value)
         else:
             # For void functions (no return value)
             return self.builder.ret_void()
@@ -1392,6 +1394,8 @@ class LLVMCodeGenerator:
         body_block = function.append_basic_block(self.get_next_name() + "_while_body")
         merge_block = function.append_basic_block(self.get_next_name() + "_while_end")
 
+
+
         # Branch from current block to condition
         if not current_block.is_terminated:
             self.builder.branch(condition_block)
@@ -1408,8 +1412,10 @@ class LLVMCodeGenerator:
         if hasattr(node, 'isForLoop') and node.isForLoop:
             # For loops need an increment block
             increment_block = function.append_basic_block(self.get_next_name() + "_for_inc")
-
             # Set break and continue targets
+
+            # if type(merge_block.instructions[-1] ).__name__ ==
+
             self.break_targets.append(merge_block)
             self.continue_targets.append(increment_block)  # continue goes to increment in for loops
 
@@ -1449,10 +1455,22 @@ class LLVMCodeGenerator:
 
         # Continue after the loop
         self.builder.position_at_end(merge_block)
+        if not self.builder.block.is_terminated:
+            func_return_type = self.builder.function.function_type.return_type
+            if isinstance(func_return_type, ir.IntType):
+                # Voorbeeld: return 0 als het een int-functie is
+                self.builder.ret(ir.Constant(func_return_type, 0))
+            elif isinstance(func_return_type, ir.VoidType):
+                self.builder.ret_void()
+            else:
+                # Indien gewenst nog meer type-afhandelingen
+                self.builder.ret_void()
 
         # Clean up targets
         self.break_targets.pop()
         self.continue_targets.pop()
+
+
 
         return None
 
@@ -1466,6 +1484,7 @@ class LLVMCodeGenerator:
         merge_block = function.append_basic_block(self.get_next_name())
 
         # Add merge block as break target
+        self.add_ret_to_merge_block(merge_block)
         self.break_targets.append(merge_block)
         self.continue_targets.append(condition_block)
 
@@ -1530,3 +1549,10 @@ class LLVMCodeGenerator:
         self.builder.position_at_end(unreachable_block)
 
         return None
+
+    # def add_ret_to_merge_block(self, merge_block):
+    #     if not merge_block.instructions or not isinstance(merge_block.instructions[-1], ir.ReturnInstr):
+    #         # Add a return instruction to the merge block
+    #         self.builder.position_at_end(merge_block)
+    #         self.builder.ret_void()
+

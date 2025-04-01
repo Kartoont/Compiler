@@ -130,7 +130,7 @@ class CSTtoASTTransformer(GrammarVisitor):
             statements.append(node)
 
         if ctx.ret():
-            ret_node = self.visit(ctx.ret())
+            ret_node = self.visit(ctx.ret()[0])
             statements.append(ret_node)
 
         return statements
@@ -252,10 +252,10 @@ class CSTtoASTTransformer(GrammarVisitor):
         statements.append(while_node)
 
         # Add the update at the end of the block
-        if update:
-            new_while_block.add_statement(update)
+
 
         while_node.isForLoop = True
+        while_node.increment = update
 
         # Create a BlockNode to encapsulate the statements
         block_node = BlockNode("For loop to while loop translation")
