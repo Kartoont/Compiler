@@ -423,12 +423,13 @@ class DoWhileNode(TreeNode):
 
 
 class IfNode(TreeNode):
-    def __init__(self, condition, then_block, else_block=None):
+    def __init__(self, condition, then_block, else_block=None , elif_nodes=[]):
         super().__init__()
         self.value = "if"
         self.condition = condition
         self.then_block = then_block
         self.else_block = else_block
+        self.elif_nodes = elif_nodes
         if condition:
             self.append_child(condition)
         if then_block:
@@ -436,9 +437,14 @@ class IfNode(TreeNode):
         if else_block:
             self.append_child(else_block)
 
-    def add_elif_block(self, condition, then_block, else_block=None):
+    def add_elif_block(self,elif_node):
+        self.elif_nodes.append(elif_node)
+        self.append_child(elif_node)
+
+    def add_and_make_elif_block(self, condition, then_block, else_block=None):
         elif_node = ElseIfNode(condition, then_block, else_block)
         self.append_child(elif_node)
+        self.elif_nodes.append(elif_node)
 
     def add_else_block(self, then_block):
         else_node = ElseNode(None, then_block)

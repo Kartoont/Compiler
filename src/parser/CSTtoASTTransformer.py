@@ -1603,34 +1603,40 @@ class CSTtoASTTransformer(GrammarVisitor):
     # ------------------------------------------------
     # Add these methods to the CSTtoASTTransformer class
     def visitIfStmt(self, ctx: GrammarParser.IfStmtContext):
-        # Evalueer de voorwaarde
+        # 1. Evalueer de voorwaarde van 'if'
         condition_node = self.visit(ctx.condition())
 
-        # Maak een BlockNode voor de then-branch en voeg alle statements toe
+        # 2. Bouw een BlockNode voor de if-tak (then_block)
         then_block = BlockNode()
         for stmt in ctx.thenBranch.statement():
             stmt_node = self.visit(stmt)
             then_block.add_statement(stmt_node)
 
+        # Eventuele break/continue als die in deze context bestaan
         if ctx.thenBranch.break_():
             then_block.add_statement(BreakNode())
         if ctx.thenBranch.continue_():
             then_block.add_statement(ContinueNode())
 
-        # Create the main IfNode
-        if_node = IfNode(condition_node, then_block, None)
+        # 3. Maak de IfNode
+        if_node = IfNode(
+            condition=condition_node,
+            then_block=then_block,
+            else_block=None,
+            elif_nodes=[]
+        )
 
-        # Verwerk de else-if branches
+        # 4. Verwerk alle else-if blokken
+        #    (ctx.elseIfStatement() geeft waarschijnlijk een lijstje met 'else if'-delen)
         if ctx.elseIfStatement():
             for else_if_ctx in ctx.elseIfStatement():
                 else_if_node = self.visitElseIfStmt(else_if_ctx)
-                # Add each else-if node as a child of the main if node
-                if_node.child_nodes.append(else_if_node)
+                if_node.add_elif_block(else_if_node)
 
-        # Verwerk de else branch (indien aanwezig)
+        # 5. Verwerk de else-branch (indien aanwezig)
         if ctx.elseStatement():
             else_block = self.visitElseStmt(ctx.elseStatement())
-            if_node.else_block = else_block
+            if_node.else_block = else_block  # of else_block.else_block, afhankelijk van jouw AST-structuur
 
         return if_node
 
@@ -1638,23 +1644,24 @@ class CSTtoASTTransformer(GrammarVisitor):
         # Evalueer de voorwaarde voor de else-if branch
         condition_node = self.visit(ctx.condition())
 
-        # Maak een BlockNode voor de then-branch en voeg alle statements toe
+        # Bouw de block voor de else-if-tak
         then_block = BlockNode()
         for stmt in ctx.thenBranch.statement():
             stmt_node = self.visit(stmt)
             then_block.add_statement(stmt_node)
 
-        # Return ElseIfNode without setting else_block
-        return ElseIfNode(condition_node, then_block, None)
+        # Maak een ElseIfNode en geef die terug
+        else_if_node = ElseIfNode(condition_node, then_block)
+        return else_if_node
 
     def visitElseStmt(self, ctx: GrammarParser.ElseStmtContext):
-        # Maak een BlockNode voor de else branch en voeg alle statements toe
         else_block = BlockNode()
         for stmt in ctx.elseBranch.statement():
             stmt_node = self.visit(stmt)
             else_block.add_statement(stmt_node)
 
-        return ElseNode(None, else_block, None)
+        # Maak een ElseNode en return die
+        return ElseNode(None, else_block,None)
 
     def visitEnumDeclaration(self, ctx: GrammarParser.EnumDeclarationContext):
         enum_name = ctx.ID().getText()
@@ -1733,7 +1740,7 @@ class CSTtoASTTransformer(GrammarVisitor):
                 if_node = IfNode(condition, then_block, None)
                 if_node.transformed_from_switch()
             else:  # Subsequent cases
-                if_node.add_elif_block(condition, then_block, None)
+                if_node.add_and_make_elif_block(condition, then_block, None)
 
             # Move to the next unprocessed case
             i = current_idx + 1
