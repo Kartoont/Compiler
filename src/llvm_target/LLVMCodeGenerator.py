@@ -1597,7 +1597,6 @@ class LLVMCodeGenerator:
         merge_block = function.append_basic_block(self.get_next_name())
 
         # Add merge block as break target
-        self.add_ret_to_merge_block(merge_block)
         self.break_targets.append(merge_block)
         self.continue_targets.append(condition_block)
 
