@@ -5,7 +5,7 @@ start : inlineComment? includes* inlineComment? enumDeclaration? mainFunction in
 includes
     : '#include' '<' 'stdio.h' '>' ;
 
-mainFunction : 'int' 'main' '(' ')' '{' statement* ret '}' ;
+mainFunction : 'int' 'main' '(' ')' '{' statement* (ret)* '}' ;
 
 statement
     : definition ';' inlineComment?
