@@ -2,8 +2,6 @@ digraph SymbolTable {
 node [shape=record];
 symboltable [label="Symbol Table", style=filled, fillcolor=lightgray];
 symboltable [label="main", style=filled, fillcolor=lightblue];
-node0 [label="{radius | Type: int}", style=filled, fillcolor=white];
+node0 [label="{array | Type: int[100]}", style=filled, fillcolor=white];
 symboltable -> node0;
-node1 [label="{area | Type: int}", style=filled, fillcolor=white];
-symboltable -> node1;
 }

@@ -9,29 +9,46 @@ declare i32 @"scanf"(i8* %".1", ...)
 define dso_local i32 @"main"() noinline nounwind optnone uwtable
 {
 entry:
-  ; inti;
-  %".3" = alloca i32, align 4
-  ; printf(\"Enter a number: \");
-  %".5" = bitcast [17 x i8]* @"printf_fmt_0" to i8*
-  %".6" = call i32 (i8*, ...) @"printf"(i8* %".5")
-  ; scanf(\"%d\",&i);
-  %".8" = bitcast [3 x i8]* @"scanf_fmt_1" to i8*
-  %".9" = call i32 (i8*, ...) @"scanf"(i8* %".8", i32* %".3")
-  ; printf(\"You entered: %d\n\",i);
-  %".11" = bitcast [17 x i8]* @"printf_fmt_2" to i8*
-  %".12" = load i32, i32* %".3"
-  %".13" = call i32 (i8*, ...) @"printf"(i8* %".11", i32 %".12")
+  ; #define AUTHOR Student
+  ; #define MAX_SIZE 100
+  ; #define DEBUG 1
+  ; #define VERSION 1.0
+  ; printf(\"Program %s by %s\n\",VERSION,AUTHOR);
+  %".7" = bitcast [18 x i8]* @"printf_fmt_0" to i8*
+  %".8" = bitcast [8 x i8]* @".str.0" to i8*
+  %".9" = call i32 (i8*, ...) @"printf"(i8* %".7", float 0x3ff0000000000000, i8* %".8")
+  ; intarray[MAX_SIZE];
+  %".11" = alloca [100 x i32], align 4
+  ; printf(\"Array size: %d\n\",MAX_SIZE);
+  %".13" = bitcast [16 x i8]* @"printf_fmt_1" to i8*
+  %".14" = call i32 (i8*, ...) @"printf"(i8* %".13", i32 100)
+  ; if(DEBUG){printf(\"Debug mode enabled\n\");}
+  %".16" = icmp ne i32 1, 0
+  br i1 %".16", label %"2", label %"3"
+"2":
+  %".18" = bitcast [20 x i8]* @"printf_fmt_5" to i8*
+  %".19" = call i32 (i8*, ...) @"printf"(i8* %".18")
+  br label %"4"
+"3":
+  br label %"4"
+"4":
   ret i32 0
 }
 
-@"printf_fmt_0" = global [17 x i8] c"Enter a number: \00"
-@"scanf_fmt_1" = global [3 x i8] c"%d\00"
-@"printf_fmt_2" = global [17 x i8] c"You entered: %d\0a\00"
+@"__MACRO_MAX_SIZE" = private constant i32 100
+@"__MACRO_DEBUG" = private constant i32 1
+@"__MACRO_VERSION" = private constant float 0x3ff0000000000000
+@"printf_fmt_0" = global [18 x i8] c"Program %s by %s\0a\00"
+@".str.0" = private constant [8 x i8] c"Student\00"
+@"printf_fmt_1" = global [16 x i8] c"Array size: %d\0a\00"
+@"printf_fmt_5" = global [20 x i8] c"Debug mode enabled\0a\00"
 !llvm.module.flags = !{ !0, !1, !2, !3, !4 }
 !llvm.ident = !{ !5 }
+!macro.AUTHOR = !{ !6 }
 !0 = !{ i32 1, !"wchar_size", i32 4 }
 !1 = !{ i32 7, !"PIC Level", i32 2 }
 !2 = !{ i32 7, !"PIE Level", i32 2 }
 !3 = !{ i32 7, !"uwtable", i32 1 }
 !4 = !{ i32 7, !"frame-pointer", i32 2 }
 !5 = !{ !"Ubuntu clang version 14.0.0-1ubuntu1" }
+!6 = !{ !"Student" }

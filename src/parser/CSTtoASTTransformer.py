@@ -12,7 +12,7 @@ class SymbolTable:
         self.function_name = function_name
         self.symbols = {}
         self.constants = {}
-        self.parent : SymbolTable = None
+        self.parent: SymbolTable = None
 
     def define_symbol(self, var_name, var_type, line, pos):
         if self.is_defined(var_name):
@@ -65,7 +65,8 @@ class CSTtoASTTransformer(GrammarVisitor):
         self.enum_values = {}
         self.enum_nodes = []
 
-        self.define_nodes = []
+        self.defines = {}
+        self.define_nodes = set()
 
         # Let op: ranks voor char/int/float. Pointers must be handled separately.
         self.type_ranks = {
@@ -74,7 +75,7 @@ class CSTtoASTTransformer(GrammarVisitor):
             'float': 2
         }
 
-        self.current_expr_node = None # help for pointer checks
+        self.current_expr_node = None  # help for pointer checks
 
     def transform(self, tree, folding=False):
         self.folding = folding
@@ -89,9 +90,11 @@ class CSTtoASTTransformer(GrammarVisitor):
             include_node = IncludeNode(include)
             ast.append_child(include_node)
 
+        for define_node in self.define_nodes:
+            ast.append_child(define_node)
+
         for enum_node in self.enum_nodes:
             ast.append_child(enum_node)
-
 
         for child in result:
             ast.append_child(child)
@@ -117,14 +120,13 @@ class CSTtoASTTransformer(GrammarVisitor):
         for define_ctx in ctx.getChildren():
             if isinstance(define_ctx, GrammarParser.DefineContext):
                 define_node = self.visitDefine(define_ctx)
-                self.define_nodes.append(define_node)
+                self.defines[define_node.macro_node.value] = define_node.value_node.value
+                self.define_nodes.add(define_node)
 
         for enum_ctx in ctx.getChildren():
             if isinstance(enum_ctx, GrammarParser.EnumDeclarationContext):
                 enum_node = self.visitEnumDeclaration(enum_ctx)
                 self.enum_nodes.append(enum_node)
-
-
 
         self.current_function = "main"
         self.symbol_tables[self.current_function] = SymbolTable(self.current_function)
@@ -284,17 +286,23 @@ class CSTtoASTTransformer(GrammarVisitor):
     #-------------------------------------------------
     def visitDefine(self, ctx: GrammarParser.DefineContext):
         macro_name = ctx.ID().getText()
-        id_node = IdentifierNode(macro_name)
+        macro_node = MacroNode(macro_name)
 
         if ctx.const():
             value_node = self.visit(ctx.const())
             value = value_node.value
         else:
+            self.folding = True
             value_node = self.visit(ctx.expr())
+            self.folding = False
             if isinstance(value_node, LiteralNode):
                 value = value_node.value
+            elif isinstance(value_node, ParensNode):
+                # Fold to the inner expression
+                value = value_node.value
             else:
-                value = value_node
+                raise Exception("Invalid value for #define. Need either parenthesized expression or literal. Have: " +
+                                type(value_node).__name__)
 
         # Need to be changed to support global scopes
         if not self.current_function:
@@ -307,9 +315,7 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         self.symbol_tables[target_function].define_constant(macro_name, value)
 
-        return DefineNode(id_node, value_node)
-
-
+        return DefineNode(macro_node, value_node)
 
     # ------------------------------------------------
     # Block
@@ -485,6 +491,11 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         node = IdentifierNode(var_name)
 
+        # Chech if it's a macro, if so replace it with the value
+        if var_name in self.defines:
+            value = self.defines[var_name]
+            node = LiteralNode(value)
+
         return node
 
     def visitPrefixIncDec(self, ctx: GrammarParser.PrefixIncDecContext):
@@ -585,8 +596,6 @@ class CSTtoASTTransformer(GrammarVisitor):
                 raise Exception("Dereferencing non-pointer expression")
 
         return DereferenceOfNode(expr_node, amount_of_dereferences)
-
-
 
     # ------------------------------------------------
     # Op-helper: check pointer compatibility
@@ -761,6 +770,7 @@ class CSTtoASTTransformer(GrammarVisitor):
             node = UnaryNode(op, child)
 
         return node
+
     def visitRelational(self, ctx: GrammarParser.RelationalContext):
         line = ctx.start.line
         pos = ctx.start.column
@@ -975,7 +985,7 @@ class CSTtoASTTransformer(GrammarVisitor):
 
             return SimpleAssignmentNode(identifier_node, right_expr)
 
-    def visitArrayAccess(self, ctx:GrammarParser.ArrayAccessContext):
+    def visitArrayAccess(self, ctx: GrammarParser.ArrayAccessContext):
         line = ctx.start.line
         pos = ctx.start.column
 
@@ -1680,7 +1690,7 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         return ElseIfNode(condition_node, then_block, None)
 
-    def visitElseStmt(self, ctx : GrammarParser.ElseStmtContext):
+    def visitElseStmt(self, ctx: GrammarParser.ElseStmtContext):
         # Maak een BlockNode voor de else branch en voeg alle statements toe
         else_block = BlockNode()
         for stmt in ctx.elseBranch.statement():
@@ -1688,8 +1698,6 @@ class CSTtoASTTransformer(GrammarVisitor):
             else_block.add_statement(stmt_node)
 
         return ElseNode(None, else_block, None)
-
-
 
     def visitEnumDeclaration(self, ctx: GrammarParser.EnumDeclarationContext):
         enum_name = ctx.ID().getText()
@@ -1726,7 +1734,7 @@ class CSTtoASTTransformer(GrammarVisitor):
 
             # Build the condition
             if isinstance(case_node, DefaultLabelNode):
-                condition = None # Default case
+                condition = None  # Default case
             else:
                 condition = RelationalNode('==', switch_expr, case_node.expr)
 

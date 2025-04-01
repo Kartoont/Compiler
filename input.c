@@ -1,20 +1,19 @@
-// C Program to illustrate how to use #define to declare
-// constants
 #include <stdio.h>
 
-// Defining macros with constant value
-#define PI 3.14159265359
+#define DEBUG 1
+#define MAX_SIZE 100
+#define VERSION "1.0"
+#define AUTHOR "Student"
 
-int main() 
-{ 
+int main() {
+    printf("Program %s by %s\n", VERSION, AUTHOR);
 
-	int radius = 21; 
-	int area; 
+    int array[MAX_SIZE];
+    printf("Array size: %d\n", MAX_SIZE);
 
-	// Using macros to calculate area of circle 
-	area = PI * radius * radius; 
+    if(DEBUG) {
+       printf("Debug mode enabled\n");
+    }
 
-	printf("Area of Circle of radius %d: %d", radius, area); 
-
-	return 0; 
+    return 0;
 }
