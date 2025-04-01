@@ -70,7 +70,9 @@ update : (expr | assignment) (',' (expr | assignment) )* ;
 
 // EXPRESSION
 expr
-    : expr ('*' | '/' | '%') expr                  # MulDiv
+    : ('+' | '-' | '!' | '~' ) expr                # Unary
+    | '(' expr ')'                                 # Parens
+    | expr ('*' | '/' | '%') expr                  # MulDiv
     | expr ('+' | '-') expr                        # AddSub
     | expr ('>>' | '<<') expr                      # Shift
     | expr ('&' | '|' | '^') expr                  # Bitwise
@@ -78,8 +80,6 @@ expr
     | expr ('&&' | '||') expr                      # AndOr
     | ('++' | '--') ID                           # PrefixIncDec
     | ID ('++' | '--')                           # PostfixIncDec
-    | ('+' | '-' | '!' | '~' ) expr                # Unary
-    | '(' expr ')'                                 # Parens
     | '(' type ')' expr                            # Cast
     | '&' (ID ('[' expr ']')*)                     # AddressOf
     | STAR(STAR)* (ID | expr)                      # DereferenceOf
