@@ -1300,52 +1300,81 @@ class LLVMCodeGenerator:
 
     def visit_IfNode(self, node):
         """
-        Generate LLVM IR for an if statement.
+        Genereer LLVM IR voor een if-statement, inclusief elif-nodes.
         """
-        # Get the condition expression
-        condition = self.visit(node.condition)
+        # Bouw de conditie voor het 'hoofd'-if
+        condition_val = self.visit(node.condition)
+        condition_val = self.builder.icmp_signed('!=', condition_val, ir.Constant(condition_val.type, 0))
 
-        # Convert condition to i1 boolean type - using correct icmp method
-        condition = self.builder.icmp_signed('!=', condition, ir.Constant(condition.type, 0))
-
-        # Create basic blocks for the if branch, else branch (if it exists), and merge point
         function = self.builder.block.parent
+
+        # Maak basisblokken voor de then-tak (if-true), eventueel het blok
+        # waar we de elifs/else in verder verwerken, en een merge-blok.
         then_block = function.append_basic_block(self.get_next_name())
-        else_block = function.append_basic_block(self.get_next_name())
         merge_block = function.append_basic_block(self.get_next_name())
 
-        # Create the conditional branch
-        self.builder.cbranch(condition, then_block, else_block)
+        # Als er elif of else is, moet je een "next_block" hebben
+        # waar je naar springt als de if-conditie niet waar is.
+        if node.elif_nodes or node.else_block:
+            next_block = function.append_basic_block(self.get_next_name())
+        else:
+            # Als er geen elif en geen else is, kunnen we direct naar merge
+            next_block = merge_block
 
-        # Generate code for the then block
+        # Conditionele sprong van de if: waar -> then_block, onwaar -> next_block
+        self.builder.cbranch(condition_val, then_block, next_block)
+
+        # Vul de then-block
         self.builder.position_at_end(then_block)
         self.visit(node.then_block)
-        # Add branch to merge block if there's no terminator
         if not self.builder.block.is_terminated:
             self.builder.branch(merge_block)
 
-        # Generate code for the else block
-        self.builder.position_at_end(else_block)
-        # If there's no else clause, just branch to the merge point
-        if not node.else_block:
-            self.builder.branch(merge_block)
-        else:
-            # Check if the else_block is actually an if-statement (else-if case)
-            from_class = node.else_block.__class__.__name__
-            if from_class == 'IfNode':
-                # This is an else-if, so we need to visit it as an if node
-                self.visit_IfNode(node.else_block)
-            else:
-                # Regular else block
-                self.visit(node.else_block)
+        #
+        # Verwerk nu de reeks elif_nodes (als ze bestaan).
+        #
+        current_block = next_block
+        for idx, elif_node in enumerate(node.elif_nodes):
+            self.builder.position_at_end(current_block)
 
-            # Add branch to merge block if there's no terminator
+            # Bouw de conditie van deze elif
+            elif_condition = self.visit(elif_node.condition)
+            elif_condition = self.builder.icmp_signed('!=', elif_condition, ir.Constant(elif_condition.type, 0))
+
+            # Maak een blok voor de then-tak van de elif, en een blok voor de volgende stap
+            elif_then_block = function.append_basic_block(self.get_next_name())
+            # Gaan we na deze elif nóg een elif doen of een else?
+            # Zo ja, maak een nieuw blok voor de volgende stap.
+            # Zo niet, spring direct naar merge.
+            is_last_elif = (idx == len(node.elif_nodes) - 1)
+            if is_last_elif and not node.else_block:
+                next_block = merge_block
+            else:
+                next_block = function.append_basic_block(self.get_next_name())
+
+            self.builder.cbranch(elif_condition, elif_then_block, next_block)
+
+            # Vul de then-block van de elif
+            self.builder.position_at_end(elif_then_block)
+            self.visit(elif_node.then_block)
             if not self.builder.block.is_terminated:
                 self.builder.branch(merge_block)
 
-        # Position builder at the merge point
+            # Ga door naar het volgende blok (eventueel nog een elif, anders else of merge)
+            current_block = next_block
+
+        #
+        # Als er een else_block is, verwerk die nu in current_block
+        #
+        if node.else_block:
+            self.builder.position_at_end(current_block)
+            self.visit(node.else_block)
+            if not self.builder.block.is_terminated:
+                self.builder.branch(merge_block)
+
+        # Tenslotte positioneer de builder in het merge_block
         self.builder.position_at_end(merge_block)
-        return None  # Control flow statements don't return a value
+        return None
 
     def visit_BlockNode(self, node):
         """
@@ -1368,10 +1397,10 @@ class LLVMCodeGenerator:
         """
         Generate LLVM IR for an else-if statement.
         """
-        # An else-if is essentially an if statement nested in an else clause
-        # So handle it similar to an if statement
-        condition = self.visit(node.condition)
+        print(f"Processing ElseIfNode with condition: {node.condition.__class__.__name__}")
 
+        # An else-if is essentially an if statement nested in an else clause
+        condition = self.visit(node.condition)
         condition = self.builder.icmp_signed('!=', condition, ir.Constant(condition.type, 0))
 
         function = self.builder.block.parent
@@ -1391,8 +1420,9 @@ class LLVMCodeGenerator:
         # Generate code for the else block
         self.builder.position_at_end(else_block)
         # If there's an else clause (for example, another else-if), visit it
-        if node.then_block:
-            self.visit(node.then_block)
+        if node.else_block:  # Gebruik else_block, niet then_block!
+            print(f"ElseIfNode has else_block of type: {node.else_block.__class__.__name__}")
+            self.visit(node.else_block)
         # Add branch to merge block if there's no terminator
         if not self.builder.block.is_terminated:
             self.builder.branch(merge_block)
