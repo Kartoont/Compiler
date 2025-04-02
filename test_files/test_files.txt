@@ -74,3 +74,7 @@
 ../test_files/parser_tests/loop-tests/should_not_print.c
 ../test_files/parser_tests/loop-tests/should_print_once.c
 ../test_files/parser_tests/loop-tests/return_loop_test.c
+../test_files/parser_tests/define_tests/basic_literal_test.c
+../test_files/parser_tests/define_tests/basic_expr_test.c
+../test_files/parser_tests/define_tests/multiple_literals_test.c
+../test_files/parser_tests/define_tests/multiple_different_type_test.c

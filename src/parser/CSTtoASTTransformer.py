@@ -12,6 +12,7 @@ class SymbolTable:
         self.function_name = function_name
         self.symbols = {}
         self.constants = {}
+        self.children = []
         self.parent: SymbolTable = None
 
     def define_symbol(self, var_name, var_type, line, pos):
@@ -324,7 +325,15 @@ class CSTtoASTTransformer(GrammarVisitor):
     # Block
     # ------------------------------------------------
     def visitBlock(self, ctx: GrammarParser.BlockContext):
-        block_node = BlockNode()
+        block_node = BlockNode(True)
+
+        # Make different symbol table for the block
+        block_scope_name = f"anonymous_block_{ctx.start.line}"
+        block_symbol_table = SymbolTable(block_scope_name)
+        block_symbol_table.parent = self.symbol_tables[self.current_function]
+        self.symbol_tables[block_scope_name] = block_symbol_table
+        self.current_function = block_scope_name
+
 
         for statement_ctx in ctx.statement():
             node = self.visit(statement_ctx)
@@ -337,6 +346,10 @@ class CSTtoASTTransformer(GrammarVisitor):
         if ctx.continue_():
             continue_node = ContinueNode()
             block_node.add_statement(continue_node)
+
+        self.current_function = self.symbol_tables[self.current_function].parent.function_name
+
+        self.symbol_tables[self.current_function].children.append(block_symbol_table)
 
         return block_node
 
@@ -1075,7 +1088,7 @@ class CSTtoASTTransformer(GrammarVisitor):
     # Declaration & Definition
     # ------------------------------------------------
 
-    def visitDefinition(self, ctx: GrammarParser.DeclarationContext):
+    def visitDefinition(self, ctx: GrammarParser.DefinitionContext):
         dec_node = self.visit(ctx.getChild(0))  # The DeclarationNode
         expr_node = self.visit(ctx.getChild(2))  # The expression or initializer
 
@@ -1089,8 +1102,8 @@ class CSTtoASTTransformer(GrammarVisitor):
         if '*' in declared_type:  # If we're declaring a pointer
             # Check if right side is an array access (which produces a value, not an address)
             if isinstance(expr_node, ArrayAccessNode):
-                print(
-                    f"[ Warning ] line {line}, pos {pos}: cannot initialize pointer with array access. Using automatic fallback, & operator.")
+                print(f"[ Warning ] line {line}, pos {pos}: cannot initialize pointer with array access. "
+                      f"Using automatic fallback, adding & operator.")
                 # Could also modify the AST to add & operator automatically as a fallback
                 expr_node = AddressOfNode(expr_node)
 
@@ -1113,6 +1126,7 @@ class CSTtoASTTransformer(GrammarVisitor):
                         [LiteralNode(0)]  # Index 0 for the first element
                     )
                     expr_node = AddressOfNode(array_access)
+                    print("[ Warning ] line {line}, pos {pos}: implicit conversion from array to pointer.")
 
         declared_type = dec_node.type.value
         if declared_type.startswith("const "):
@@ -1662,10 +1676,11 @@ class CSTtoASTTransformer(GrammarVisitor):
         condition_node = self.visit(ctx.condition())
 
         # 2. Bouw een BlockNode voor de if-tak (then_block)
-        then_block = BlockNode()
-        for stmt in ctx.thenBranch.statement():
-            stmt_node = self.visit(stmt)
-            then_block.add_statement(stmt_node)
+        # then_block = BlockNode(isDifferentScope=True)
+        then_block = self.visit(ctx.thenBranch)
+        # for stmt in ctx.thenBranch.statement():
+        #     stmt_node = self.visit(stmt)
+        #     then_block.add_statement(stmt_node)
 
         # Eventuele break/continue als die in deze context bestaan
         if ctx.thenBranch.break_():
@@ -1700,20 +1715,22 @@ class CSTtoASTTransformer(GrammarVisitor):
         condition_node = self.visit(ctx.condition())
 
         # Bouw de block voor de else-if-tak
-        then_block = BlockNode()
-        for stmt in ctx.thenBranch.statement():
-            stmt_node = self.visit(stmt)
-            then_block.add_statement(stmt_node)
+        # then_block = BlockNode(isDifferentScope=True)
+        # for stmt in ctx.thenBranch.statement():
+        #     stmt_node = self.visit(stmt)
+        #     then_block.add_statement(stmt_node)
+        then_block = self.visit(ctx.thenBranch)
 
         # Maak een ElseIfNode en geef die terug
         else_if_node = ElseIfNode(condition_node, then_block)
         return else_if_node
 
     def visitElseStmt(self, ctx: GrammarParser.ElseStmtContext):
-        else_block = BlockNode()
-        for stmt in ctx.elseBranch.statement():
-            stmt_node = self.visit(stmt)
-            else_block.add_statement(stmt_node)
+        # else_block = BlockNode(isDifferentScope=True)
+        # for stmt in ctx.elseBranch.statement():
+        #     stmt_node = self.visit(stmt)
+        #     else_block.add_statement(stmt_node)
+        else_block = self.visit(ctx.elseBranch)
 
         return ElseNode(None, else_block,None)
 
@@ -1779,8 +1796,7 @@ class CSTtoASTTransformer(GrammarVisitor):
                 current_idx += 1
 
             # Create block with all collected statements
-            then_block = BlockNode()
-            then_block.isDifferentScope = False
+            then_block = BlockNode(False)
             for stmt in all_statements:
                 then_block.add_statement(stmt)
 

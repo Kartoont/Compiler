@@ -47,6 +47,9 @@ class LLVMCodeGenerator:
         # Stack to track loop condition blocks (for continue)
         self.continue_targets = []
 
+        # Add a stack for variable scopes
+        self.scopes = [{}]
+
         # stdio.h functions
         for child in self.ast.root.child_nodes:
             if isinstance(child, IncludeNode):
@@ -92,6 +95,29 @@ class LLVMCodeGenerator:
         name = str(self.name_counter)
         self.name_counter += 1
         return name
+
+    def enter_scope(self):
+        """Create a new scope for variables"""
+        # self.current_scope_level += 1
+        self.scopes.append({})
+
+    def exit_scope(self):
+        """Exit the current scope and restore parent scope"""
+        if len(self.scopes) > 1:
+            self.scopes.pop()
+            # self.current_scope_level -= 1
+
+    def get_variable(self, name):
+        """Look up a variable through the scope chain"""
+        # Start from current scope and work up
+        for scope in reversed(self.scopes):
+            if name in scope:
+                return scope[name]
+        return None
+
+    def define_variable(self, name, alloca):
+        """Define variable in the current scope"""
+        self.scopes[-1][name] = alloca
 
     def generate(self):
         """Generate LLVM IR code from the AST"""
@@ -323,11 +349,16 @@ class LLVMCodeGenerator:
 
         return value_expr
 
-    def visit_Block(self, node):
+    def visit_BlockNode(self, node):
         """Visit a block of statements"""
+        if node.isDifferentScope:
+            self.enter_scope()
+
         last_result = None
         for child in node.child_nodes:
             last_result = self.visit(child)
+
+        self.exit_scope()
         return last_result
 
     def visit_DeclarationNode(self, node):
@@ -407,6 +438,7 @@ class LLVMCodeGenerator:
             alloca = self.builder.alloca(var_type)
             alloca.align = align
 
+
             self.variables[var_name] = {
                 'ptr': alloca,
                 'type': var_type,
@@ -414,6 +446,7 @@ class LLVMCodeGenerator:
                 'align': align
             }
 
+        self.define_variable(var_name, alloca)
         return alloca
 
     def visit_DefinitionNode(self, node):
@@ -476,18 +509,20 @@ class LLVMCodeGenerator:
 
     def visit_IdentifierNode(self, node):
         var_name = node.value
-        var_info = self.variables.get(var_name)
+        var_info = self.get_variable(var_name)
 
         if not var_info:
             print(f"Error: Variable '{var_name}' is not declared.")
             return None
 
+
         # Als het een array is, retourneer de pointer naar het eerste element.
-        if isinstance(var_info['type'], ir.ArrayType):
-            return self.builder.bitcast(var_info['ptr'], ir.PointerType(var_info['type'].element))
+        if isinstance(var_info, ir.ArrayType):
+            var_info_type_element = self.variables.get(var_name)['type'].element
+            return self.builder.bitcast(var_info, ir.PointerType(var_info_type_element))
         else:
             # Voor scalars, voer een load uit.
-            return self.builder.load(var_info['ptr'])
+            return self.builder.load(var_info)
 
     def visit_LiteralNode(self, node):
         """Visit a literal node"""
@@ -1442,16 +1477,6 @@ class LLVMCodeGenerator:
         # Tenslotte positioneer de builder in het merge_block
         self.builder.position_at_end(merge_block)
         return None
-
-    def visit_BlockNode(self, node):
-        """
-        Generate LLVM IR for a block of statements.
-        """
-        result = None
-        # Visit each statement in the block
-        for statement in node.statements:
-            result = self.visit(statement)
-        return result
 
     def visit_ElseNode(self, node):
         """

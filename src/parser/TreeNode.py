@@ -485,11 +485,11 @@ class ElseNode(TreeNode):
 
 
 class BlockNode(TreeNode):
-    def __init__(self, value="Then"):
+    def __init__(self, isDifferentScope=True, value="Then"):
         super().__init__()
         self.statements = []
         self.value = value
-        self.isDifferentScope = True
+        self.isDifferentScope = isDifferentScope
 
     def add_statement(self, stmt):
         self.statements.append(stmt)

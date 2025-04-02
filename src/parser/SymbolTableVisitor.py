@@ -2,9 +2,9 @@ import os
 
 
 class SymbolTableVisitor:
-    def __init__(self, symbol_table):
+    def __init__(self, symbol_tables):
         self.nodeCounter = 0
-        self.symbol_table = symbol_table
+        self.symbol_tables = symbol_tables
 
     def SymbolTableToDot(self, filename):
         """
@@ -26,7 +26,7 @@ class SymbolTableVisitor:
             f.write('symboltable [label="Symbol Table", style=filled, fillcolor=lightgray];\n')
 
             # Process the symbol table based on its structure
-            self._process_symbol_table(self.symbol_table.get('main'), "symboltable", f)
+            self._process_symbol_table(self.symbol_tables.get('main'), "symboltable", f)
 
             f.write("}\n")
 
