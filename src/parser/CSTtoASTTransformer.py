@@ -817,6 +817,7 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         left, right = self.unify_types(left, right)
 
+        # Dit checkt of de identifiers gedefinieerd zijn maar ook of ze const zijn.
         if isinstance(left, IdentifierNode):
             self.check_identifier_defined(left, line, pos)
         if isinstance(right, IdentifierNode):
@@ -937,6 +938,7 @@ class CSTtoASTTransformer(GrammarVisitor):
         identifier_node = IdentifierNode(ctx.ID().getText())
         identifier_type = self.infer_type(identifier_node)
         self.check_identifier_defined(identifier_node, line, pos)
+        self.check_constness_identifier(identifier_node, line, pos)
 
         # Collect array indices
         array_indices = []
@@ -1313,6 +1315,14 @@ class CSTtoASTTransformer(GrammarVisitor):
         # Variabele is gevonden, check op type-restricties
         var_type = symbol_info
 
+
+
+        return True
+
+    def check_constness_identifier(self, identifier_node, line, pos):
+        var_type = self.get_symbol_type_for_id(identifier_node.value)
+        var_name = identifier_node.value
+
         # Als het type "const" bevat, voeren we een extra check uit
         if "const" in var_type:
             # Kijk of het om een pointer gaat
@@ -1330,8 +1340,6 @@ class CSTtoASTTransformer(GrammarVisitor):
                 print(f"[ Error ] line {line}, position {pos}: "
                       f"assignment to constant variable '{var_name}' is not allowed")
                 raise Exception("Assignment to constant variable")
-
-        return True
 
     def get_symbol_type_for_id(self, var_name):
         if self.current_function in self.symbol_tables:
