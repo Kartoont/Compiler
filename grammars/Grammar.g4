@@ -1,17 +1,25 @@
 grammar Grammar;
 
-start : inlineComment* includes* inlineComment* define* inlineComment? enumDeclaration? mainFunction inlineComment? EOF ;
+start
+    : inlineComment* includeGuard* includes* inlineComment* define* inlineComment? enumDeclaration? mainFunction? inlineComment? EOF
+    ;
 
 includes
     : INCLUDE '<' 'stdio.h' '>'
-    | INCLUDE  SOME_FILE_PATH
+    | INCLUDE SOME_FILE_PATH
     ;
+
+includeGuard
+    : IFNDEF ID inlineComment* DEFINE ID inlineComment* (includes | define)* inlineComment* ENDIF
+    ;
+
 define
     : DEFINE ID (const | expr)
     ;
 
-
-mainFunction : 'int' 'main' '(' ')' '{' statement* (ret)* '}' ;
+mainFunction
+    : 'int' 'main' '(' ')' '{' statement* (ret)* '}'
+    ;
 
 statement
     : definition ';' inlineComment?
@@ -23,12 +31,10 @@ statement
     | standaloneComment
     | block
     | loop
-    | enumDeclaration  inlineComment?
+    | enumDeclaration inlineComment?
     | switch inlineComment?
     ;
 
-
-// Function call support //////////////////////////////////////
 returnType
     : 'int'
     | 'void'
@@ -48,7 +54,6 @@ functionArgumentList
     : (type ID ('[' expr ']')* (',' type ID ('[' expr ']')*)*)?
     ;
 
-// Conditional statements ////////////////////////////////////
 conditionalStatement
     : ifStatement
     ;
@@ -81,14 +86,14 @@ functionCall
     : 'printf' '(' argumentList ')'               # PrintfCall
     | 'scanf' '(' argumentList ')'                # ScanfCall
     ;
+
 argumentList
     : (expr|assignment) (',' ((expr|assignment) | ID ('[' (expr|assignment) ']')* ) )*
     ;
 
-// Loops
 loop
     : WHILE '(' expr ')' block # WhileLoop
-    | FOR '(' forInit? ';' condition? ';' update? ')' block # ForLoop // expr is needs to be a condition
+    | FOR '(' forInit? ';' condition? ';' update? ')' block # ForLoop
     | DO block WHILE '(' expr ')' ';' # DoWhileLoop
     ;
 
@@ -96,7 +101,6 @@ forInit : (definition | assignment) (',' assignment )* ;
 condition : expr ;
 update : (expr | assignment) (',' (expr | assignment) )* ;
 
-// EXPRESSION
 expr
     : ('+' | '-' | '!' | '~' ) expr                # Unary
     | '(' expr ')'                                 # Parens
@@ -139,18 +143,17 @@ initElement
     : expr
     | initializer
     ;
+
 type
     : ('char' | 'int' | 'float') STAR*;
 
 const : 'const';
 
-// ASSIGNMENT
 assignment
     : ID ( '[' expr ']' )* '=' expr           # SimpleAssignment
     | '*' ID '=' expr                         # DereferenceAssignment
     ;
 
-// ENUM SUPPORT
 enumDeclaration
     : 'enum' ID '{' enumList '}' ';' ;
 
@@ -160,8 +163,6 @@ enumList
 enumValue
     : ID ('=' INTEGER)? ;
 
-
-// Switch case support
 switch
     : SWITCH '(' expr ')' '{' switchCase* '}' ;
 
@@ -180,9 +181,9 @@ constExpr
     | ('~') constExpr
     | '(' constExpr ')'
     ;
+
 break : BREAK;
 continue : CONTINUE;
-
 
 // TOKENS / LEXER RULES
 // Keywords
@@ -200,24 +201,23 @@ DEFAULT : 'default' ;
 RETURN  : 'return' ;
 DEFINE  : '#define' ;
 INCLUDE : '#include' ;
+IFNDEF  : '#ifndef' ;
+ENDIF   : '#endif' ;
 
 STAR    : '*' ;
 INTEGER : [0-9]+;
-FLOAT   : [0-9]+ ('.' [0-9]*)?;
-CHAR    : '\'' ( ~['\\] | '\\' . ) '\'';
-ID      : [a-zA-Z_][a-zA-Z0-9_]*;
+FLOAT   : [0-9]+ ('.' [0-9]*)? ;
+CHAR    : '\'' ( ~['\\] | '\\' . ) '\'' ;
+ID      : [a-zA-Z_][a-zA-Z0-9_]* ;
 
 STRING_LITERAL
     : '"' ( ~["\\] | '\\' . )* '"'
     ;
 
-
 SOME_FILE_PATH
-    : '"' ( ~["\\] | '\\' . )* '"'
+    : WS '"' (~["\\] | '\\' .)* '"'
     ;
 
-
-// Comment support
 SINGLE_LINE_COMMENT : '//' ~[\r\n]* ;
 BLOCK_COMMENT : '/*' .*? '*/' ;
 

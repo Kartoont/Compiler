@@ -62,6 +62,11 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         # Include headers tracking
         self.includes = set()
+        self.include_nodes = set()
+
+        # Track defined include guards
+        self.include_guards = set()
+        self.include_guard_nodes = set()
 
         self.enum_values = {}
         self.enum_nodes = []
@@ -87,8 +92,7 @@ class CSTtoASTTransformer(GrammarVisitor):
         result = self.visit(tree)
 
         # Append the includes to the AST
-        for include in self.includes:
-            include_node = IncludeNode(include)
+        for include_node in self.include_nodes:
             ast.append_child(include_node)
 
         for define_node in self.define_nodes:
@@ -118,6 +122,10 @@ class CSTtoASTTransformer(GrammarVisitor):
         for include_ctx in ctx.getChildren():
             if isinstance(include_ctx, GrammarParser.IncludesContext):
                 self.visitIncludes(include_ctx)
+
+        for inculde_guard_ctx in ctx.getChildren():
+            if isinstance(inculde_guard_ctx, GrammarParser.IncludeGuardContext):
+                self.visitIncludeGuard(inculde_guard_ctx)
 
         for define_ctx in ctx.getChildren():
             if isinstance(define_ctx, GrammarParser.DefineContext):
@@ -158,9 +166,36 @@ class CSTtoASTTransformer(GrammarVisitor):
 
     def visitIncludes(self, ctx: GrammarParser.IncludesContext):
         if ctx:
-            header_name = ctx.children[2].getText()
+            if ctx.SOME_FILE_PATH():
+                header_name = ctx.SOME_FILE_PATH().getText()
+                header_name = header_name[2:-1]
+                is_quoted = True
+            else:
+                header_name = ctx.getChild(2).getText()
+                is_quoted = False
+
+            # Construct the include guard names based on the header name
+            ifndef_directive = f"# ifndef {header_name}_H"
+            define_directive = f"#define {header_name}_H"
+
+            # Check if the include guard is present
+            if ifndef_directive in ctx.getText() and define_directive in ctx.getText():
+                self.include_guards.add(header_name)
+
             if header_name not in self.includes:
                 self.includes.add(header_name)
+                include_node = IncludeNode(header_name, is_quoted)
+                self.include_nodes.add(include_node)
+
+    def visitIncludeGuard(self, ctx: GrammarParser.IncludeGuardContext):
+        header_guard = ctx.ID(0).getText()
+
+        if header_guard not in self.include_guards:
+            self.include_guards.add(header_guard)
+            include_guard_node = IncludeGuardNode(header_guard)
+            self.include_guard_nodes.add(include_guard_node)
+        else:
+            return None
 
     #-------------------------------------------------
     #Function Call

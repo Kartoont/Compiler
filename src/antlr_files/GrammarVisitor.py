@@ -19,6 +19,11 @@ class GrammarVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by GrammarParser#includeGuard.
+    def visitIncludeGuard(self, ctx:GrammarParser.IncludeGuardContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by GrammarParser#define.
     def visitDefine(self, ctx:GrammarParser.DefineContext):
         return self.visitChildren(ctx)

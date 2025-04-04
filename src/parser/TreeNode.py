@@ -322,13 +322,31 @@ class CommentNode(TreeNode):
 
 
 class IncludeNode(TreeNode):
-    def __init__(self, header_name: str):
+    def __init__(self, header_name: str, is_quoted: bool = False):
         super().__init__()
-        # Set the value of the root node to "include"
         self.value = "include"
         header_node = TreeNode()
         header_node.value = header_name
         self.append_child(header_node)
+        self.is_quoted = is_quoted
+
+
+class IncludeGuardNode(TreeNode):
+    def __init__(self, header_guard: str):
+        super().__init__()
+        self.value = "include_guard"
+        self.header_guard = header_guard
+
+        self.include_ifndef = TreeNode()
+        self.include_ifndef.value = "#ifndef"
+        self.include_ifndef.append_child(TreeNode(header_guard))
+
+        self.include_define = TreeNode()
+        self.include_define.value = "#define"
+        self.include_define.append_child(TreeNode(header_guard))
+
+        self.include_endif = TreeNode()
+        self.include_endif.value = "#endif"
 
 
 class PrintfNode(TreeNode):
