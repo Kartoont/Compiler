@@ -198,6 +198,7 @@ class CSTtoASTTransformer(GrammarVisitor):
     def visitRet(self, ctx: GrammarParser.RetContext):
         return ReturnNode(self.visit(ctx.expr()))
 
+
     def visitReturnType(self, ctx:GrammarParser.ReturnTypeContext):
         if ctx.getChild(0).getText() == 'void':
             return TypeNode('void')

@@ -597,6 +597,20 @@ class FunctionDeclarationNode(TreeNode):
         self.args = []
         for arg in args:
             self.args.append(self.append_child(arg))
+class VoidNode(TreeNode):
+    def __init__(self):
+        super().__init__()
+        self.value = "void"
+
+class FunctionDeclarationNode(TreeNode):
+    def __init__(self, return_type: TypeNode, function_ID_node: IdentifierNode, args: List[TreeNode]):
+        super().__init__()
+        self.return_type = self.append_child(return_type)
+        self.value = 'FunctionDeclaration'
+        self.function_name = self.append_child(function_ID_node)
+        self.args = []
+        for arg in args:
+            self.args.append(self.append_child(arg))
 
 class FunctionDefinitionNode(TreeNode):
     """
@@ -710,18 +724,3 @@ class StructPointerAccessNode(TreeNode):
         self.append_child(self.struct_id_node)
         self.append_child(self.field_id_node)
 
-class FunctionDefinitionNode(TreeNode):
-    """
-    Voorbeeld-implementatie van een functiedefinitie:
-    """
-
-    def __init__(self, return_type: TreeNode, function_name: TreeNode,
-                 parameters: List[TreeNode], body: TreeNode):
-        super().__init__()
-        self.value = "FunctionDefinition"
-        self.return_type = self.append_child(return_type)
-        self.function_name = self.append_child(function_name)
-        self.parameters = []
-        for p in parameters:
-            self.parameters.append(self.append_child(p))
-        self.body = self.append_child(body)
