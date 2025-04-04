@@ -1,13 +1,14 @@
 digraph SymbolTable {
 node [shape=record];
-symboltable [label="Symbol Table", style=filled, fillcolor=lightgray];
-symboltable [label="main", style=filled, fillcolor=lightblue];
-node0 [label="{a | Type: int}", style=filled, fillcolor=white];
-symboltable -> node0;
-node1 [label="{p_a | Type: int*}", style=filled, fillcolor=lightyellow];
-symboltable -> node1;
-node2 [label="{p1 | Type: structPoint}", style=filled, fillcolor=white];
-symboltable -> node2;
-node3 [label="{p2 | Type: structPoint*}", style=filled, fillcolor=lightyellow];
-symboltable -> node3;
+global_scope [label="Global", style=filled, fillcolor=lightgray];
+table_myFunction [label="myFunction", style=filled, fillcolor=lightblue];
+global_scope -> table_myFunction;
+scope0 [label="anonymous_block_3", style=filled, fillcolor=lightblue];
+table_myFunction -> scope0;
+node1 [label="{a | Type: int}", style=filled, fillcolor=white];
+scope0 -> node1;
+table_main [label="main", style=filled, fillcolor=lightblue];
+global_scope -> table_main;
+node2 [label="{a | Type: int}", style=filled, fillcolor=white];
+table_main -> node2;
 }
