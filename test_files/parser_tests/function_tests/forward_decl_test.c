@@ -3,7 +3,6 @@
 void myFunction();
 
 int main() {
-    // Call the function before its definition
     myFunction();
     return 0;
 }

@@ -1,12 +1,10 @@
 grammar Grammar;
 
 start
-    : inlineComment* includeGuard* includes* inlineComment* define* inlineComment*
-      globalDeclarations*
-      inlineComment *
+    : inlineComment* includeGuard* includes* inlineComment* define* inlineComment?
+      (enumDeclaration | functionDeclaration | functionDefinition)*
       mainFunction
-      inlineComment *
-      globalDeclarations*
+      (functionDeclaration | functionDefinition)*
       inlineComment? EOF
     ;
 
@@ -165,7 +163,6 @@ const : 'const';
 assignment
     : ID ( '[' expr ']' )* '=' expr           # SimpleAssignment
     | '*' ID '=' expr                         # DereferenceAssignment
-    | ID ('[' expr ']')* ('+=' | '-=' | '*=' | '/=') expr  # CompoundAssignment
     ;
 
 enumDeclaration
@@ -198,18 +195,6 @@ constExpr
 
 break : BREAK;
 continue : CONTINUE;
-
-// Global Declarations
-globalDeclarations
-    : definition ';' inlineComment*
-    | expr ';' inlineComment*
-    | declaration ';' inlineComment*
-    | assignment ';' inlineComment*
-    | functionCall ';' inlineComment*
-    | enumDeclaration inlineComment*
-    | functionDeclaration inlineComment*
-    | functionDefinition inlineComment*
-    ;
 
 // TOKENS / LEXER RULES
 // Keywords

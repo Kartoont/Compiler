@@ -377,10 +377,17 @@ class ArgumentNode(TreeNode):
         self.expression = self.append_child(expression)
 
 
-class FunctionCallNode:
-    def __init__(self, function_name, arguments):
-        self.function_name = function_name
-        self.arguments = arguments
+class FunctionCallNode(TreeNode):
+    def __init__(self, function_name: IdentifierNode, arguments: List[TreeNode]):
+        super().__init__()
+        # Voeg de functienaam toe als child
+        self.function_name = self.append_child(function_name)
+        self.arguments = []
+        # Voeg elk argument toe als child
+        for arg in arguments:
+            self.arguments.append(self.append_child(arg))
+        # Stel de value in, wat gebruikt kan worden bij het renderen
+        self.value = "FunctionCall"
 
     def __repr__(self):
         return f"FunctionCallNode({self.function_name}, {self.arguments})"
@@ -575,4 +582,45 @@ class MacroNode(TreeNode):
         super().__init__()
         self.value = name
 
+class VoidNode(TreeNode):
+    def __init__(self):
+        super().__init__()
+        self.value = "void"
 
+class FunctionDeclarationNode(TreeNode):
+    def __init__(self, return_type: TypeNode, function_ID_node: IdentifierNode, args: List[TreeNode]):
+        super().__init__()
+        self.return_type = self.append_child(return_type)
+        self.value = 'FunctionDeclaration'
+        self.function_name = self.append_child(function_ID_node)
+        self.args = []
+        for arg in args:
+            self.args.append(self.append_child(arg))
+
+class FunctionDefinitionNode(TreeNode):
+    """
+    Voorbeeld-implementatie van een functiedefinitie:
+    """
+
+    def __init__(self, return_type: TreeNode, function_name: TreeNode,
+                 parameters: List[TreeNode], body: TreeNode):
+        super().__init__()
+        self.value = "FunctionDefinition"
+        self.return_type = self.append_child(return_type)
+        self.function_name = self.append_child(function_name)
+        self.parameters = []
+        for p in parameters:
+            self.parameters.append(self.append_child(p))
+        self.body = self.append_child(body)
+
+class FunctionCallNode(TreeNode):
+    def __init__(self, function_name: IdentifierNode, arguments: List[TreeNode]):
+        super().__init__()
+        # Voeg de functienaam toe als child
+        self.function_name = self.append_child(function_name)
+        self.arguments = []
+        # Voeg elk argument toe als child
+        for arg in arguments:
+            self.arguments.append(self.append_child(arg))
+        # Stel de value in, wat gebruikt kan worden bij het renderen
+        self.value = "FunctionCall"
