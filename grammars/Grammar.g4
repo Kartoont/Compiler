@@ -3,7 +3,9 @@ grammar Grammar;
 start
     : inlineComment* includeGuard* includes* inlineComment* define* inlineComment?
       (enumDeclaration | functionDeclaration | functionDefinition)*
+      inlineComment *
       mainFunction
+      inlineComment *
       (functionDeclaration | functionDefinition)*
       inlineComment? EOF
     ;
