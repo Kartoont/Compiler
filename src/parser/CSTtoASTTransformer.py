@@ -74,6 +74,8 @@ class CSTtoASTTransformer(GrammarVisitor):
         self.defines = {}
         self.define_nodes = set()
 
+        self.function_nodes = []
+
         # Let op: ranks voor char/int/float. Pointers must be handled separately.
         self.type_ranks = {
             'char': 0,
@@ -101,6 +103,8 @@ class CSTtoASTTransformer(GrammarVisitor):
         for enum_node in self.enum_nodes:
             ast.append_child(enum_node)
 
+        for function_node in self.function_nodes:
+            ast.append_child(function_node)
 
         for child in result:
             ast.append_child(child)
@@ -138,6 +142,19 @@ class CSTtoASTTransformer(GrammarVisitor):
                 enum_node = self.visitEnumDeclaration(enum_ctx)
                 self.enum_nodes.append(enum_node)
 
+        for function_ctx in ctx.getChildren():
+            if isinstance(function_ctx, GrammarParser.FunctionDeclarationContext):
+                function_node = self.visitFunctionDeclaration(function_ctx)
+                self.function_nodes.append(function_node)
+
+            if isinstance(function_ctx, GrammarParser.FunctionDefinitionContext):
+                function_node = self.visitFunctionDefinition(function_ctx)
+                self.function_nodes.append(function_node)
+
+
+
+
+
         self.current_function = "main"
         self.symbol_tables[self.current_function] = SymbolTable(self.current_function)
 
@@ -159,6 +176,12 @@ class CSTtoASTTransformer(GrammarVisitor):
 
     def visitRet(self, ctx: GrammarParser.RetContext):
         return ReturnNode(self.visit(ctx.expr()))
+
+    def visitReturnType(self, ctx:GrammarParser.ReturnTypeContext):
+        if ctx.getChild(0).getText() == 'void':
+            return TypeNode('void')
+        else:
+            return self.visit(ctx.getChild(0))
 
     #-------------------------------------------------
     #Includes
@@ -1931,3 +1954,172 @@ class CSTtoASTTransformer(GrammarVisitor):
 
     def visitContinue(self, ctx: GrammarParser.ContinueContext):
         return ContinueNode()
+
+    def visitFunctionDeclaration(self, ctx: GrammarParser.FunctionDeclarationContext):
+        """
+        Behandelt een functiedeclaratie, bv.:
+            int foo(int a, float b);
+            void bar();
+        """
+        line = ctx.start.line
+        pos = ctx.start.column
+
+        # Haal het returntype als een TypeNode op
+        return_type_node = self.visit(ctx.returnType())
+
+        # Haal de functienaam op als IdentifierNode
+        function_name_node = IdentifierNode(ctx.ID().getText())
+
+        # Haal de eventuele parameterlijst op (kan leeg zijn)
+        args = []
+        if ctx.functionArgumentList() is not None:
+            args = self.visitFunctionArgumentList(ctx.functionArgumentList())
+
+        # Maak de FunctionDeclarationNode aan
+        func_decl_node = FunctionDeclarationNode(return_type_node, function_name_node, args)
+
+        # (Optioneel) registreer deze functie in je symbol table als je dat wilt
+        # als je een aparte 'define_function' hebt:
+        # st = self.symbol_tables.get(self.current_function, None)
+        # if st:
+        #     st.define_function(function_name_node.value, func_decl_node)
+
+        return func_decl_node
+
+    def visitFunctionArgumentList(self, ctx: GrammarParser.FunctionArgumentListContext):
+        """
+        Verwerkt alle parameters in een functionArgumentList,
+        bv:   (const)? int x [][...], float y  ...
+        en geeft een lijst van bijv. DeclarationNodes terug.
+        """
+        parameters = []
+        if not ctx:
+            return parameters
+
+        # De grammar definieert dat er meerdere parameters kunnen staan, gescheiden door komma's.
+        # We kunnen ze dus splitsen door te kijken naar subregels of kinderen.
+        # Hier gebruiken we vaak ctx.getChildren() en filteren we komma’s weg.
+        child_list = [c for c in ctx.getChildren() if c.getText() != ',']
+
+        i = 0
+        while i < len(child_list):
+            maybe_const = None
+            # Check of er 'const' staat
+            if child_list[i].getText() == 'const':
+                maybe_const = 'const'
+                i += 1
+
+            # Vervolgens het type (int, float, char, etc. eventueel met *)
+            type_node = self.visit(child_list[i])  # Dit zou moeten resulteren in een TypeNode
+            i += 1
+
+            # Dan de naam van de parameter
+            param_name = child_list[i].getText()
+            param_id_node = IdentifierNode(param_name)
+            i += 1
+
+            # Check of er array-dimensies zijn: '[' expr? ']' mogelijk herhaald.
+            # Zolang het volgende token '[' is, parsen we die.
+            while i < len(child_list) and child_list[i].getText() == '[':
+                i += 1  # sla '[' over
+                # check expr of ']'?
+                if child_list[i].getText() != ']':
+                    # Het is een expr
+                    dim_expr = self.visit(child_list[i])
+                    i += 1
+                    # Sluitende ']'
+                    if child_list[i].getText() == ']':
+                        i += 1
+                    # Voeg deze dimensie toe aan de type-beschrijving
+                    # bijv. type_node.value += f"[{dim_expr.value}]"
+                    # Of maak er later in je AST-structuur iets voor
+                    type_node.value += f"[{dim_expr.value}]"
+                else:
+                    # Direct ']' => ongespecificeerde arraydim
+                    i += 1
+                    type_node.value += "[]"
+
+            # Bouw een DeclarationNode om de parameter in de AST te representeren
+            param_decl_node = DeclarationNode(type_node, param_id_node)
+
+            # Als 'const' van toepassing is, voeg dat toe aan de type-string
+            if maybe_const:
+                param_decl_node.type.value = "const " + param_decl_node.type.value
+
+            parameters.append(param_decl_node)
+
+        return parameters
+
+    def visitFunctionDefinition(self, ctx: GrammarParser.FunctionDefinitionContext):
+        """
+        Behandelt een functiedefinitie, bv.:
+            int foo(int a, float b) {
+                // body
+            }
+        """
+        line = ctx.start.line
+        pos = ctx.start.column
+
+        # Haal het returntype op als TypeNode
+        return_type_node = self.visit(ctx.returnType())
+
+        # Haal de functienaam op (bv. 'foo') en maak er een IdentifierNode van
+        function_name = ctx.ID().getText()
+        function_name_node = IdentifierNode(function_name)
+
+        # Haal de parameterlijst op (kan leeg zijn)
+        args = []
+        if ctx.functionArgumentList() is not None:
+            args = self.visitFunctionArgumentList(ctx.functionArgumentList())
+
+        # Maak of update de symbol table voor deze functie
+        self.symbol_tables[function_name] = SymbolTable(function_name)
+        self.symbol_tables[function_name].parent = None  # Als je geen parent wilt
+
+        # Sla de oude current_function op en zet nu de current_function naar deze functie
+        old_function = self.current_function
+        self.current_function = function_name
+
+        # Declareer de parameters in de symbol table
+        for param_decl_node in args:
+            p_name = param_decl_node.identifier.value
+            p_type = param_decl_node.type.value
+            self.symbol_tables[function_name].define_symbol(p_name, p_type, line, pos)
+
+        # Verwerk de body (block)
+        body_node = self.visit(ctx.block())
+
+        # Zet current_function terug
+        self.current_function = old_function
+
+        # Maak een FunctionDefinitionNode aan
+        func_def_node = FunctionDefinitionNode(return_type_node, function_name_node, args, body_node)
+
+        # (Optioneel) registreren van de functie in een globale lijst of symbol table:
+        # self.function_nodes.append(func_def_node)
+
+        return func_def_node
+
+    def visitCustomFunction(self, ctx:GrammarParser.CustomFunctionContext):
+        """
+        Behandelt een custom function call, bv.:
+            myFunction(arg1, arg2, ...)
+        """
+        # Haal de functienaam op en maak er een IdentifierNode van
+        function_name = ctx.ID().getText()
+        function_name_node = IdentifierNode(function_name)
+
+        # Verwerk alle argumenten (de grammar definieert 'argumentList*', dus we verwerken alle argumentList-contexten en voegen ze samen)
+        args = []
+        for arg_list_ctx in ctx.argumentList():
+            # visitArgumentList geeft een lijst van argumenten terug
+            args.extend(self.visitArgumentList(arg_list_ctx))
+
+        # Maak een FunctionCallNode (of CustomFunctionCallNode als je deze apart wilt maken)
+        # Hier gebruiken we de reeds gedefinieerde FunctionCallNode
+        return FunctionCallNode(function_name_node, args)
+
+
+
+
+

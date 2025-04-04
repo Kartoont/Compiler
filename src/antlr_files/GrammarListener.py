@@ -98,6 +98,15 @@ class GrammarListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by GrammarParser#CustomFunction.
+    def enterCustomFunction(self, ctx:GrammarParser.CustomFunctionContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#CustomFunction.
+    def exitCustomFunction(self, ctx:GrammarParser.CustomFunctionContext):
+        pass
+
+
     # Enter a parse tree produced by GrammarParser#conditionalStatement.
     def enterConditionalStatement(self, ctx:GrammarParser.ConditionalStatementContext):
         pass
