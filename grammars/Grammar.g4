@@ -3,7 +3,9 @@ grammar Grammar;
 start
     : inlineComment* includeGuard* includes* inlineComment* define* inlineComment?
       (enumDeclaration | functionDeclaration | functionDefinition)*
+      inlineComment *
       mainFunction
+      inlineComment *
       (functionDeclaration | functionDefinition)*
       inlineComment? EOF
     ;
@@ -50,11 +52,11 @@ returnType
     ;
 
 functionDeclaration
-    : returnType ID '(' functionArgumentList? ')' ';'
+    : returnType ID '(' functionArgumentList ')' ';'
     ;
 
 functionDefinition
-    : returnType ID '(' functionArgumentList? ')' block
+    : returnType ID '(' functionArgumentList ')' block
     ;
 
 functionArgumentList
