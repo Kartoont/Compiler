@@ -43,11 +43,11 @@ returnType
     ;
 
 functionDeclaration
-    : returnType ID '(' functionArgumentList? ')' ';'
+    : returnType ID '(' functionArgumentList ')' ';'
     ;
 
 functionDefinition
-    : returnType ID '(' functionArgumentList? ')' block
+    : returnType ID '(' functionArgumentList ')' block
     ;
 
 functionArgumentList

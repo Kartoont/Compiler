@@ -302,7 +302,6 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         # Add the update at the end of the block
 
-
         while_node.isForLoop = True
         while_node.increment = update
 
@@ -1377,13 +1376,23 @@ class CSTtoASTTransformer(GrammarVisitor):
                 raise Exception("Assignment to constant variable")
 
     def get_symbol_type_for_id(self, var_name):
-        if self.current_function in self.symbol_tables:
-            st = self.symbol_tables[self.current_function]
-            if var_name in st.symbols:
-                t = st.symbols[var_name]
+        # if self.current_function in self.symbol_tables:
+        #     st = self.symbol_tables[self.current_function]
+        #     if var_name in st.symbols:
+        #         t = st.symbols[var_name]
+        #         # if t.startswith("const "):
+        #         #     t = t.replace("const ", "")
+        #         return t
+
+        # Look for var_name in current scope, else go up
+        current_st = self.symbol_tables.get(self.current_function)
+        while current_st is not None:
+            if var_name in current_st.symbols:
+                t = current_st.symbols[var_name]
                 # if t.startswith("const "):
                 #     t = t.replace("const ", "")
                 return t
+            current_st = getattr(current_st, 'parent', None)
         return None
 
     def split_base_and_pointerlevel(self, type_str):
