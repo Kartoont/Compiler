@@ -326,10 +326,10 @@ class CSTtoASTTransformer(GrammarVisitor):
         macro_name = ctx.ID().getText()
         macro_node = MacroNode(macro_name)
 
-        if ctx.const():
-            value_node = self.visit(ctx.const())
+        if ctx.literal():
+            value_node = self.visit(ctx.literal())
             value = value_node.value
-        else:
+        elif ctx.expr():
             self.folding = True
             value_node = self.visit(ctx.expr())
             self.folding = False

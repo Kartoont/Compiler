@@ -14,7 +14,7 @@ includeGuard
     ;
 
 define
-    : DEFINE ID (const | expr)
+    : DEFINE ID (literal | expr | type)
     ;
 
 mainFunction
