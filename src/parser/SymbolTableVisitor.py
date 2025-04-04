@@ -22,47 +22,53 @@ class SymbolTableVisitor:
             f.write("digraph SymbolTable {\n")
             f.write('node [shape=record];\n')
 
-            # Create the symbol table root node
-            f.write('symboltable [label="Symbol Table", style=filled, fillcolor=lightgray];\n')
+            f.write(f'global_scope [label="Global", style=filled, fillcolor=lightgray];\n')
 
-            # Process the symbol table based on its structure
-            self._process_symbol_table(self.symbol_tables.get('main'), "symboltable", f)
+            # Process each symbol table based on its hierarchy
+            for symbol_table_name, symbol_table in self.symbol_tables.items():
+                if symbol_table.parent is None:
+                    # This is a top-level symbol table, connect it to the global scope
+                    table_id = f"table_{symbol_table_name}"
+                    f.write(f'{table_id} [label="{symbol_table_name}", style=filled, fillcolor=lightblue];\n')
+                    f.write(f'global_scope -> {table_id};\n')
+
+                    # Process the symbols in this table
+                    for name, info in symbol_table.symbols.items():
+                        self._add_symbol_node(name, info, table_id, f)
+
+                    # Process child scopes if they exist
+                    if hasattr(symbol_table, 'children'):
+                        for i, child_scope in enumerate(symbol_table.children):
+                            child_id = f"scope{self.nodeCounter}"
+                            self.nodeCounter += 1
+
+                            f.write(
+                                f'{child_id} [label="{child_scope.function_name}", style=filled, fillcolor=lightblue];\n')
+                            f.write(f'{table_id} -> {child_id};\n')
+
+                            # Process the child scope recursively
+                            self._process_child_scope(child_scope, child_id, f)
 
             f.write("}\n")
 
-    def _process_symbol_table(self, scope, parent_id, f):
-        """Process a scope in the symbol table"""
-        f.write(f'{parent_id} [label="{scope.function_name}", style=filled, fillcolor=lightblue];\n')
-
-        # Find the symbols collection
-        symbols = None
-        if hasattr(scope, 'symbols'):
-            symbols = scope.symbols
-        elif hasattr(scope, 'table'):
-            symbols = scope.table
-        elif isinstance(scope, dict):
-            symbols = scope
-
-        # Process symbols if found
-        if symbols:
-            try:
-                for name, info in symbols.items():
-                    self._add_symbol_node(name, info, parent_id, f)
-            except (TypeError, AttributeError) as e:
-                f.write(f'error_{self.nodeCounter} [label="Error: {e}", color=red];\n')
-                f.write(f'{parent_id} -> error_{self.nodeCounter};\n')
-                self.nodeCounter += 1
+    def _process_child_scope(self, scope, parent_id, f):
+        """Process a child scope and its symbols recursively"""
+        # Process symbols in this scope
+        if hasattr(scope, 'symbols') and scope.symbols:
+            for name, info in scope.symbols.items():
+                self._add_symbol_node(name, info, parent_id, f)
 
         # Process nested scopes if they exist
         if hasattr(scope, 'children'):
             for i, child_scope in enumerate(scope.children):
-                scope_id = f"scope{self.nodeCounter}"
+                child_id = f"scope{self.nodeCounter}"
                 self.nodeCounter += 1
 
-                f.write(f'{scope_id} [label="Scope {i}", style=filled, fillcolor=lightblue];\n')
-                f.write(f'{parent_id} -> {scope_id};\n')
+                f.write(f'{child_id} [label="{child_scope.function_name}", style=filled, fillcolor=lightblue];\n')
+                f.write(f'{parent_id} -> {child_id};\n')
 
-                self._process_symbol_table(child_scope, scope_id, f)
+                # Recursive call for each child
+                self._process_child_scope(child_scope, child_id, f)
 
     def _add_symbol_node(self, name, info, parent_id, f):
         """Add a node for a single symbol"""
