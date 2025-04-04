@@ -159,8 +159,6 @@ class CSTtoASTTransformer(GrammarVisitor):
                 function_node = self.visitFunctionDefinition(function_ctx)
                 self.function_nodes.append(function_node)
 
-
-
             elif isinstance(global_ctx_child, GrammarParser.StructDeclarationContext):
                 struct_node = self.visitStructDeclaration(global_ctx_child)
                 self.structs[struct_node.name] = struct_node
