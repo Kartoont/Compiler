@@ -150,10 +150,6 @@ class CSTtoASTTransformer(GrammarVisitor):
             if isinstance(function_ctx, GrammarParser.FunctionDefinitionContext):
                 function_node = self.visitFunctionDefinition(function_ctx)
                 self.function_nodes.append(function_node)
-
-
-
-
         self.current_function = "main"
         self.symbol_tables[self.current_function] = SymbolTable(self.current_function)
 
