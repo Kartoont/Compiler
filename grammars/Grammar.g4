@@ -1,8 +1,13 @@
 grammar Grammar;
 
 start
-    : inlineComment* includeGuard* includes* inlineComment* define* inlineComment? enumDeclaration? mainFunction? inlineComment? EOF
+    : inlineComment* includeGuard* includes* inlineComment* define* inlineComment?
+      (enumDeclaration | functionDeclaration | functionDefinition)*
+      mainFunction
+      (functionDeclaration | functionDefinition)*
+      inlineComment? EOF
     ;
+
 
 includes
     : INCLUDE '<' 'stdio.h' '>'
@@ -27,6 +32,7 @@ statement
     | declaration ';' inlineComment?
     | assignment ';' inlineComment?
     | functionCall ';' inlineComment?
+    | customFunctionCall ';' inlineComment?
     | conditionalStatement inlineComment?
     | standaloneComment
     | block
@@ -34,6 +40,7 @@ statement
     | enumDeclaration inlineComment?
     | switch inlineComment?
     ;
+
 
 returnType
     : 'int'
@@ -51,7 +58,11 @@ functionDefinition
     ;
 
 functionArgumentList
-    : (type ID ('[' expr ']')* (',' type ID ('[' expr ']')*)*)?
+    : ((const)? type ID ('[' expr ']')* (',' (const)? type ID ('[' expr ']')*)*)?
+    ;
+
+customFunctionCall
+    : ID '(' argumentList* ')'               # CustomFunction
     ;
 
 conditionalStatement
