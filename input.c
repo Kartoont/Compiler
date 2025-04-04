@@ -1,14 +1,14 @@
 #include <stdio.h>
-// Definition of the function
-void myFunction() {
-     int a = 5;
-     printf("Hello, I am myFunction!\n");
-}
+
+void myFunction();
 
 int main() {
     myFunction();
-    int a = 5;
     return 0;
 }
 
-
+// Definition of the function
+void myFunction() {
+     int a = 5;
+     printf("a = %d\n", a);
+}

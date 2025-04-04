@@ -11,16 +11,14 @@ define dso_local i32 @"main"() noinline nounwind optnone uwtable
 entry:
   %".2" = alloca i32, align 4
   store i32 5, i32* %".2", align 4
-  %".4" = bitcast [25 x i8]* @"printf_fmt_0" to i8*
-  %".5" = call i32 (i8*, ...) @"printf"(i8* %".4")
+  %".4" = bitcast [8 x i8]* @"printf_fmt_0" to i8*
+  %".5" = load i32, i32* %".2"
+  %".6" = call i32 (i8*, ...) @"printf"(i8* %".4", i32 %".5")
   ; myFunction();
-  ; inta=5;
-  %".8" = alloca i32, align 4
-  store i32 5, i32* %".8", align 4
   ret i32 0
 }
 
-@"printf_fmt_0" = global [25 x i8] c"Hello, I am myFunction!\0a\00"
+@"printf_fmt_0" = global [8 x i8] c"a = %d\0a\00"
 !llvm.module.flags = !{ !0, !1, !2, !3, !4 }
 !llvm.ident = !{ !5 }
 !0 = !{ i32 1, !"wchar_size", i32 4 }
