@@ -1,5 +1,6 @@
 import os
 
+
 class SymbolTableVisitor:
     def __init__(self, symbol_tables):
         self.nodeCounter = 0
@@ -7,101 +8,108 @@ class SymbolTableVisitor:
 
     def SymbolTableToDot(self, filename):
         """
-        Convert a set of symbol tables into a single DOT file,
-        drawing arrows from parent tables (or global_scope) to each table,
-        and from each table to its symbols.
+        Convert a symbol table to a DOT visualization.
+
+        Args:
+            filename: Output filename for the DOT file
         """
+        # Create the output directory if it doesn't exist
         os.makedirs("output_files/dot_files", exist_ok=True)
-        fout = f"output_files/dot_files/{filename}"
 
-        # 1) Precompute één ID per tabel
-        table_ids = {
-            name: f"table_{name}"
-            for name in self.symbol_tables
-        }
+        file_path = f"output_files/dot_files/{filename}"
 
-        with open(fout, 'w') as f:
+        with open(file_path, 'w') as f:
             f.write("digraph SymbolTable {\n")
-            f.write("  node [shape=record];\n")
+            f.write('node [shape=record];\n')
 
-            # 2) Maak alle tabel‐nodes
-            for name in table_ids:
-                f.write(f'  {table_ids[name]} [label="{name}", style=filled, fillcolor=lightblue];\n')
-            f.write("\n")
+            f.write(f'global_scope [label="Global", style=filled, fillcolor=lightgray];\n')
 
-            # 3) Teken parent‐child relaties
-            for name, table in self.symbol_tables.items():
-                src = table_ids[name]
-                if getattr(table, "parent", None) is None:
-                    # geen parent → verbind met globale symbol tabel node
-                    global_id = table_ids.get("global")
-                    # if global_id:
-                    #     f.write(f'  {global_id} -> {src};\n')
-                else:
-                    # parent bestaat → verbind met parent‐tabel
-                    parent_name = table.parent.function_name \
-                                  if hasattr(table.parent, "function_name") \
-                                  else table.parent
-                    dst = table_ids.get(parent_name)
-                    if dst:
-                        f.write(f'  {dst} -> {src};\n')
-            f.write("\n")
+            # Process each symbol table based on its hierarchy
+            for symbol_table_name, symbol_table in self.symbol_tables.items():
+                if symbol_table.parent is None:
+                    # This is a top-level symbol table, connect it to the global scope
+                    table_id = f"table_{symbol_table_name}"
+                    f.write(f'{table_id} [label="{symbol_table_name}", style=filled, fillcolor=lightblue];\n')
+                    f.write(f'global_scope -> {table_id};\n')
 
-            # 4) Voeg per tabel alle symbolen toe
-            for name, table in self.symbol_tables.items():
-                parent_id = table_ids[name]
-                for sym_name, sym_info in table.symbols.items():
-                    self._add_symbol_node(sym_name, sym_info, parent_id, f)
+                    # Process the symbols in this table
+                    for name, info in symbol_table.symbols.items():
+                        self._add_symbol_node(name, info, table_id, f)
+
+                    # Process child scopes if they exist
+                    if hasattr(symbol_table, 'children'):
+                        for i, child_scope in enumerate(symbol_table.children):
+                            child_id = f"scope{self.nodeCounter}"
+                            self.nodeCounter += 1
+
+                            f.write(
+                                f'{child_id} [label="{child_scope.function_name}", style=filled, fillcolor=lightblue];\n')
+                            f.write(f'{table_id} -> {child_id};\n')
+
+                            # Process the child scope recursively
+                            self._process_child_scope(child_scope, child_id, f)
 
             f.write("}\n")
 
+    def _process_child_scope(self, scope, parent_id, f):
+        """Process a child scope and its symbols recursively"""
+        # Process symbols in this scope
+        if hasattr(scope, 'symbols') and scope.symbols:
+            for name, info in scope.symbols.items():
+                self._add_symbol_node(name, info, parent_id, f)
+
+        # Process nested scopes if they exist
+        if hasattr(scope, 'children'):
+            for i, child_scope in enumerate(scope.children):
+                child_id = f"scope{self.nodeCounter}"
+                self.nodeCounter += 1
+
+                f.write(f'{child_id} [label="{child_scope.function_name}", style=filled, fillcolor=lightblue];\n')
+                f.write(f'{parent_id} -> {child_id};\n')
+
+                # Recursive call for each child
+                self._process_child_scope(child_scope, child_id, f)
+
     def _add_symbol_node(self, name, info, parent_id, f):
-        """Voeg één symbool‐node toe onder parent_id"""
-        nid = f"node{self.nodeCounter}"
+        """Add a node for a single symbol"""
+        node_id = f"node{self.nodeCounter}"
         self.nodeCounter += 1
 
-        parts = [name]
-        fill = "white"
+        # Extract symbol information
+        label_parts = [name]
 
-        # Functie detectie
-        if isinstance(info, dict) and "return_type" in info:
-            parts.append(f"Return: {info['return_type']}")
-            params = info.get("parameters", [])
-            if params:
-                pstr = ", ".join(f"{n}: {t}" for n, t in params)
-                parts.append(f"Params: {pstr}")
-            fill = "lightpink"
-        else:
-            # normaal symbool
-            # haal type uit dict of neem geheel info
-            if isinstance(info, dict):
-                typ = info.get("type", str(info))
-            else:
-                typ = info
-            parts.append(f"Type: {typ}")
+        # Get type information
+        symbol_type = info
+        label_parts.append(f"Type: {symbol_type}")
 
-            # const?
-            if isinstance(info, dict) and info.get("const", False):
-                parts.append("Const: True")
-                fill = "lightgreen"
+        # Check if constant
+        is_const = False
+        if 'const' in info:
+            label_parts.append("Const: True")
 
-            # andere velden in dict of object
-            if isinstance(info, dict):
-                for k, v in info.items():
-                    if k not in ("type", "const") and v is not None:
-                        parts.append(f"{k}: {v}")
-            elif hasattr(info, "__dict__"):
-                for k, v in vars(info).items():
-                    if k not in ("type", "const") and v is not None:
-                        parts.append(f"{k}: {v}")
+        # Add other attributes
+        if isinstance(info, dict):
+            for k, v in info.items():
+                if k not in ('name', 'type', 'const') and v is not None:
+                    label_parts.append(f"{k}: {v}")
+        elif hasattr(info, '__dict__'):
+            for k, v in vars(info).items():
+                if k not in ('name', 'type', 'const') and v is not None:
+                    label_parts.append(f"{k}: {v}")
 
-            # kleur op basis van type‐string
-            tstr = str(typ).lower()
-            if "*" in tstr:
-                fill = "lightyellow"
-            elif "array" in tstr:
-                fill = "lightblue"
+        # Join all parts with a separator
+        label = " | ".join(str(part) for part in label_parts)
 
-        label = " | ".join(parts)
-        f.write(f'  {nid} [label="{{{label}}}", style=filled, fillcolor={fill}];\n')
-        f.write(f'  {parent_id} -> {nid};\n')
+        # Choose a color based on the symbol type
+        fillcolor = "white"
+        if is_const:
+            fillcolor = "lightgreen"
+        elif '*' in str(symbol_type):  # Pointer type
+            fillcolor = "lightyellow"
+        elif 'function' in str(symbol_type).lower():
+            fillcolor = "lightpink"
+        elif 'array' in str(symbol_type).lower():
+            fillcolor = "lightblue"
+
+        f.write(f'{node_id} [label="{{{label}}}", style=filled, fillcolor={fillcolor}];\n')
+        f.write(f'{parent_id} -> {node_id};\n')
