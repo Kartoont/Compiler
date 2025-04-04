@@ -43,7 +43,6 @@ statement
     | switch inlineComment?
     ;
 
-
 returnType
     : 'int'
     | 'void'

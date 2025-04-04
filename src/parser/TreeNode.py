@@ -598,6 +598,23 @@ class FunctionDeclarationNode(TreeNode):
         for arg in args:
             self.args.append(self.append_child(arg))
 
+class FunctionDefinitionNode(TreeNode):
+    """
+    Voorbeeld-implementatie van een functiedefinitie:
+    """
+
+    def __init__(self, return_type: TreeNode, function_name: TreeNode,
+                 parameters: List[TreeNode], body: TreeNode):
+        super().__init__()
+        self.value = "FunctionDefinition"
+        self.return_type = self.append_child(return_type)
+        self.function_name = self.append_child(function_name)
+        self.parameters = []
+        for p in parameters:
+            self.parameters.append(self.append_child(p))
+        self.body = self.append_child(body)
+
+
 class StructNode(TreeNode):
     def __init__(self, name, fields):
         super().__init__()
