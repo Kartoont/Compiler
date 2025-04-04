@@ -89,7 +89,6 @@ block
     : '{' statement* (break ';' | continue ';' )? '}'
     ;
 
-
 ret : RETURN expr ';' inlineComment?;
 
 standaloneComment : SINGLE_LINE_COMMENT | BLOCK_COMMENT;
