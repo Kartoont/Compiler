@@ -231,6 +231,20 @@ class LLVMCodeGenerator:
         # Store in a dictionary for potential use in constant folding
         self.macros[macro_name] = expr_value
 
+    def visit_TypeNode(self, node):
+        """Visit type node"""
+        # Get the type name
+        type_name = node.value
+
+        # Check if it's a pointer type
+        if type_name.endswith('*'):
+            base_type_str = type_name[:-1].strip()
+            base_llvm_type = self._get_llvm_type(base_type_str)
+            return ir.PointerType(base_llvm_type)
+
+        # Otherwise, just return the base type
+        return self._get_llvm_type(type_name)
+
     def visit_ProgramNode(self, node):
         """Visit the root Program node"""
         # Define main function
@@ -259,6 +273,7 @@ class LLVMCodeGenerator:
             # Verwerk geen 'source_text' voor CommentNodes
             if hasattr(child, 'source_text') and not isinstance(child, CommentNode):
                 self.add_source_comment(child.source_text)
+
             self.visit(child)
 
         # Add return 0 if not already added
@@ -429,7 +444,10 @@ class LLVMCodeGenerator:
 
             # Get appropriate alignment based on type
             if isinstance(var_type, ir.IntType):
-                align = var_type.width // 8
+                if var_type.intrinsic_name == "i1":
+                    align = 1
+                else:
+                    align = var_type.width // 8
             elif isinstance(var_type, ir.PointerType):
                 align = 8  # Pointers are typically 8-byte aligned on x86_64
             else:
