@@ -1,5 +1,6 @@
 import src.parser.CSTtoASTTransformer
-from src.parser.TreeNode import ArrayNode, CastNode, TypeNode
+from src.parser.TreeNode import ArrayNode, CastNode, TypeNode, LiteralNode, IdentifierNode, AddSubNode, MulDivNode, \
+    BitwiseNode, UnaryNode, ParensNode, ShiftNode
 
 
 def decode_char_literal(c_str: str) -> str:
@@ -146,19 +147,22 @@ def process_string_literal(s):
     while i < len(s):
         if s[i] == '\\' and i + 1 < len(s):
             # Handle escape sequences
-            if s[i+1] == 'n':
+            if s[i + 1] == 'n':
                 result += '\n'  # Actual newline character
-            elif s[i+1] == 't':
+            elif s[i + 1] == 't':
                 result += '\t'  # Tab character
-            elif s[i+1] == '\\':
+            elif s[i + 1] == '\\':
                 result += '\\'  # Backslash character
-            elif s[i+1] == '"':
-                result += '"'   # Double quote character
+            elif s[i + 1] == '"':
+                result += '"'  # Double quote character
             else:
                 # Unrecognized escape sequence, keep as is
-                result += '\\' + s[i+1]
+                result += '\\' + s[i + 1]
             i += 2  # Skip both the backslash and the following character
         else:
             result += s[i]
             i += 1
     return result
+
+
+

@@ -327,16 +327,25 @@ class CSTtoASTTransformer(GrammarVisitor):
         macro_node = MacroNode(macro_name)
 
         if ctx.literal():
+            self.folding = True
             value_node = self.visit(ctx.literal())
             value = value_node.value
-        elif ctx.expr():
-            self.folding = True
-            value_node = self.visit(ctx.expr())
             self.folding = False
+        elif ctx.expr():
+            # Check there are only literals in the expression and not other expressions
+            value_node = self.visit(ctx.expr())
+
+            # Validate that the expression contains only literals or constants
+            if not self.contains_only_literals(value_node):
+                line = ctx.start.line
+                pos = ctx.start.column
+                print(f"[ Error ] line {line}, position {pos}: "
+                      f"expression '{ctx.getText()}' contains non-literal elements.")
+                raise Exception("Invalid #define expression: contains non-literal elements")
+
             if isinstance(value_node, LiteralNode):
                 value = value_node.value
             elif isinstance(value_node, ParensNode):
-                # Fold to the inner expression
                 value = value_node.value
             else:
                 raise Exception("Invalid value for #define. Need either parenthesized expression or literal. Have: " +
@@ -1143,6 +1152,10 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         # Check if assigning a non-address value to a pointer
         declared_type = dec_node.type.value
+        if not isinstance(declared_type, str):
+            print(f"[ Error ] line {line}, pos {pos}: invalid type '{declared_type}'")
+            raise Exception("Invalid type")
+
         if '*' in declared_type:  # If we're declaring a pointer
             # Check if right side is an array access (which produces a value, not an address)
             if isinstance(expr_node, ArrayAccessNode):
@@ -1269,7 +1282,9 @@ class CSTtoASTTransformer(GrammarVisitor):
             id_node = self.visitConst(id_or_const_ctx)
         else:
             # Might be ID
-            id_node = IdentifierNode(id_or_const_ctx.getText())
+
+            # id_node = IdentifierNode(id_or_const_ctx.getText())
+            id_node = self.visit(id_or_const_ctx)
 
         # Now handle repeated `[ expr? ]` for arrays
         # The grammar: declaration : (const)? type ID ('[' expr? ']')*
@@ -1302,7 +1317,13 @@ class CSTtoASTTransformer(GrammarVisitor):
         return DeclarationNode(type_node, id_node)
 
     def visitType(self, ctx: GrammarParser.TypeContext):
-        return TypeNode(ctx.getText())
+        val = ctx.getText()
+
+        # If in defines, replace
+        if val in self.defines:
+            val = self.defines[val]
+
+        return TypeNode(val)
 
     def visitConst(self, ctx: GrammarParser.ConstContext):
         return ConstNode(ctx.getText())
@@ -1939,3 +1960,26 @@ class CSTtoASTTransformer(GrammarVisitor):
 
     def visitContinue(self, ctx: GrammarParser.ContinueContext):
         return ContinueNode()
+
+
+    def contains_only_literals(self, expr_node):
+        """Check if expression contains only literals and operators (no variables)."""
+        if isinstance(expr_node, LiteralNode):
+            return True
+        elif isinstance(expr_node, IdentifierNode):
+            # Check if the identifier is a known constant
+            if self.current_function in self.symbol_tables:
+                if expr_node.value in self.symbol_tables[self.current_function].constants:
+                    return True
+            return False
+        elif isinstance(expr_node, (AddSubNode, MulDivNode, BitwiseNode, ShiftNode)):
+            # For binary operators, check both children
+            return (self.contains_only_literals(expr_node.leftChild) and
+                    self.contains_only_literals(expr_node.rightChild))
+        elif isinstance(expr_node, UnaryNode):
+            return self.contains_only_literals(expr_node.child)
+        elif isinstance(expr_node, ParensNode):
+            if expr_node.child_nodes:
+                return self.contains_only_literals(expr_node.child_nodes[0])
+            return True
+        return False

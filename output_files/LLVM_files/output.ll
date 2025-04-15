@@ -9,25 +9,26 @@ declare i32 @"scanf"(i8* %".1", ...)
 define dso_local i32 @"main"() noinline nounwind optnone uwtable
 {
 entry:
-  ; #define bool int
   ; #define false 0
   ; #define true 1
+  ; #define bool int
   ; boolval=false;
-  %".6" = alloca i1, align 1
-  %".7" = icmp ne i32 0, 0
-  store i1 %".7", i1* %".6", align 1
+  %".6" = alloca i32, align 4
+  store i32 0, i32* %".6", align 4
   ; boolsome_value=true;
-  %".10" = alloca i1, align 1
-  %".11" = icmp ne i32 1, 0
-  store i1 %".11", i1* %".10", align 1
+  %".9" = alloca i32, align 4
+  store i32 1, i32* %".9", align 4
+  ; intbool=5;
+  %".12" = alloca i32, align 4
+  store i32 5, i32* %".12", align 4
   ; printf(\"%d\n\",val);
-  %".14" = bitcast [4 x i8]* @"printf_fmt_0" to i8*
-  %".15" = load i1, i1* %".6"
-  %".16" = call i32 (i8*, ...) @"printf"(i8* %".14", i1 %".15")
+  %".15" = bitcast [4 x i8]* @"printf_fmt_0" to i8*
+  %".16" = load i32, i32* %".6"
+  %".17" = call i32 (i8*, ...) @"printf"(i8* %".15", i32 %".16")
   ; printf(\"%d\n\",some_value);
-  %".18" = bitcast [4 x i8]* @"printf_fmt_1" to i8*
-  %".19" = load i1, i1* %".10"
-  %".20" = call i32 (i8*, ...) @"printf"(i8* %".18", i1 %".19")
+  %".19" = bitcast [4 x i8]* @"printf_fmt_1" to i8*
+  %".20" = load i32, i32* %".9"
+  %".21" = call i32 (i8*, ...) @"printf"(i8* %".19", i32 %".20")
   ret i32 0
 }
 
