@@ -1,12 +1,16 @@
 #include <stdio.h>
 
-//#define pointer_to_int int*
-#define b 5
-#define a (2+3)
+#define bool 90
+#define true 1
+#define false 0
 
 int main(){
 
-    int a = 5;
+    bool val = false;
+    bool some_value = true;
+
+    printf("%d\n", val);
+    printf("%d\n", some_value);
 
     return 0;
 }

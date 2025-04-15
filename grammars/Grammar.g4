@@ -145,7 +145,7 @@ initElement
     ;
 
 type
-    : ('char' | 'int' | 'float') STAR*;
+    : ('char' | 'int' | 'float' | ID ) STAR*;
 
 const : 'const';
 

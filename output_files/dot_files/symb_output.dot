@@ -2,18 +2,8 @@ digraph SymbolTable {
 node [shape=record];
 symboltable [label="Symbol Table", style=filled, fillcolor=lightgray];
 symboltable [label="main", style=filled, fillcolor=lightblue];
-node0 [label="{x | Type: int}", style=filled, fillcolor=white];
+node0 [label="{val | Type: bool}", style=filled, fillcolor=white];
 symboltable -> node0;
-node1 [label="{y | Type: int}", style=filled, fillcolor=white];
+node1 [label="{some_value | Type: bool}", style=filled, fillcolor=white];
 symboltable -> node1;
-node2 [label="{ptr | Type: const int* | Const: True}", style=filled, fillcolor=lightyellow];
-symboltable -> node2;
-node3 [label="{is_x | Type: int}", style=filled, fillcolor=white];
-symboltable -> node3;
-node4 [label="{is_y | Type: int}", style=filled, fillcolor=white];
-symboltable -> node4;
-node5 [label="{ptr2 | Type: float*}", style=filled, fillcolor=lightyellow];
-symboltable -> node5;
-node6 [label="{num_skip_elements | Type: int}", style=filled, fillcolor=white];
-symboltable -> node6;
 }

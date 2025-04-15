@@ -341,10 +341,18 @@ class CSTtoASTTransformer(GrammarVisitor):
             else:
                 raise Exception("Invalid value for #define. Need either parenthesized expression or literal. Have: " +
                                 type(value_node).__name__)
+        elif ctx.type_():
+            # Check wheter the type is int, float or char
+            if ctx.type_().getText() not in ['int', 'float', 'char']:
+                raise Exception("Invalid #define type. Need either int, float or char. Got: " + ctx.type_().getText())
+            value_node = self.visit(ctx.type_())
+            value = value_node.value
+        else:
+            raise Exception("Invalid #define syntax. Need either parenthesized expression or literal.")
 
         # Need to be changed to support global scopes
         if not self.current_function:
-            target_function = "main"
+            target_function = "global"
         else:
             target_function = self.current_function
 
