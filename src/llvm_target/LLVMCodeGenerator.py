@@ -5,6 +5,7 @@ import llvmlite.binding as llvm
 import os
 import re
 
+
 from src.parser.CSTtoASTTransformer import parse_array_type
 from src.parser.TreeNode import IncludeNode, CommentNode, LiteralNode
 
@@ -530,7 +531,7 @@ class LLVMCodeGenerator:
         if isinstance(node.value, int):
             return ir.Constant(ir.IntType(32), node.value)
         elif isinstance(node.value, float):
-            return ir.Constant(ir.FloatType(), node.value)
+            return ir.Constant(ir.FloatType(), np.float32(node.value))
         elif isinstance(node.value, bool):
             return ir.Constant(ir.IntType(1), int(node.value))
         elif isinstance(node.value, str):
@@ -1401,11 +1402,6 @@ class LLVMCodeGenerator:
                 # Verwijder/of vervang speciale tekens zoals aanhalingstekens
                 escaped_line = line.replace('"', '\\"')
                 self.builder.comment(escaped_line)
-
-    def get_array_element_ptr(self, array_ptr, index_values):
-        zero = ir.Constant(ir.IntType(32), 0)
-        indices_for_gep = [zero] + index_values
-        return self.builder.gep(array_ptr, indices_for_gep)
 
     def visit_IfNode(self, node):
         """
