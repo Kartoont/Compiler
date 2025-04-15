@@ -278,15 +278,6 @@ class GrammarListener(ParseTreeListener):
         pass
 
 
-    # Enter a parse tree produced by GrammarParser#StructFieldAccess.
-    def enterStructFieldAccess(self, ctx:GrammarParser.StructFieldAccessContext):
-        pass
-
-    # Exit a parse tree produced by GrammarParser#StructFieldAccess.
-    def exitStructFieldAccess(self, ctx:GrammarParser.StructFieldAccessContext):
-        pass
-
-
     # Enter a parse tree produced by GrammarParser#MulDiv.
     def enterMulDiv(self, ctx:GrammarParser.MulDivContext):
         pass
@@ -338,15 +329,6 @@ class GrammarListener(ParseTreeListener):
 
     # Exit a parse tree produced by GrammarParser#DereferenceOf.
     def exitDereferenceOf(self, ctx:GrammarParser.DereferenceOfContext):
-        pass
-
-
-    # Enter a parse tree produced by GrammarParser#StructPointerAccess.
-    def enterStructPointerAccess(self, ctx:GrammarParser.StructPointerAccessContext):
-        pass
-
-    # Exit a parse tree produced by GrammarParser#StructPointerAccess.
-    def exitStructPointerAccess(self, ctx:GrammarParser.StructPointerAccessContext):
         pass
 
 
@@ -521,24 +503,6 @@ class GrammarListener(ParseTreeListener):
         pass
 
 
-    # Enter a parse tree produced by GrammarParser#StructFieldAssignment.
-    def enterStructFieldAssignment(self, ctx:GrammarParser.StructFieldAssignmentContext):
-        pass
-
-    # Exit a parse tree produced by GrammarParser#StructFieldAssignment.
-    def exitStructFieldAssignment(self, ctx:GrammarParser.StructFieldAssignmentContext):
-        pass
-
-
-    # Enter a parse tree produced by GrammarParser#StructPointerAssignment.
-    def enterStructPointerAssignment(self, ctx:GrammarParser.StructPointerAssignmentContext):
-        pass
-
-    # Exit a parse tree produced by GrammarParser#StructPointerAssignment.
-    def exitStructPointerAssignment(self, ctx:GrammarParser.StructPointerAssignmentContext):
-        pass
-
-
     # Enter a parse tree produced by GrammarParser#enumDeclaration.
     def enterEnumDeclaration(self, ctx:GrammarParser.EnumDeclarationContext):
         pass
@@ -617,51 +581,6 @@ class GrammarListener(ParseTreeListener):
 
     # Exit a parse tree produced by GrammarParser#continue.
     def exitContinue(self, ctx:GrammarParser.ContinueContext):
-        pass
-
-
-    # Enter a parse tree produced by GrammarParser#globalDeclarations.
-    def enterGlobalDeclarations(self, ctx:GrammarParser.GlobalDeclarationsContext):
-        pass
-
-    # Exit a parse tree produced by GrammarParser#globalDeclarations.
-    def exitGlobalDeclarations(self, ctx:GrammarParser.GlobalDeclarationsContext):
-        pass
-
-
-    # Enter a parse tree produced by GrammarParser#structDeclaration.
-    def enterStructDeclaration(self, ctx:GrammarParser.StructDeclarationContext):
-        pass
-
-    # Exit a parse tree produced by GrammarParser#structDeclaration.
-    def exitStructDeclaration(self, ctx:GrammarParser.StructDeclarationContext):
-        pass
-
-
-    # Enter a parse tree produced by GrammarParser#structMemberList.
-    def enterStructMemberList(self, ctx:GrammarParser.StructMemberListContext):
-        pass
-
-    # Exit a parse tree produced by GrammarParser#structMemberList.
-    def exitStructMemberList(self, ctx:GrammarParser.StructMemberListContext):
-        pass
-
-
-    # Enter a parse tree produced by GrammarParser#structMember.
-    def enterStructMember(self, ctx:GrammarParser.StructMemberContext):
-        pass
-
-    # Exit a parse tree produced by GrammarParser#structMember.
-    def exitStructMember(self, ctx:GrammarParser.StructMemberContext):
-        pass
-
-
-    # Enter a parse tree produced by GrammarParser#structMemberType.
-    def enterStructMemberType(self, ctx:GrammarParser.StructMemberTypeContext):
-        pass
-
-    # Exit a parse tree produced by GrammarParser#structMemberType.
-    def exitStructMemberType(self, ctx:GrammarParser.StructMemberTypeContext):
         pass
 
 
