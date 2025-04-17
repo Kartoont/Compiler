@@ -118,34 +118,32 @@ digraph G {
 "node54" -> "node56";
 "root" -> "node54";
 "node58" [label="printf"];
-"node59" [label="Global float value: %.2f
+"node59" [label="Global float value: %f
 "];
 "node58" -> "node59";
-"node60" [label="*"];
-"node61" [label="floatPtr"];
-"node60" -> "node61";
+"node60" [label="globalFloat"];
 "node58" -> "node60";
 "root" -> "node58";
-"node62" [label="printf"];
-"node63" [label="Global char value: %c
+"node61" [label="printf"];
+"node62" [label="Global char value: %c
 "];
-"node62" -> "node63";
-"node64" [label="*"];
-"node65" [label="charPtr"];
-"node64" -> "node65";
-"node62" -> "node64";
-"root" -> "node62";
-"node66" [label="printf"];
-"node67" [label="Global enum value: %d (BLUE)
+"node61" -> "node62";
+"node63" [label="*"];
+"node64" [label="charPtr"];
+"node63" -> "node64";
+"node61" -> "node63";
+"root" -> "node61";
+"node65" [label="printf"];
+"node66" [label="Global enum value: %d (BLUE)
 "];
-"node66" -> "node67";
-"node68" [label="*"];
-"node69" [label="colorPtr"];
-"node68" -> "node69";
-"node66" -> "node68";
-"root" -> "node66";
-"node70" [label="return"];
-"node71" [label="0"];
-"node70" -> "node71";
-"root" -> "node70";
+"node65" -> "node66";
+"node67" [label="*"];
+"node68" [label="colorPtr"];
+"node67" -> "node68";
+"node65" -> "node67";
+"root" -> "node65";
+"node69" [label="return"];
+"node70" [label="0"];
+"node69" -> "node70";
+"root" -> "node69";
 }

@@ -19,7 +19,7 @@ int main() {
     colorPtr = &globalColor;
 
     printf("Global int value: %d\n", *intPtr);
-    printf("Global float value: %.2f\n", *floatPtr);
+    printf("Global float value: %f\n", globalFloat);
     printf("Global char value: %c\n", *charPtr);
     printf("Global enum value: %d (BLUE)\n", *colorPtr);
 

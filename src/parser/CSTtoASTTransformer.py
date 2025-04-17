@@ -1,11 +1,10 @@
-from antlr4.tree.Tree import TerminalNode
-
 from src.antlr_files.GrammarParser import GrammarParser
 from src.antlr_files.GrammarVisitor import GrammarVisitor
 from src.parser.TransformHelperFunctions import *
 from src.parser.TreeNode import *
 from src.parser.AST import AST
 
+import regex as re
 
 class SymbolTable:
     def __init__(self, function_name):
@@ -187,6 +186,13 @@ class CSTtoASTTransformer(GrammarVisitor):
         # De eerste is de format-string
         format_string = arg_nodes[0]
         processed_format = process_string_literal(format_string.value)
+
+        # Find all format specifiers (e.g., %d, %f, %s, etc.)
+        specifiers = re.findall(r'%[dfscxXu]', processed_format)
+        if not specifiers:
+            raise Exception("Error: No or wrong format specifiers found in the format string.")
+
+
         format_string.value = processed_format
 
         # Als je wilt checken of die format_string eigenlijk wél een string is, kun je hier nog extra validaties doen.
