@@ -190,6 +190,7 @@ class CSTtoASTTransformer(GrammarVisitor):
         # Find all format specifiers (e.g., %d, %f, %s, etc.)
         specifiers = re.findall(r'%[dfscxXu]', processed_format)
         if not specifiers:
+            print(f"[ Error ] line {ctx.start.line}, position {ctx.start.column}: ")
             raise Exception("Error: No or wrong format specifiers found in the format string.")
 
 
