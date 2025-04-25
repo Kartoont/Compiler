@@ -1121,6 +1121,65 @@ class CSTtoASTTransformer(GrammarVisitor):
         return DereferenceAssignmentNode(star_node, right_expr)
 
     # ------------------------------------------------
+    # Compoundassignment
+    # ------------------------------------------------
+    def visitCompoundAssignment(self, ctx: GrammarParser.CompoundAssignmentContext):
+        line = ctx.start.line
+        pos = ctx.start.column
+
+        # Retrieve the identifier (variable being assigned to)
+        identifier_node = IdentifierNode(ctx.ID().getText())
+        identifier_type = self.infer_type(identifier_node)
+        self.check_identifier_defined(identifier_node, line, pos)
+        self.check_constness_identifier(identifier_node, line, pos)
+
+        # Collect array indices (if any)
+        array_indices = []
+        i = 1
+        while i < ctx.getChildCount():
+            if ctx.getChild(i).getText() == '[':
+                idx_expr = self.visit(ctx.getChild(i + 1))  # expr inside brackets
+                array_indices.append(idx_expr)
+                i += 3
+            else:
+                break
+
+        # The right expression (after '=')
+        right_expr = self.visit(ctx.getChild(i + 1))  # After '='
+        self.current_expr_node = right_expr  # Set current expression node for pointer checks
+
+        Cop = ctx.getChild(i).getText()
+        op = ctx.getChild(i).getText()[0]
+
+        if Cop == '+=':
+            right_expr = AddSubNode(op, identifier_node, right_expr)
+        elif Cop == '-=':
+            right_expr = AddSubNode(op, identifier_node, right_expr)
+        elif Cop == '*=':
+            right_expr = MulDivNode(op, identifier_node, right_expr)
+        elif Cop == '/=':
+            right_expr = MulDivNode(op, identifier_node, right_expr)
+        else:
+            raise Exception(f"Unsupported compound assignment operator: {Cop}")
+
+        if array_indices:
+            final_type = get_array_element_type(self.get_symbol_type_for_id(identifier_node.value), len(array_indices))
+            if final_type is None:
+                print(f"[ Error ] line {line}, position {pos}: invalid indexing for type.")
+                raise Exception("Indexing mismatch")
+
+            # Handle type casting if necessary
+            right_type = self.infer_type(right_expr)
+            right_expr = self.handle_type_cast(final_type, right_type, right_expr)
+
+            array_access_node = ArrayAccessNode(identifier_node, array_indices)
+            return SimpleAssignmentNode(array_access_node, right_expr)
+        else:
+            # For simple variable assignment, just return the transformed expression
+            return SimpleAssignmentNode(identifier_node, right_expr)
+
+
+    # ------------------------------------------------
     # Declaration & Definition
     # ------------------------------------------------
 

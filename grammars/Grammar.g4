@@ -150,9 +150,11 @@ type
 const : 'const';
 
 assignment
-    : ID ( '[' expr ']' )* '=' expr           # SimpleAssignment
-    | '*' ID '=' expr                         # DereferenceAssignment
+    : ID ('[' expr ']')* '=' expr                       # SimpleAssignment
+    | '*' ID '=' expr                                   # DereferenceAssignment
+    | ID ('[' expr ']')* ('+=' | '-=' | '*=' | '/=') expr  # CompoundAssignment
     ;
+
 
 enumDeclaration
     : 'enum' ID '{' enumList '}' ';' ;

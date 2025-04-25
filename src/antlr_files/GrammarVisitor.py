@@ -274,6 +274,11 @@ class GrammarVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by GrammarParser#CompoundAssignment.
+    def visitCompoundAssignment(self, ctx:GrammarParser.CompoundAssignmentContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by GrammarParser#enumDeclaration.
     def visitEnumDeclaration(self, ctx:GrammarParser.EnumDeclarationContext):
         return self.visitChildren(ctx)

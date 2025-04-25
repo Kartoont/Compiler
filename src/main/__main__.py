@@ -51,7 +51,7 @@ def main():
         # CST -> AST conversie
         transformer = CSTtoASTTransformer()
         #try:
-        ast = transformer.transform(tree)
+        ast = transformer.transform(tree, args.folding)
         #except Exception as e:
         #    print(f"Error during AST transformation: {e}")
         #    sys.exit(1)
