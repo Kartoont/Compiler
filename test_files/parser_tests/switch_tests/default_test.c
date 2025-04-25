@@ -1,4 +1,3 @@
-// test_default.c - Testing default case
 #include <stdio.h>
 
 int main() {

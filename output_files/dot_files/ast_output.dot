@@ -11,7 +11,7 @@ digraph G {
 "node5" [label="x"];
 "node3" -> "node5";
 "node2" -> "node3";
-"node6" [label="2"];
+"node6" [label="1"];
 "node2" -> "node6";
 "root" -> "node2";
 "node7" [label="Switch: if"];
@@ -26,26 +26,63 @@ digraph G {
 "node13" [label="x is 1
 "];
 "node12" -> "node13";
+"node14" [label="Comment: // Intentional fall-through", style="filled", fillcolor="lightblue"];
+"node12" -> "node14";
 "node11" -> "node12";
-"node14" [label="printf"];
-"node15" [label="x is 2
+"node15" [label="printf"];
+"node16" [label="x is 1 or 2
 "];
-"node14" -> "node15";
-"node11" -> "node14";
-"node16" [label="printf"];
-"node17" [label="x is 3
-"];
-"node16" -> "node17";
-"node11" -> "node16";
-"node18" [label="printf"];
-"node19" [label="x is not 1, 2, or 3
-"];
-"node18" -> "node19";
-"node11" -> "node18";
+"node15" -> "node16";
+"node11" -> "node15";
 "node7" -> "node11";
+"node17" [label="Else If"];
+"node18" [label="=="];
+"node19" [label="x"];
+"node18" -> "node19";
+"node20" [label="2"];
+"node18" -> "node20";
+"node17" -> "node18";
+"node21" [label="Then"];
+"node22" [label="printf"];
+"node23" [label="x is 1 or 2
+"];
+"node22" -> "node23";
+"node21" -> "node22";
+"node17" -> "node21";
+"node7" -> "node17";
+"node24" [label="Else If"];
+"node25" [label="=="];
+"node26" [label="x"];
+"node25" -> "node26";
+"node27" [label="3"];
+"node25" -> "node27";
+"node24" -> "node25";
+"node28" [label="Then"];
+"node29" [label="printf"];
+"node30" [label="x is 3 or 4
+"];
+"node29" -> "node30";
+"node28" -> "node29";
+"node24" -> "node28";
+"node7" -> "node24";
+"node31" [label="Else If"];
+"node32" [label="=="];
+"node33" [label="x"];
+"node32" -> "node33";
+"node34" [label="4"];
+"node32" -> "node34";
+"node31" -> "node32";
+"node35" [label="Then"];
+"node36" [label="printf"];
+"node37" [label="x is 3 or 4
+"];
+"node36" -> "node37";
+"node35" -> "node36";
+"node31" -> "node35";
+"node7" -> "node31";
 "root" -> "node7";
-"node20" [label="return"];
-"node21" [label="0"];
-"node20" -> "node21";
-"root" -> "node20";
+"node38" [label="return"];
+"node39" [label="0"];
+"node38" -> "node39";
+"root" -> "node38";
 }

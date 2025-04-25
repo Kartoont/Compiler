@@ -1,4 +1,3 @@
-// test_fallthrough.c - Testing fall-through behavior
 #include <stdio.h>
 
 int main() {

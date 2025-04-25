@@ -455,7 +455,7 @@ class IfNode(TreeNode):
         if else_block:
             self.append_child(else_block)
 
-    def add_elif_block(self,elif_node):
+    def add_elif_block(self, elif_node):
         self.elif_nodes.append(elif_node)
         self.append_child(elif_node)
 
@@ -466,6 +466,7 @@ class IfNode(TreeNode):
 
     def add_else_block(self, then_block):
         else_node = ElseNode(None, then_block)
+        self.else_block = else_node
         self.append_child(else_node)
 
     def transformed_from_switch(self):

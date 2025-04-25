@@ -1953,10 +1953,11 @@ class CSTtoASTTransformer(GrammarVisitor):
                 if_node = IfNode(condition, then_block, None)
                 if_node.transformed_from_switch()
             else:  # Subsequent cases
-                if_node.add_elif_block(condition, then_block, None)
+                elif_node = ElseIfNode(condition, then_block)
+                if_node.add_elif_block(elif_node)
 
             # Move to the next unprocessed case
-            i = current_idx + 1
+            i += 1
 
         return if_node
 
@@ -1975,6 +1976,9 @@ class CSTtoASTTransformer(GrammarVisitor):
             stmt = self.visit(stmt_ctx)
             statements.append(stmt)
 
+        if ctx.break_():
+            statements.append(BreakNode())
+
         return CaseLabelNode(case_expr, statements)
 
     def visitDefaultLabel(self, ctx: GrammarParser.DefaultLabelContext):
@@ -1982,6 +1986,8 @@ class CSTtoASTTransformer(GrammarVisitor):
         for stmt_ctx in ctx.statement():
             stmt = self.visit(stmt_ctx)
             statements.append(stmt)
+        if ctx.break_():
+            statements.append(BreakNode())
 
         return DefaultLabelNode(statements)
 

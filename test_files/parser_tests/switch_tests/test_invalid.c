@@ -1,4 +1,3 @@
-// test_invalid.c - Cases that should fail semantic analysis
 #include <stdio.h>
 
 int main() {
