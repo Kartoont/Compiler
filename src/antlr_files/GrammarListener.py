@@ -494,6 +494,15 @@ class GrammarListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by GrammarParser#CompoundAssignment.
+    def enterCompoundAssignment(self, ctx:GrammarParser.CompoundAssignmentContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#CompoundAssignment.
+    def exitCompoundAssignment(self, ctx:GrammarParser.CompoundAssignmentContext):
+        pass
+
+
     # Enter a parse tree produced by GrammarParser#enumDeclaration.
     def enterEnumDeclaration(self, ctx:GrammarParser.EnumDeclarationContext):
         pass
@@ -572,6 +581,15 @@ class GrammarListener(ParseTreeListener):
 
     # Exit a parse tree produced by GrammarParser#continue.
     def exitContinue(self, ctx:GrammarParser.ContinueContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#globalDeclarations.
+    def enterGlobalDeclarations(self, ctx:GrammarParser.GlobalDeclarationsContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#globalDeclarations.
+    def exitGlobalDeclarations(self, ctx:GrammarParser.GlobalDeclarationsContext):
         pass
 
 
