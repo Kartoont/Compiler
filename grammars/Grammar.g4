@@ -41,8 +41,6 @@ statement
     | loop
     | enumDeclaration inlineComment?
     | switch inlineComment?
-    | break ';' inlineComment?
-    | continue ';' inlineComment?
     ;
 
 
