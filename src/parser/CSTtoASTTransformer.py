@@ -216,6 +216,17 @@ class CSTtoASTTransformer(GrammarVisitor):
         processed_format = process_string_literal(format_string.value)
         format_string.value = processed_format
 
+        # Find format specifiers in the format string
+        format_specifiers = []
+        for i, char in enumerate(processed_format):
+            if char == '%':
+                if i + 1 < len(processed_format):
+                    next_char = processed_format[i + 1]
+                    if next_char in 'diouxXfFeEgGaAcspn%':
+                        format_specifiers.append(next_char)
+                        i += 1
+
+
         # Als je wilt checken of die format_string eigenlijk wél een string is, kun je hier nog extra validaties doen.
         # Voor nu nemen we aan dat de gebruiker "%d" of iets soortgelijks gebruikt.
 
@@ -233,6 +244,14 @@ class CSTtoASTTransformer(GrammarVisitor):
                     final_args.append(n)
             else:
                 # ArrayAccessNode, LiteralNode, etc.
+                # Find i'th format specifier
+                index = arg_nodes.index(n)
+                format_specifier = format_specifiers[index - 1] if index - 1 < len(format_specifiers) else None
+                if format_specifier and format_specifier == 's':
+                    if isinstance(n, LiteralNode) and not isinstance(n.value, str):
+                        # Convert to string if needed
+                        n.value = str(n.value)
+
                 final_args.append(n)
 
         return PrintfNode(format_string, final_args)

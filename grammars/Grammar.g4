@@ -12,16 +12,15 @@ start
 
 
 includes
-    : INCLUDE '<' 'stdio.h' '>'
-    | INCLUDE SOME_FILE_PATH
+    : INCLUDE ('<' 'stdio.h' '>' | SOME_FILE_PATH)
     ;
 
 includeGuard
-    : IFNDEF ID inlineComment* DEFINE ID inlineComment* (includes | define)* inlineComment* ENDIF
+    : IFNDEF ID inlineComment* DEFINE ID inlineComment* inlineComment* ENDIF
     ;
 
 define
-    : DEFINE ID (const | expr)
+    : DEFINE ID (const | expr | literal)
     ;
 
 mainFunction
@@ -241,7 +240,7 @@ STRING_LITERAL
     ;
 
 SOME_FILE_PATH
-    : WS '"' (~["\\] | '\\' .)* '"'
+    : '"' (~["\\] | '\\' .)* '"'
     ;
 
 SINGLE_LINE_COMMENT : '//' ~[\r\n]* ;

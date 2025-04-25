@@ -1,19 +1,20 @@
 #include <stdio.h>
 
-#define DEBUG 1
-#define MAX_SIZE 100
-#define VERSION "1.0"
-#define AUTHOR "Student"
-
 int main() {
-    printf("Program %s by %s\n", VERSION, AUTHOR);
+    int x = 2;
 
-    int array[MAX_SIZE];
-    printf("Array size: %d\n", MAX_SIZE);
-
-    if(DEBUG) {
-       printf("Debug mode enabled\n");
+    switch (x) {
+        case 1:
+            printf("x is 1\n");
+            break;
+        case 2:
+            printf("x is 2\n");
+            break;
+        case 3:
+            printf("x is 3\n");
+            break;
+        default:
+            printf("x is not 1, 2, or 3\n");
     }
-
     return 0;
 }

@@ -2,19 +2,6 @@ digraph SymbolTable {
 node [shape=record];
 symboltable [label="Symbol Table", style=filled, fillcolor=lightgray];
 symboltable [label="main", style=filled, fillcolor=lightblue];
-node0 [label="{i | Type: int}", style=filled, fillcolor=white];
+node0 [label="{x | Type: int}", style=filled, fillcolor=white];
 symboltable -> node0;
-node1 [label="{a | Type: int}", style=filled, fillcolor=white];
-symboltable -> node1;
-scope2 [label="Scope 0", style=filled, fillcolor=lightblue];
-symboltable -> scope2;
-scope2 [label="anonymous_block_6", style=filled, fillcolor=lightblue];
-node3 [label="{j | Type: int}", style=filled, fillcolor=white];
-scope2 -> node3;
-scope4 [label="Scope 0", style=filled, fillcolor=lightblue];
-scope2 -> scope4;
-scope4 [label="anonymous_block_8", style=filled, fillcolor=lightblue];
-scope5 [label="Scope 1", style=filled, fillcolor=lightblue];
-symboltable -> scope5;
-scope5 [label="anonymous_block_26", style=filled, fillcolor=lightblue];
 }
