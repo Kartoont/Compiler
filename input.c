@@ -1,34 +1,19 @@
 #include <stdio.h>
 
+#define DEBUG 1
+#define MAX_SIZE 100
+#define VERSION "1.0"
+#define AUTHOR "Student"
+
 int main() {
-    // Nested while loops
-    int i = 0;
-    while (i < 3) {
-        int j = 0;
-        while (j < 2) {
-            printf("Nested while: i=%d, j=%d\n", i, j);
-            j++;
-        }
-        i++;
-    }
+    printf("Program %s by %s\n", VERSION, AUTHOR);
 
-    // Nested for-do-while
-    for (int x = 0; x < 2; x++) {
-        int y = 0;
-        do {
-            printf("For-do-while: x=%d, y=%d\n", x, y);
-            y++;
-        } while (y < 2);
-    }
+    int array[MAX_SIZE];
+    printf("Array size: %d\n", MAX_SIZE);
 
-    // Nested do-while-for
-    int a = 0;
-    do {
-        for (int i = 0; i < 2; i++){
-            printf("Do-while-for: a=%d, i=%d\n", a, i);
-        }
-        a++;
-    } while (a < 2);
+    if(DEBUG) {
+       printf("Debug mode enabled\n");
+    }
 
     return 0;
 }
