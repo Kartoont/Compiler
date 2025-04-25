@@ -78,3 +78,8 @@
 ../test_files/parser_tests/define_tests/basic_expr_test.c
 ../test_files/parser_tests/define_tests/multiple_literals_test.c
 ../test_files/parser_tests/define_tests/multiple_different_type_test.c
+../test_files/parser_tests/CompoundAssignment_tests/compoundAss_test.c
+../test_files/parser_tests/CompoundAssignment_tests/compoundAss_test1.c
+../test_files/parser_tests/CompoundAssignment_tests/compoundAss_test2.c
+../test_files/parser_tests/CompoundAssignment_tests/compoundAss_test3.c
+../test_files/parser_tests/CompoundAssignment_tests/compoundAss_test4.c
