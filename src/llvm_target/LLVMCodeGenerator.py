@@ -531,7 +531,7 @@ class LLVMCodeGenerator:
         if isinstance(node.value, int):
             return ir.Constant(ir.IntType(32), node.value)
         elif isinstance(node.value, float):
-            return ir.Constant(ir.FloatType(), np.float32(node.value))
+            return ir.Constant(ir.FloatType(), node.value)
         elif isinstance(node.value, bool):
             return ir.Constant(ir.IntType(1), int(node.value))
         elif isinstance(node.value, str):
