@@ -1216,7 +1216,14 @@ class LLVMCodeGenerator:
 
                 # 1) Is het al pointer naar i8? -> meteen goed voor printf("%s")
                 if isinstance(pointee, ir.IntType) and pointee.width == 8:
-                    pass  # niets doen, pointer is correct
+                    # Chech if we need to dereference (for %c specifier) or pass the string (for %s)
+                    if '%s' in format_str:
+                        pass
+                    elif '%c' in format_str:
+                        arg_value = self.builder.load(arg_value)
+                    else:
+                        # Handle other types like %d, %f, etc.
+                        pass
 
                 # 2) Is het pointer naar [N x i8]? -> bitcast naar i8*
                 elif (isinstance(pointee, ir.ArrayType) and
@@ -1532,8 +1539,6 @@ class LLVMCodeGenerator:
         body_block = function.append_basic_block(self.get_next_name() + "_while_body")
         merge_block = function.append_basic_block(self.get_next_name() + "_while_end")
 
-
-
         # Branch from current block to condition
         if not current_block.is_terminated:
             self.builder.branch(condition_block)
@@ -1593,22 +1598,10 @@ class LLVMCodeGenerator:
 
         # Continue after the loop
         self.builder.position_at_end(merge_block)
-        if not self.builder.block.is_terminated:
-            func_return_type = self.builder.function.function_type.return_type
-            if isinstance(func_return_type, ir.IntType):
-                # Voorbeeld: return 0 als het een int-functie is
-                self.builder.ret(ir.Constant(func_return_type, 0))
-            elif isinstance(func_return_type, ir.VoidType):
-                self.builder.ret_void()
-            else:
-                # Indien gewenst nog meer type-afhandelingen
-                self.builder.ret_void()
 
         # Clean up targets
         self.break_targets.pop()
         self.continue_targets.pop()
-
-
 
         return None
 

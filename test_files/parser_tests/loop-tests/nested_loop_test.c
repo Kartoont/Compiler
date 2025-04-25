@@ -1,7 +1,6 @@
 #include <stdio.h>
 
 int main() {
-    // Nested while loops
     int i = 0;
     while (i < 3) {
         int j = 0;
@@ -12,7 +11,6 @@ int main() {
         i++;
     }
 
-    // Nested for-do-while
     for (int x = 0; x < 2; x++) {
         int y = 0;
         do {
@@ -21,7 +19,6 @@ int main() {
         } while (y < 2);
     }
 
-    // Nested do-while-for
     int a = 0;
     do {
         for (int i = 0; i < 2; i++){
