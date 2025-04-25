@@ -1,8 +1,8 @@
 grammar Grammar;
 
 start
-    : inlineComment* includeGuard* includes* inlineComment* define* inlineComment?
-      (enumDeclaration | functionDeclaration | functionDefinition)*
+    : inlineComment* includeGuard* includes* inlineComment* define* inlineComment*
+      globalDeclarations*
       inlineComment *
       mainFunction
       inlineComment *

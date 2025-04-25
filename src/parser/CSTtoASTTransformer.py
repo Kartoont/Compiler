@@ -7,6 +7,70 @@ from src.parser.TreeNode import *
 from src.parser.AST import AST
 
 
+def visitFunctionDefinition(self, ctx: GrammarParser.FunctionDefinitionContext):
+    """
+    Behandelt een functiedefinitie, bv.:
+        int foo(int a, float b) {
+            // body
+        }
+    """
+    line = ctx.start.line
+    pos = ctx.start.column
+
+    # Haal het returntype op als TypeNode
+    return_type_node = self.visit(ctx.returnType())
+
+    # Haal de functienaam op (bv. 'foo') en maak er een IdentifierNode van
+    function_name = ctx.ID().getText()
+    function_name_node = IdentifierNode(function_name)
+
+    # Haal de parameterlijst op (kan leeg zijn)
+    args = []
+    if ctx.functionArgumentList() is not None:
+        args = self.visitFunctionArgumentList(ctx.functionArgumentList())
+
+    # Maak of update de symbol table voor deze functie
+    self.symbol_tables[function_name] = SymbolTable(function_name)
+    self.symbol_tables[function_name].parent = None  # Als je geen parent wilt
+
+    # Sla de oude current_function op en zet nu de current_function naar deze functie
+    old_function = self.current_function
+    self.current_function = function_name
+
+    # Declareer de parameters in de symbol table
+    for param_decl_node in args:
+        p_name = param_decl_node.identifier.value
+        p_type = param_decl_node.type.value
+        self.symbol_tables[function_name].define_symbol(p_name, p_type, line, pos)
+
+    # Verwerk de body (block)
+
+    function_block = BlockNode(isDifferentScope=True)
+    old_function = self.current_function
+    self.current_function = function_name
+    # Voeg elke statement uit de parser-block toe aan onze BlockNode
+
+    for stmt_ctx in ctx.block().statement():
+        stmt_node = self.visit(stmt_ctx)
+        stmt_node.source_text = stmt_ctx.getText()
+        function_block.add_statement(stmt_node)
+        self.current_function = old_function
+        body_node = function_block
+
+    # Maak een FunctionDefinitionNode aan
+    func_def_node = FunctionDefinitionNode(return_type_node, function_name_node, args, body_node)
+
+    # Zet current_function terug
+    self.current_function = old_function
+
+    # Maak een FunctionDefinitionNode aan
+    func_def_node = FunctionDefinitionNode(return_type_node, function_name_node, args, body_node)
+
+    # (Optioneel) registreren van de functie in een globale lijst of symbol table:
+    # self.function_nodes.append(func_def_node)
+
+    return func_def_node
+
 class SymbolTable:
     def __init__(self, function_name):
         self.function_name = function_name
@@ -48,6 +112,11 @@ class SymbolTable:
             return self.parent.lookup_symbol(name)
 
         return None, None
+    def define_function(self, name, return_type):
+        if name in self.symbols:
+            print(f"[ Error ] function '{name}' already defined in the symbol table.")
+            raise Exception("Function redefinition error")
+        self.symbols[name] = return_type
 
     def define_function(self, name, args):
         if name in self.symbols:
@@ -178,8 +247,8 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         self.current_function = "main"
         self.symbol_tables[self.current_function] = SymbolTable(self.current_function)
+        # self.symbol_tables["main"].parent = self.symbol_tables["global"]
 
-        # Now visit the main function (after collecting the includes)
         return self.visit(ctx.mainFunction())
 
     def visitMainFunction(self, ctx: GrammarParser.MainFunctionContext):
@@ -2260,9 +2329,9 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         # (Optioneel) registreer deze functie in je symbol table als je dat wilt
         # als je een aparte 'define_function' hebt:
-        # st = self.symbol_tables.get(self.current_function, None)
-        # if st:
-        #     st.define_function(function_name_node.value, func_decl_node)
+        st = self.symbol_tables.get(self.current_function, None)
+        if st:
+            st.define_function(function_name_node.value, function_name_node.value)
 
         return func_decl_node
 
@@ -2367,10 +2436,18 @@ class CSTtoASTTransformer(GrammarVisitor):
             self.symbol_tables[function_name].define_symbol(p_name, p_type, line, pos)
 
         # Verwerk de body (block)
-        body_node = self.visit(ctx.block())
 
-        # Zet current_function terug
-        self.current_function = old_function
+        function_block = BlockNode(isDifferentScope=True)
+        old_function = self.current_function
+        self.current_function = function_name
+        # Voeg elke statement uit de parser-block toe aan onze BlockNode
+
+        for stmt_ctx in ctx.block().statement():
+            stmt_node = self.visit(stmt_ctx)
+            stmt_node.source_text = stmt_ctx.getText()
+            function_block.add_statement(stmt_node)
+            self.current_function = old_function
+            body_node = function_block
 
         # Maak een FunctionDefinitionNode aan
         func_def_node = FunctionDefinitionNode(return_type_node, function_name_node, args, body_node)
