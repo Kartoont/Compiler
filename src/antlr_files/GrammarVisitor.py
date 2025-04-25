@@ -59,6 +59,11 @@ class GrammarVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by GrammarParser#CustomFunction.
+    def visitCustomFunction(self, ctx:GrammarParser.CustomFunctionContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by GrammarParser#conditionalStatement.
     def visitConditionalStatement(self, ctx:GrammarParser.ConditionalStatementContext):
         return self.visitChildren(ctx)
