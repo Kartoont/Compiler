@@ -341,6 +341,15 @@ class GrammarListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by GrammarParser#FunctionCall1.
+    def enterFunctionCall1(self, ctx:GrammarParser.FunctionCall1Context):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#FunctionCall1.
+    def exitFunctionCall1(self, ctx:GrammarParser.FunctionCall1Context):
+        pass
+
+
     # Enter a parse tree produced by GrammarParser#ArrayAccess.
     def enterArrayAccess(self, ctx:GrammarParser.ArrayAccessContext):
         pass
@@ -392,6 +401,15 @@ class GrammarListener(ParseTreeListener):
 
     # Exit a parse tree produced by GrammarParser#LiteralSupport.
     def exitLiteralSupport(self, ctx:GrammarParser.LiteralSupportContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#CustomFunctionCall1.
+    def enterCustomFunctionCall1(self, ctx:GrammarParser.CustomFunctionCall1Context):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#CustomFunctionCall1.
+    def exitCustomFunctionCall1(self, ctx:GrammarParser.CustomFunctionCall1Context):
         pass
 
 

@@ -1,12 +1,14 @@
+
 #include <stdio.h>
 
-void myFunction(const int a, int b);
-
-int main() {
-    myFunction(5, 10);
-    return 0;
+int factorial(int n) {
+    if (n <= 1) {
+        return 1;
+    }
+    return n * factorial(n - 1);
 }
 
-void myFunction(const int a, int b) {
-    printf("a: %d, b: %d\n", a, b);
+int main() {
+    printf("5! = %d\n", factorial(5));
+    return 0;
 }

@@ -38,6 +38,7 @@ statement
     | standaloneComment
     | block
     | loop
+    | ret  inlineComment?
     | enumDeclaration inlineComment?
     | switch inlineComment?
     ;
@@ -130,6 +131,8 @@ expr
     | literal                                      # LiteralSupport
     | ID                                           # Identifier
     | ID ('[' expr ']')+                           # ArrayAccess
+    | functionCall                                 #FunctionCall1
+    | customFunctionCall                           #CustomFunctionCall1
     ;
 
 literal
@@ -157,7 +160,8 @@ initElement
     ;
 
 type
-    : ('char' | 'int' | 'float') STAR*;
+    : 'void'
+    | ('char' | 'int' | 'float') STAR*;
 
 const : 'const';
 
