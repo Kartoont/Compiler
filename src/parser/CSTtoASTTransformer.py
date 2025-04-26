@@ -92,14 +92,6 @@ class CSTtoASTTransformer(GrammarVisitor):
     # 3.  transform  →   bouw de uiteindelijke Program-root
     # ---------------------------------------------------------------------
     def transform(self, tree, folding=False):
-        """
-        Bezoekt de parse-tree (tree) en levert een AST.ProgramNode op met
-        daarin, in volgorde:
-            • include-nodes
-            • define-nodes
-            • enum-nodes
-            • function-nodes (incl. main)
-        """
         self.folding = folding
         self.visit(tree)  # vult alle verzamel-lijsten
 
@@ -117,29 +109,8 @@ class CSTtoASTTransformer(GrammarVisitor):
     # ------------------------------------------------
     # Grammar start
     # ------------------------------------------------
-
-    # ------------------------------------------------
-    # 2.  visitStart  –  eerst alles verzamelen,
-    #     daarna pas main() afhandelen
-    # ------------------------------------------------
-    # ---------------------------------------------------------------------
-    # 2.  visitStart  →   alles verzamelen, main() als laatste afhandelen
-    # ---------------------------------------------------------------------
-    # ------------------------------------------------
-    # visitStart  – definitieve versie
-    # ------------------------------------------------
     def visitStart(self, ctx: GrammarParser.StartContext):
-        """
-        Verwerkt de volledige top-level structuur:
 
-          • include-guards, includes, defines
-          • enum-declaraties
-          • globale declaraties & definities
-          • main()-definitie
-
-        De gevonden knopen worden in de verzamel­lijsten
-        (self.include_nodes, self.function_nodes, …) gezet.
-        """
         # ---------- 0. globale symbol-table -------------------------------
         if "global" not in self.symbol_tables:
             self.symbol_tables["global"] = SymbolTable("global")
@@ -2296,7 +2267,7 @@ class CSTtoASTTransformer(GrammarVisitor):
         if not t:
             return t
         # 1. haal woorden const/volatile weg
-        t = re.sub(r'\b(const|volatile)\b', '', t)
+        t = re.sub(r'\b(const)\b', '', t)
         # 2. dubbelspaties opruimen
         return re.sub(r'\s+', ' ', t).strip()
 
