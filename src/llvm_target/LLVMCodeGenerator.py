@@ -1281,48 +1281,6 @@ class LLVMCodeGenerator:
             # For void functions (no return value)
             return self.builder.ret_void()
 
-    # def visit_FunctionDeclarationNode(self, node):
-    #     """Visit a FunctionDeclaration node and generate an LLVM prototype."""
-    #     # Determine return type and parameter types
-    #     ret_type = self._get_llvm_type(node.return_type.value)
-    #     param_types = [self._get_llvm_type(param.type.value) for param in node.params]
-    #     # Create the function type and declare it in the module
-    #     func_type = ir.FunctionType(ret_type, param_types)
-    #     func = ir.Function(self.module, func_type, name=node.identifier.value)
-    #     func.linkage = "dso_local"
-    #     # Store the function in the symbol table for later reference
-    #     self.variables[node.identifier.value] = {'func': func, 'type': func_type}
-    #     return func
-    #
-    # def visit_FunctionDefinitionNode(self, node):
-    #     """Visit a FunctionDefinition node: define function and generate its body."""
-    #     # Ensure the prototype exists (or create it)
-    #     func = self.visit_FunctionDeclarationNode(node.declaration)
-    #     # Create entry block and set up builder
-    #     entry = func.append_basic_block(name="entry")
-    #     self.builder = ir.IRBuilder(entry)
-    #     self.current_function = func
-    #     # Enter a fresh variable scope for parameters and locals
-    #     self.enter_scope()
-    #     # Allocate and store each parameter
-    #     for i, arg in enumerate(func.args):
-    #         param_name = node.declaration.params[i].identifier.value
-    #         alloca = self.builder.alloca(arg.type, name=param_name)
-    #         self.builder.store(arg, alloca)
-    #         self.define_variable(param_name, alloca)
-    #     # Generate code for the function body
-    #     self.visit(node.body)
-    #     # Ensure the function is properly terminated
-    #     if not self.builder.block.is_terminated:
-    #         ret_ty = func.function_type.return_type
-    #         if isinstance(ret_ty, ir.VoidType):
-    #             self.builder.ret_void()
-    #         else:
-    #             self.builder.ret(ir.Constant(ret_ty, 0))
-    #     # Exit the parameter/local scope
-    #     self.exit_scope()
-    #     return func
-
     def _apply_optimizations(self):
         """Apply LLVM optimizations passes to the module"""
         llvm.initialize()
