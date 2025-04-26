@@ -96,9 +96,10 @@ class TreeNode:
 
 
 class ProgramNode(TreeNode):
-    def __init__(self):
+    def __init__(self, value):
         super().__init__()
         self.stdio_include = False
+        self.value = value
 
 
 class IdentifierNode(TreeNode):
