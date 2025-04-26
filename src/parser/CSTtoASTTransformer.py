@@ -29,9 +29,14 @@ def visitFunctionDefinition(self, ctx: GrammarParser.FunctionDefinitionContext):
     if ctx.functionArgumentList() is not None:
         args = self.visitFunctionArgumentList(ctx.functionArgumentList())
 
-    # Maak of update de symbol table voor deze functie
-    self.symbol_tables[function_name] = SymbolTable(function_name)
-    self.symbol_tables[function_name].parent = None  # Als je geen parent wilt
+    # Zorg dat er een globale symbol table bestaat
+    if "global" not in self.symbol_tables:
+        self.symbol_tables["global"] = SymbolTable("global")
+
+    # Maak (of hergebruik) een symbol table voor deze functie en koppel de globale table als parent
+    if function_name not in self.symbol_tables:
+        self.symbol_tables[function_name] = SymbolTable(function_name)
+    self.symbol_tables[function_name].parent = self.symbol_tables["global"]
 
     # Sla de oude current_function op en zet nu de current_function naar deze functie
     old_function = self.current_function
@@ -46,25 +51,18 @@ def visitFunctionDefinition(self, ctx: GrammarParser.FunctionDefinitionContext):
     # Verwerk de body (block)
 
     function_block = BlockNode(isDifferentScope=True)
-    old_function = self.current_function
-    self.current_function = function_name
     # Voeg elke statement uit de parser-block toe aan onze BlockNode
-
     for stmt_ctx in ctx.block().statement():
         stmt_node = self.visit(stmt_ctx)
         stmt_node.source_text = stmt_ctx.getText()
         function_block.add_statement(stmt_node)
-        self.current_function = old_function
-        body_node = function_block
+    body_node = function_block
 
-    # Maak een FunctionDefinitionNode aan
+    # Bouw de FunctionDefinitionNode op
     func_def_node = FunctionDefinitionNode(return_type_node, function_name_node, args, body_node)
 
-    # Zet current_function terug
-    self.current_function = old_function
-
-    # Maak een FunctionDefinitionNode aan
-    func_def_node = FunctionDefinitionNode(return_type_node, function_name_node, args, body_node)
+    # Herstel de vorige scope
+    self.current_function = outer_function
 
     # (Optioneel) registreren van de functie in een globale lijst of symbol table:
     # self.function_nodes.append(func_def_node)
@@ -112,11 +110,11 @@ class SymbolTable:
             return self.parent.lookup_symbol(name)
 
         return None, None
-    def define_function(self, name, return_type):
+    def define_function(self, name, args):
         if name in self.symbols:
             print(f"[ Error ] function '{name}' already defined in the symbol table.")
             raise Exception("Function redefinition error")
-        self.symbols[name] = return_type
+        self.symbols[name] = args
 
 
 class CSTtoASTTransformer(GrammarVisitor):
@@ -233,11 +231,11 @@ class CSTtoASTTransformer(GrammarVisitor):
                 struct_node = self.visitStructDeclaration(global_ctx_child)
                 self.structs[struct_node.name] = struct_node
 
-            else:
-                if "global" not in self.symbol_tables:
-                    self.current_function = "global"
-                    self.symbol_tables[self.current_function] = SymbolTable("global")
-                self.visit(global_ctx_child)
+        else:
+            if "global" not in self.symbol_tables:
+                self.current_function = "global"
+                self.symbol_tables[self.current_function] = SymbolTable("global")
+            self.visit(global_ctx_child)
 
         self.current_function = "main"
         self.symbol_tables[self.current_function] = SymbolTable(self.current_function)
@@ -2303,30 +2301,38 @@ class CSTtoASTTransformer(GrammarVisitor):
             int foo(int a, float b);
             void bar();
         """
+        # Registreer locatie in broncode (optioneel, handig voor foutmelding)
         line = ctx.start.line
         pos = ctx.start.column
 
-        # Haal het returntype als een TypeNode op
+        # Haal returntype en functienaam op
         return_type_node = self.visit(ctx.returnType())
+        function_name = ctx.ID().getText()
 
-        # Haal de functienaam op als IdentifierNode
-        function_name_node = IdentifierNode(ctx.ID().getText())
-
-        # Haal de eventuele parameterlijst op (kan leeg zijn)
-        args = []
+        # Haal de parameters op (lijst van ParameterNode met identifier en type)
+        params = []
         if ctx.functionArgumentList() is not None:
-            args = self.visitFunctionArgumentList(ctx.functionArgumentList())
+            params = self.visitFunctionArgumentList(ctx.functionArgumentList())
 
-        # Maak de FunctionDeclarationNode aan
-        func_decl_node = FunctionDeclarationNode(return_type_node, function_name_node, args)
+        # Bouw func_info als dict met expliciete keys:
+        func_info = {
+            # Het échte return‐type
+            'return_type': return_type_node.value,
+            # Geordende lijst van (naam, type) tuples, zodat in label mooi geformatteerd kan worden
+            'parameters': [
+                (param.identifier.value, param.type.value)
+                for param in params
+            ]
+        }
 
-        # (Optioneel) registreer deze functie in je symbol table als je dat wilt
-        # als je een aparte 'define_function' hebt:
-        st = self.symbol_tables.get(self.current_function, None)
+        # Voeg de functie toe aan de huidige symbol‐table
+        st = self.symbol_tables.get(self.current_function)
         if st:
-            st.define_function(function_name_node.value, function_name_node.value)
+            st.define_function(function_name, func_info)
 
-        return func_decl_node
+        # Bouw en return de AST‐node
+        function_name_node = IdentifierNode(function_name)
+        return FunctionDeclarationNode(return_type_node, function_name_node, params)
 
     def visitFunctionArgumentList(self, ctx: GrammarParser.FunctionArgumentListContext):
         """
@@ -2415,8 +2421,10 @@ class CSTtoASTTransformer(GrammarVisitor):
             args = self.visitFunctionArgumentList(ctx.functionArgumentList())
 
         # Maak of update de symbol table voor deze functie
+        st_old_function = self.symbol_tables.get(self.current_function)
         self.symbol_tables[function_name] = SymbolTable(function_name)
-        self.symbol_tables[function_name].parent = None  # Als je geen parent wilt
+        self.symbol_tables[function_name].parent = st_old_function
+
 
         # Sla de oude current_function op en zet nu de current_function naar deze functie
         old_function = self.current_function
