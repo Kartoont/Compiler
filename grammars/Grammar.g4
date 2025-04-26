@@ -39,6 +39,7 @@ statement
     | standaloneComment
     | block
     | loop
+    | ret  inlineComment?
     | enumDeclaration inlineComment?
     | switch inlineComment?
     ;
@@ -132,6 +133,8 @@ expr
     | ID ('[' expr ']')+                           # ArrayAccess
     | expr '.' ID                                  # StructFieldAccess
     | expr '->' ID                                 # StructPointerAccess
+    | functionCall                                 #FunctionCall1
+    | customFunctionCall                           #CustomFunctionCall1
     ;
 
 literal
@@ -162,6 +165,7 @@ type
     : ('char' | 'int' | 'float') STAR*
     | 'struct' ID STAR *
     | 'enum' ID STAR *
+    | 'void'
     ;
 
 const : 'const';
