@@ -88,124 +88,128 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         self.current_expr_node = None  # help for pointer checks
 
+    # ---------------------------------------------------------------------
+    # 3.  transform  →   bouw de uiteindelijke Program-root
+    # ---------------------------------------------------------------------
     def transform(self, tree, folding=False):
+        """
+        Bezoekt de parse-tree (tree) en levert een AST.ProgramNode op met
+        daarin, in volgorde:
+            • include-nodes
+            • define-nodes
+            • enum-nodes
+            • function-nodes (incl. main)
+        """
         self.folding = folding
-        ast = ProgramNode()
-        ast.value = "Program"
+        self.visit(tree)  # vult alle verzamel-lijsten
 
-        # Visit the tree and collect result
-        result = self.visit(tree)
+        program = ProgramNode(value="Program")
 
-        # Append the includes to the AST
-        for include_node in self.include_nodes:
-            ast.append_child(include_node)
+        for node in (*self.include_nodes,
+                     *self.define_nodes,
+                     *self.enum_nodes,
+                     *self.function_nodes):
+            program.append_child(node)
 
-        for define_node in self.define_nodes:
-            ast.append_child(define_node)
-
-        for enum_node in self.enum_nodes:
-            ast.append_child(enum_node)
-
-        for function_node in self.function_nodes:
-            ast.append_child(function_node)
-
-        for child in result:
-            ast.append_child(child)
-
-        # Store the final AST
-        self.ast = AST(ast)
-
-        # Debug: Print the symbol tables for each function
-        for func, table in self.symbol_tables.items():
-            print(f"Symbol Table for function '{func}': {table}")
-
+        self.ast = AST(program)
         return self.ast
 
     # ------------------------------------------------
     # Grammar start
     # ------------------------------------------------
 
+    # ------------------------------------------------
+    # 2.  visitStart  –  eerst alles verzamelen,
+    #     daarna pas main() afhandelen
+    # ------------------------------------------------
+    # ---------------------------------------------------------------------
+    # 2.  visitStart  →   alles verzamelen, main() als laatste afhandelen
+    # ---------------------------------------------------------------------
+    # ------------------------------------------------
+    # visitStart  – definitieve versie
+    # ------------------------------------------------
     def visitStart(self, ctx: GrammarParser.StartContext):
         """
-        Entry‑point for the parser.
-        We create exactly **one** global symbol table first and keep it active
-        while we walk over all top‑level constructs *except* the dedicated
-        main‑function node.  That node is visited later only after we switch
-        to its own symbol table, so declarations inside `main` no longer
-        pollute the global scope.
+        Verwerkt de volledige top-level structuur:
+
+          • include-guards, includes, defines
+          • enum-declaraties
+          • globale declaraties & definities
+          • main()-definitie
+
+        De gevonden knopen worden in de verzamel­lijsten
+        (self.include_nodes, self.function_nodes, …) gezet.
         """
-        # ------------------------------------------------------------------
-        # 1.  Create (once) the global symbol table and mark it as current.
-        # ------------------------------------------------------------------
+        # ---------- 0. globale symbol-table -------------------------------
         if "global" not in self.symbol_tables:
             self.symbol_tables["global"] = SymbolTable("global")
         self.current_function = "global"
 
-        # ------------------------------------------------------------------
-        # 2.  First pass – visit every top‑level child **except** main().
-        # ------------------------------------------------------------------
-        for ctx_content in ctx.children:
-            # Includes can be handled right away
-            if isinstance(ctx_content, GrammarParser.IncludesContext):
-                self.visitIncludes(ctx_content)
-                continue
+        # ---------- 1. include-guards / includes / defines ----------------
+        for ig in ctx.includeGuard():     self.visitIncludeGuard(ig)
+        for inc in ctx.includes():        self.visitIncludes(inc)
+        for d in ctx.define():            self.define_nodes.add(self.visitDefine(d))
 
-            # Defer the dedicated main‑function node; we'll handle it later.
-            if isinstance(ctx_content, GrammarParser.MainFunctionContext):
-                continue
+        # ---------- 2. alle globalDeclarations (voor én na main) ----------
+        for gd in ctx.globalDeclarations():
+            first = gd.getChild(0)
 
-            # All other constructs (global declarations, enum/define blocks,
-            # regular function declarations/definitions, …) are visited now
-            # while the current scope is still "global".
-            self.visit(ctx_content)
+            # functies
+            if isinstance(first, GrammarParser.FunctionDefinitionContext):
+                # main() zit nooit in globalDeclarations
+                self.function_nodes.append(self.visitFunctionDefinition(first))
 
-        for define_ctx in ctx.getChildren():
-            if isinstance(define_ctx, GrammarParser.DefineContext):
-                define_node = self.visitDefine(define_ctx)
-                self.defines[define_node.macro_node.value] = define_node.value_node.value
-                self.define_nodes.add(define_node)
+            elif isinstance(first, GrammarParser.FunctionDeclarationContext):
+                self.function_nodes.append(self.visitFunctionDeclaration(first))
 
-        for enum_ctx in ctx.getChildren():
-            if isinstance(enum_ctx, GrammarParser.EnumDeclarationContext):
-                enum_node = self.visitEnumDeclaration(enum_ctx)
-                self.enum_nodes.append(enum_node)
+            # enum op top-niveau
+            elif isinstance(first, GrammarParser.EnumDeclarationContext):
+                self.enum_nodes.append(self.visitEnumDeclaration(first))
 
-        for function_ctx in ctx.getChildren():
-            if isinstance(function_ctx, GrammarParser.FunctionDeclarationContext):
-                function_node = self.visitFunctionDeclaration(function_ctx)
-                self.function_nodes.append(function_node)
+            # andere globale variabelen / statements
+            else:
+                self.visit(first)  # eventueel negeren of apart opslaan
 
-            if isinstance(function_ctx, GrammarParser.FunctionDefinitionContext):
-                function_node = self.visitFunctionDefinition(function_ctx)
-                self.function_nodes.append(function_node)
+        # ---------- 3. main() – staat altijd afzonderlijk -----------------
+        main_ctx = ctx.mainFunction()  # precies één volgens de grammar
+        if main_ctx is None:
+            raise Exception("[Error] geen main-functie gevonden")
+        self.visitMainFunction(main_ctx)
 
-        for name, info in self.functions.items():
-            if info["declared"] and not info["defined"]:
-                l = info["line"]
-                raise Exception(f"[Error] line {l}: "
-                                f"no definition found for function '{name}'")
+        # ---------- 4. klaar ---------------------------------------------
+        return []  # alle knopen zitten nu in de lijsten
 
 
-
-
-        self.current_function = "main"
-        self.symbol_tables[self.current_function] = SymbolTable(self.current_function)
-        self.symbol_tables["main"].parent = self.symbol_tables["global"]
-
-        return self.visit(ctx.mainFunction())
-
+    # ---------------------------------------------------------------------
+    # 1.  visitMainFunction  →   zet main() als volwaardige FunctionDefinitionNode
+    # ---------------------------------------------------------------------
     def visitMainFunction(self, ctx: GrammarParser.MainFunctionContext):
-        statements = []
-        for statement_ctx in ctx.statement():
-            node = self.visit(statement_ctx)
-            node.source_text = statement_ctx.getText()
-            statements.append(node)
+        """
+        Verwerkt de 'main'-functie en voegt meteen een FunctionDefinitionNode
+        toe aan self.function_nodes.  Geeft None terug zodat er niets
+        verder omhoog bubbelt in de standaard-visitor.
+        """
+        # ------------------ body als BlockNode ----------------------------
+        body = BlockNode(isDifferentScope=True)
+        for stmt_ctx in ctx.statement():
+            stmt_node = self.visit(stmt_ctx)
+            stmt_node.source_text = stmt_ctx.getText()
+            body.add_statement(stmt_node)
 
-        if ctx.ret():
-            ret_node = self.visit(ctx.ret()[0])
-            statements.append(ret_node)
+        if ctx.ret():  # expliciete return?
+            ret_node = self.visit(ctx.ret(0))
+            body.add_statement(ret_node)
 
-        return statements
+        # ------------------ node bouwen -----------------------------------
+        main_node = FunctionDefinitionNode(
+            TypeNode('int'),  # return-type
+            IdentifierNode('main'),  # naam
+            [],  # parameters
+            body
+        )
+        self.function_nodes.append(main_node)
+        return None  # niets teruggeven
+
 
     def visitRet(self, ctx: GrammarParser.RetContext):
         return ReturnNode(self.visit(ctx.expr()))

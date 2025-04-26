@@ -1,4 +1,4 @@
-; ModuleID = "test_files/parser_tests/define_tests/basic_expr_test.c"
+; ModuleID = "test_files/parser_tests/loop-tests/return_loop_test.c"
 target triple = "arm64-apple-darwin24.4.0"
 target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-f80:128-n8:16:32:64-S128"
 
@@ -9,28 +9,39 @@ declare i32 @"scanf"(i8* %".1", ...)
 define dso_local i32 @"main"() noinline nounwind optnone uwtable
 {
 entry:
-  ; #define PI 3
-  ; intradius=21;
-  %".4" = alloca i32, align 4
-  store i32 21, i32* %".4", align 4
-  ; intarea;
-  %".7" = alloca i32, align 4
-  ; area=PI*radius*radius;
-  %".9" = load i32, i32* %".4"
-  %".10" = mul i32 3, %".9"
-  %".11" = load i32, i32* %".4"
-  %".12" = mul i32 %".10", %".11"
-  store i32 %".12", i32* %".7"
-  ; printf(\"Area of Circle of radius %d: %d\",radius,area);
-  %".15" = bitcast [32 x i8]* @"printf_fmt_0" to i8*
-  %".16" = load i32, i32* %".4"
-  %".17" = load i32, i32* %".7"
-  %".18" = call i32 (i8*, ...) @"printf"(i8* %".15", i32 %".16", i32 %".17")
+  %".2" = alloca i32, align 4
+  store i32 0, i32* %".2", align 4
+  br label %"0_while_cond"
+"0_while_cond":
+  %".5" = load i32, i32* %".2"
+  %".6" = icmp slt i32 %".5", 5
+  %".7" = zext i1 %".6" to i32
+  %".8" = icmp ne i32 %".7", 0
+  br i1 %".8", label %"1_while_body", label %"2_while_end"
+"1_while_body":
+  store i32 0, i32* %".2"
+  br label %"3_while_cond"
+"2_while_end":
   ret i32 0
+"3_while_cond":
+  %".12" = load i32, i32* %".2"
+  %".13" = icmp slt i32 %".12", 5
+  %".14" = zext i1 %".13" to i32
+  %".15" = icmp ne i32 %".14", 0
+  br i1 %".15", label %"4_while_body", label %"5_while_end"
+"4_while_body":
+  %".17" = bitcast [7 x i8]* @"printf_fmt_6" to i8*
+  %".18" = load i32, i32* %".2"
+  %".19" = call i32 (i8*, ...) @"printf"(i8* %".17", i32 %".18")
+  %".20" = load i32, i32* %".2"
+  %".21" = add i32 %".20", 1
+  store i32 %".21", i32* %".2"
+  br label %"3_while_cond"
+"5_while_end":
+  br label %"0_while_cond"
 }
 
-@"__MACRO_PI" = private constant i32 3
-@"printf_fmt_0" = global [32 x i8] c"Area of Circle of radius %d: %d\00"
+@"printf_fmt_6" = global [7 x i8] c"i: %d\0a\00"
 !llvm.module.flags = !{ !0, !1, !2, !3, !4 }
 !llvm.ident = !{ !5 }
 !0 = !{ i32 1, !"wchar_size", i32 4 }
