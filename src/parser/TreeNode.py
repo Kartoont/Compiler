@@ -381,17 +381,15 @@ class ArgumentNode(TreeNode):
 class FunctionCallNode(TreeNode):
     def __init__(self, function_name: IdentifierNode, arguments: List[TreeNode]):
         super().__init__()
-        # Voeg de functienaam toe als child
         self.function_name = self.append_child(function_name)
-        self.arguments = []
-        # Voeg elk argument toe als child
+        self.parameters = []
         for arg in arguments:
-            self.arguments.append(self.append_child(arg))
-        # Stel de value in, wat gebruikt kan worden bij het renderen
+            self.parameters.append(self.append_child(arg))
         self.value = "FunctionCall"
 
+
     def __repr__(self):
-        return f"FunctionCallNode({self.function_name}, {self.arguments})"
+        return f"FunctionCallNode({self.function_name}, {self.parameters})"
 
 
 class ArrayNode(TreeNode):
@@ -614,14 +612,3 @@ class FunctionDefinitionNode(TreeNode):
             self.parameters.append(self.append_child(p))
         self.body = self.append_child(body)
 
-class FunctionCallNode(TreeNode):
-    def __init__(self, function_name: IdentifierNode, arguments: List[TreeNode]):
-        super().__init__()
-        # Voeg de functienaam toe als child
-        self.function_name = self.append_child(function_name)
-        self.arguments = []
-        # Voeg elk argument toe als child
-        for arg in arguments:
-            self.arguments.append(self.append_child(arg))
-        # Stel de value in, wat gebruikt kan worden bij het renderen
-        self.value = "FunctionCall"

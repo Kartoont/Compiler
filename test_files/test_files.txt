@@ -82,3 +82,6 @@
 ../test_files/parser_tests/swit-tests/default_test.c
 ../test_files/parser_tests/swit-tests/fallthrough_test.c
 ../test_files/parser_tests/swit-tests/test_invalid.c
+../test_files/parser_tests/function_tests/function_tests_1.c
+../test_files/parser_tests/function_tests/function_tests_2.c
+../test_files/parser_tests/function_tests/function_tests_3.c

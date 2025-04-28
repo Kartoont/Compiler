@@ -15,6 +15,7 @@ class SymbolTable:
         self.constants = {}
         self.children = []
         self.parent: SymbolTable = None
+        self.functions = {}
 
     def define_symbol(self, var_name, var_type, line, pos):
         if self.is_defined(var_name):
@@ -161,7 +162,18 @@ class CSTtoASTTransformer(GrammarVisitor):
     # ---------------------------------------------------------------------
     def visitMainFunction(self, ctx: GrammarParser.MainFunctionContext):
         # --------------------------------------------------
-        # 1.  body opbouwen (ongewijzigd)
+        # 0.  symbol-table voor main() aanmaken  <--- NIEUW
+        # --------------------------------------------------
+        if "main" not in self.symbol_tables:
+            self.symbol_tables["main"] = SymbolTable("main")
+            # parent = global, zodat upslope-lookups blijven werken
+            self.symbol_tables["main"].parent = self.symbol_tables["global"]
+
+        old_function = self.current_function  # bewaar vorige scope
+        self.current_function = "main"  # <--- BELANGRIJK
+
+        # --------------------------------------------------
+        # 1.  body opbouwen
         # --------------------------------------------------
         body = BlockNode(isDifferentScope=True)
         for stmt_ctx in ctx.statement():
@@ -173,22 +185,18 @@ class CSTtoASTTransformer(GrammarVisitor):
             body.add_statement(self.visit(ctx.ret(0)))
 
         # --------------------------------------------------
-        # 2.  **main in de globale symbol-table registreren**
+        # 2.  main in globale symbol-table registreren
         # --------------------------------------------------
-        global_table = self.symbol_tables["global"]  # bestaat al
+        global_table = self.symbol_tables["global"]
         if not global_table.is_defined("main"):
-            # line/pos uitsluitend voor fout­meldingen; 0 is prima
-            global_table.define_symbol("main", "int", ctx.start.line, ctx.start.column)
+            global_table.define_symbol("main", "int",
+                                       ctx.start.line, ctx.start.column)
 
         # (optioneel) ook in self.functions zodat _check_function_call werkt
-        sig = ("int", tuple())  # return-type, géén params
-        if "main" not in self.functions:
-            self.functions["main"] = {
-                "signature": sig,
-                "declared": True,
-                "defined": True,
-                "line": ctx.start.line,
-            }
+        sig = ("int", tuple())
+        self.functions.setdefault("main",
+                                  {"signature": sig, "declared": True,
+                                   "defined": True, "line": ctx.start.line})
 
         # --------------------------------------------------
         # 3.  FunctionDefinitionNode bouwen
@@ -200,6 +208,8 @@ class CSTtoASTTransformer(GrammarVisitor):
             body,
         )
         self.function_nodes.append(main_node)
+
+        self.current_function = old_function
         return None
 
     def visitRet(self, ctx: GrammarParser.RetContext):
@@ -1400,16 +1410,8 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         # ───── Impliciete declaratie ─────
         if entry is None:
-            print(f"[Warning] line {line}, pos {pos}: "
-                  f"implicit declaration of function '{fname}' (return type assumed 'int')")
-            # we nemen “int” return-type en voor elke arg ook “int”
-            self.functions[fname] = {
-                "signature": ("int", tuple("int" for _ in arg_nodes)),
-                "declared": True,
-                "defined": False,
-                "line": line,
-            }
-            entry = self.functions[fname]
+            raise ValueError(f"[Error] line {line}, pos {pos}: "
+                             f"function '{fname}' is used but not declared.")
 
         ret_t, param_ts = entry["signature"]
 
@@ -2203,6 +2205,12 @@ class CSTtoASTTransformer(GrammarVisitor):
         args = []
         if ctx.functionArgumentList():
             args = self.visitFunctionArgumentList(ctx.functionArgumentList())
+
+        global_table = self.symbol_tables["global"]
+        if not global_table.is_defined(function_name):
+            global_table.define_symbol(function_name,
+                                       return_type_node.value,
+                                       line, pos)
 
         # ── 3. PRE-DECLARE (voordat we de body inlopen) ──────────────────
         sig = self._fun_signature(return_type_node, args)

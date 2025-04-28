@@ -51,6 +51,8 @@ class LLVMCodeGenerator:
         # Add a stack for variable scopes
         self.scopes = [{}]
 
+        self.functions = {}
+
         # stdio.h functions
         for child in self.ast.root.child_nodes:
             if isinstance(child, IncludeNode):
@@ -232,51 +234,17 @@ class LLVMCodeGenerator:
         # Store in a dictionary for potential use in constant folding
         self.macros[macro_name] = expr_value
 
+    # LLVMCodeGenerator.py
     def visit_ProgramNode(self, node):
-        """Visit the root Program node"""
-        # Define main function
-        main_func_type = ir.FunctionType(ir.IntType(32), [])
-        main_func = ir.Function(self.module, main_func_type, name="main")
-        main_func.linkage = "dso_local"
-
-        # Create entry block
-        entry_block = main_func.append_basic_block(name="entry")
-        self.builder = ir.IRBuilder(entry_block)
-        self.current_function = main_func
-
-        # Add boolean attributes (without values)
-        for attr in ["noinline", "nounwind", "optnone", "uwtable"]:
-            main_func.attributes.add(attr)
-
-        # Create function attribute group
-        main_func.attributes._enum_attr_groups = ["#0"]
-
-        # Visit all child nodes
+        """Visit the root Program node – zonder extra main maken."""
         for child in node.child_nodes:
-            # Skip include nodes
+            # includes overslaan
             if isinstance(child, IncludeNode):
                 continue
-
-            # Verwerk geen 'source_text' voor CommentNodes
-            if hasattr(child, 'source_text') and not isinstance(child, CommentNode):
+            if hasattr(child, "source_text") and not isinstance(child, CommentNode):
                 self.add_source_comment(child.source_text)
             self.visit(child)
-
-        # Add return 0 if not already added
-        if not self.builder.block.is_terminated:
-            func_ret_type = self.builder.function.function_type.return_type
-            if isinstance(func_ret_type, ir.IntType):
-                # bv. return 0
-                self.builder.ret(ir.Constant(func_ret_type, 0))
-            elif isinstance(func_ret_type, ir.VoidType):
-                self.builder.ret_void()
-            else:
-                # Andere types etc.
-                self.builder.ret_void()
-
-
-
-        return main_func
+        # niets retourneren en géén builder hier instellen
 
     def visit_AddressOfNode(self, node):
         """Visit an AddressOf node (&variable)"""
@@ -1676,8 +1644,126 @@ class LLVMCodeGenerator:
 
         return None
 
-    # def add_ret_to_merge_block(self, merge_block):
-    #     if not merge_block.instructions or not isinstance(merge_block.instructions[-1], ir.ReturnInstr):
-    #         # Add a return instruction to the merge block
-    #         self.builder.position_at_end(merge_block)
-    #         self.builder.ret_void()
+    def _llvm_fun_type(self, ret_type_node, param_decl_nodes):
+        """Return llvmlite.ir.FunctionType bij gegeven AST-typen."""
+        ret_ty = self._get_llvm_type(ret_type_node.value)
+
+        llvm_param_tys = []
+        for p in param_decl_nodes:
+            base, dims = parse_array_type(p.type.value)
+            if dims:  # T arr[]  →  T*
+                llvm_param_tys.append(
+                    ir.PointerType(self._get_llvm_type(base))
+                )
+            else:
+                llvm_param_tys.append(
+                    self._get_llvm_type(p.type.value)
+                )
+
+        return ir.FunctionType(ret_ty, llvm_param_tys)
+
+    def visit_FunctionDeclarationNode(self, node):
+        """
+        Prototype zonder body; alleen in de module opnemen als nog niet aanwezig.
+        """
+        fname = node.function_name.value
+        if fname in self.functions:  # al eerder gemaakt
+            return self.functions[fname]
+
+        ftype = self._llvm_fun_type(node.return_type, node.args)
+        func = ir.Function(self.module, ftype, name=fname)
+        func.linkage = "external"
+        self.functions[fname] = func
+        return func
+
+    def visit_FunctionDefinitionNode(self, node):
+        fname = node.function_name.value
+
+        # -------- 1  prototype ophalen of maken --------
+        if fname in self.functions:
+            func = self.functions[fname]
+            if func.is_declaration is False:  # dubbel gedefinieerd
+                raise RuntimeError(f"functie '{fname}' al gedefinieerd")
+            # signatuur check
+            if func.function_type != self._llvm_fun_type(node.return_type,
+                                                         node.parameters):
+                raise TypeError(f"signature‐mismatch bij '{fname}'")
+        else:
+            ftype = self._llvm_fun_type(node.return_type, node.parameters)
+            func = ir.Function(self.module, ftype, name=fname)
+            self.functions[fname] = func
+        func.linkage = "dso_local"
+
+        # -------- 2  entry-blok + scopes --------
+        entry_bb = func.append_basic_block("entry")
+        old_builder, old_func = self.builder, self.current_function
+        old_scopes, old_vars = self.scopes, self.variables
+
+        self.builder = ir.IRBuilder(entry_bb)
+        self.current_function = func
+        self.scopes = [{}]
+        self.variables = {}
+
+        # -------- 3  parameters op de stack --------
+        for idx, param_decl in enumerate(node.parameters):
+            llvm_param = func.args[idx]
+            llvm_param.name = param_decl.identifier.value
+
+            alloca = self.builder.alloca(llvm_param.type, name=llvm_param.name)
+            alloca.align = max(llvm_param.type.get_abi_alignment(self.target_data), 1)
+            self.builder.store(llvm_param, alloca)
+            self.define_variable(llvm_param.name, alloca)
+
+        # -------- 4  functie-body --------
+        self.visit(node.body)
+
+        # implicit return (C-style)
+        if not self.builder.block.is_terminated:
+            rty = func.function_type.return_type
+            if isinstance(rty, ir.VoidType):
+                self.builder.ret_void()
+            else:
+                zero = ir.Constant(rty, None) if isinstance(rty, ir.PointerType) \
+                    else ir.Constant(rty, 0)
+                self.builder.ret(zero)
+
+        # -------- 5  restore vorige builder/scope --------
+        self.builder, self.current_function = old_builder, old_func
+        self.scopes, self.variables = old_scopes, old_vars
+        return func
+
+    def visit_FunctionCallNode(self, node):
+        fname = node.function_name.value
+        if fname not in self.functions:
+            raise RuntimeError(f"onbekende functie '{fname}'")
+
+        callee = self.functions[fname]
+        arg_vals = [self.visit(a) for a in node.parameters]
+
+        # simpele promoties/int<->ptr casts
+        fixed_args = []
+        for given, expect in zip(arg_vals, callee.function_type.args):
+            if given.type == expect:
+                fixed_args.append(given);
+                continue
+
+            # int breedte
+            if isinstance(given.type, ir.IntType) and isinstance(expect, ir.IntType):
+                casted = self.builder.zext(given, expect) if \
+                    given.type.width < expect.width else \
+                    self.builder.trunc(given, expect)
+                fixed_args.append(casted);
+                continue
+
+            # int ↔ pointer
+            if isinstance(given.type, ir.IntType) and isinstance(expect, ir.PointerType):
+                fixed_args.append(self.builder.inttoptr(given, expect));
+                continue
+            if isinstance(given.type, ir.PointerType) and isinstance(expect, ir.IntType):
+                fixed_args.append(self.builder.ptrtoint(given, expect));
+                continue
+
+            # laatste redmiddel: bitcast
+            fixed_args.append(self.builder.bitcast(given, expect))
+
+        return self.builder.call(callee, fixed_args)
