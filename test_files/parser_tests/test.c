@@ -1,14 +1,16 @@
 #include <stdio.h>
 
-int factorial(const int n) {
-    if (n <= 1) {
-        return 1;
-    }
-    return n * factorial(n - 1);
+int does_not_change_value_via_address(int n) {
+    n = 20;
+    return n;
 }
 
 int main() {
-    int a = 5;
-    printf("5! = %d\n", factorial(a));
+
+    int m = 5;
+    printf("Before does_not_change: %d\n", m);
+    int result = does_not_change_value_via_address(m);
+    printf("After does_not_change: %d\n", m);
+
     return 0;
 }
