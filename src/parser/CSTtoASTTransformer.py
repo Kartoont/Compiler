@@ -52,7 +52,6 @@ class SymbolTable:
         return None, None
 
 
-
 class CSTtoASTTransformer(GrammarVisitor):
     def __init__(self):
 
@@ -78,7 +77,10 @@ class CSTtoASTTransformer(GrammarVisitor):
         self.define_nodes = set()
 
         self.function_nodes = []
-        self.functions = {}  # {name: {"signature": sig, "declared": False, "defined": False, "line": line}}
+        self.functions = {}
+
+        self.structs = {}
+        self.struct_nodes = []
 
         # Let op: ranks voor char/int/float. Pointers must be handled separately.
         self.type_ranks = {
@@ -101,7 +103,8 @@ class CSTtoASTTransformer(GrammarVisitor):
         for node in (*self.include_nodes,
                      *self.define_nodes,
                      *self.enum_nodes,
-                     *self.function_nodes):
+                     *self.function_nodes,
+                     *self.struct_nodes):
             program.append_child(node)
 
         self.ast = AST(program)
@@ -142,6 +145,10 @@ class CSTtoASTTransformer(GrammarVisitor):
             # enum op top-niveau
             elif isinstance(first, GrammarParser.EnumDeclarationContext):
                 self.enum_nodes.append(self.visitEnumDeclaration(first))
+
+            elif isinstance(first, GrammarParser.StructDeclarationContext):
+                struct_node = self.visitStructDeclaration(first)
+                self.structs[struct_node.name] = struct_node
 
             # andere globale variabelen / statements
             else:
@@ -277,6 +284,17 @@ class CSTtoASTTransformer(GrammarVisitor):
         processed_format = process_string_literal(format_string.value)
         format_string.value = processed_format
 
+        # Find format specifiers in the format string
+        format_specifiers = []
+        for i, char in enumerate(processed_format):
+            if char == '%':
+                if i + 1 < len(processed_format):
+                    next_char = processed_format[i + 1]
+                    if next_char in 'diouxXfFeEgGaAcspn%':
+                        format_specifiers.append(next_char)
+                        i += 1
+
+
         # Als je wilt checken of die format_string eigenlijk wél een string is, kun je hier nog extra validaties doen.
         # Voor nu nemen we aan dat de gebruiker "%d" of iets soortgelijks gebruikt.
 
@@ -294,6 +312,14 @@ class CSTtoASTTransformer(GrammarVisitor):
                     final_args.append(n)
             else:
                 # ArrayAccessNode, LiteralNode, etc.
+                # Find i'th format specifier
+                index = arg_nodes.index(n)
+                format_specifier = format_specifiers[index - 1] if index - 1 < len(format_specifiers) else None
+                if format_specifier and format_specifier == 's':
+                    if isinstance(n, LiteralNode) and not isinstance(n.value, str):
+                        # Convert to string if needed
+                        n.value = str(n.value)
+
                 final_args.append(n)
 
         return PrintfNode(format_string, final_args)
@@ -1191,6 +1217,76 @@ class CSTtoASTTransformer(GrammarVisitor):
         return DereferenceAssignmentNode(star_node, right_expr)
 
     # ------------------------------------------------
+    # Compoundassignment
+    # ------------------------------------------------
+    def visitCompoundAssignment(self, ctx: GrammarParser.CompoundAssignmentContext):
+        line = ctx.start.line
+        pos = ctx.start.column
+
+        # Retrieve the identifier (variable being assigned to)
+        identifier_node = IdentifierNode(ctx.ID().getText())
+        identifier_type = self.infer_type(identifier_node)
+        self.check_identifier_defined(identifier_node, line, pos)
+        self.check_constness_identifier(identifier_node, line, pos)
+
+        # Collect array indices (if any)
+        array_indices = []
+        i = 1
+        while i < ctx.getChildCount():
+            if ctx.getChild(i).getText() == '[':
+                idx_expr = self.visit(ctx.getChild(i + 1))  # expr inside brackets
+                array_indices.append(idx_expr)
+                i += 3
+            else:
+                break
+
+        # The right expression (after '=')
+        right_expr = self.visit(ctx.getChild(i + 1))  # After '='
+        self.current_expr_node = right_expr  # Set current expression node for pointer checks
+
+        Cop = ctx.getChild(i).getText()
+        op = ctx.getChild(i).getText()[0]
+
+        if not array_indices:
+            if Cop == '+=':
+                right_expr = AddSubNode(op, identifier_node, right_expr)
+            elif Cop == '-=':
+                right_expr = AddSubNode(op, identifier_node, right_expr)
+            elif Cop == '*=':
+                right_expr = MulDivNode(op, identifier_node, right_expr)
+            elif Cop == '/=':
+                right_expr = MulDivNode(op, identifier_node, right_expr)
+            else:
+                raise Exception(f"Unsupported compound assignment operator: {Cop}")
+
+        if array_indices:
+            array_access_node = ArrayAccessNode(identifier_node, array_indices)
+            if Cop == '+=':
+                right_expr = AddSubNode(op, array_access_node, right_expr)
+            elif Cop == '-=':
+                right_expr = AddSubNode(op, array_access_node, right_expr)
+            elif Cop == '*=':
+                right_expr = MulDivNode(op, array_access_node, right_expr)
+            elif Cop == '/=':
+                right_expr = MulDivNode(op, array_access_node, right_expr)
+            else:
+                raise Exception(f"Unsupported compound assignment operator: {Cop}")
+
+            # Handle array access and indexing
+            final_type = get_array_element_type(self.get_symbol_type_for_id(identifier_node.value), len(array_indices))
+            if final_type is None:
+                print(f"[ Error ] line {line}, position {pos}: invalid indexing for type.")
+                raise Exception("Indexing mismatch")
+
+            right_type = self.infer_type(right_expr)
+            if right_type != final_type:
+                right_expr = CastNode(final_type, right_expr)
+
+            return SimpleAssignmentNode(array_access_node, right_expr)
+        else:
+            return SimpleAssignmentNode(identifier_node, right_expr)
+
+    # ------------------------------------------------
     # Declaration & Definition
     # ------------------------------------------------
 
@@ -2012,10 +2108,11 @@ class CSTtoASTTransformer(GrammarVisitor):
                 if_node = IfNode(condition, then_block, None)
                 if_node.transformed_from_switch()
             else:  # Subsequent cases
-                if_node.add_elif_block(condition, then_block, None)
+                elif_node = ElseIfNode(condition, then_block)
+                if_node.add_elif_block(elif_node)
 
             # Move to the next unprocessed case
-            i = current_idx + 1
+            i += 1
 
         return if_node
 
@@ -2034,6 +2131,9 @@ class CSTtoASTTransformer(GrammarVisitor):
             stmt = self.visit(stmt_ctx)
             statements.append(stmt)
 
+        if ctx.break_():
+            statements.append(BreakNode())
+
         return CaseLabelNode(case_expr, statements)
 
     def visitDefaultLabel(self, ctx: GrammarParser.DefaultLabelContext):
@@ -2041,6 +2141,8 @@ class CSTtoASTTransformer(GrammarVisitor):
         for stmt_ctx in ctx.statement():
             stmt = self.visit(stmt_ctx)
             statements.append(stmt)
+        if ctx.break_():
+            statements.append(BreakNode())
 
         return DefaultLabelNode(statements)
 
@@ -2302,3 +2404,38 @@ class CSTtoASTTransformer(GrammarVisitor):
 
 
 
+
+    def visitStructDeclaration(self, ctx:GrammarParser.StructDeclarationContext):
+        struct_name = ctx.ID().getText()
+        struct_fields = []
+
+        # Process all fields
+        structMemberList = ctx.structMemberList()
+        for field_ctx in structMemberList.children:
+            node = self.visit(field_ctx)
+            struct_fields.append(node)
+
+        struct_node = StructNode(struct_name, struct_fields)
+
+        # Store the struct in the symbol table
+        self.structs[struct_name] = struct_node
+        self.struct_nodes.append(struct_node)
+
+        return struct_node
+
+    def visitStructMember(self, ctx:GrammarParser.StructMemberContext):
+        # Get the type and identifier
+        type_node = self.visit(ctx.structMemberType().type_())
+        id_node = IdentifierNode(ctx.ID().getText())
+
+        # Check for array dimensions
+        array_dimensions = []
+        for i in range(1, ctx.getChildCount()):
+            if ctx.getChild(i).getText() == '[':
+                expr_node = self.visit(ctx.getChild(i + 1))
+                array_dimensions.append(expr_node)
+
+        # Construct the struct member node
+        struct_member_node = StructMemberNode(type_node, id_node)
+
+        return struct_member_node

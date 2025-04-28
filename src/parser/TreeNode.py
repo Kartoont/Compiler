@@ -447,7 +447,7 @@ class DoWhileNode(TreeNode):
 
 
 class IfNode(TreeNode):
-    def __init__(self, condition, then_block, else_block=None , elif_nodes=[]):
+    def __init__(self, condition, then_block, else_block=None, elif_nodes=[]):
         super().__init__()
         self.value = "if"
         self.condition = condition
@@ -461,7 +461,7 @@ class IfNode(TreeNode):
         if else_block:
             self.append_child(else_block)
 
-    def add_elif_block(self,elif_node):
+    def add_elif_block(self, elif_node):
         self.elif_nodes.append(elif_node)
         self.append_child(elif_node)
 
@@ -472,6 +472,7 @@ class IfNode(TreeNode):
 
     def add_else_block(self, then_block):
         else_node = ElseNode(None, then_block)
+        self.else_block = else_node
         self.append_child(else_node)
 
     def transformed_from_switch(self):
@@ -562,6 +563,7 @@ class ContinueNode(TreeNode):
         super().__init__()
         self.value = "continue"
 
+
 class DefineNode(TreeNode):
     def __init__(self, macro_node, value_node):
         super().__init__()
@@ -575,6 +577,7 @@ class DefineNode(TreeNode):
 
     def __repr__(self):
         return f"#define {self.macro_node.value} {self.value_node.value}"
+
 
 class MacroNode(TreeNode):
     def __init__(self, name):
@@ -612,3 +615,21 @@ class FunctionDefinitionNode(TreeNode):
             self.parameters.append(self.append_child(p))
         self.body = self.append_child(body)
 
+class StructNode(TreeNode):
+    def __init__(self, name, fields):
+        super().__init__()
+        self.value = "struct"
+        self.name = name
+        self.members = fields
+        self.source_text = f"struct {name} {{}}"
+
+        for field in fields:
+            self.append_child(field)
+
+
+class StructMemberNode(TreeNode):
+    def __init__(self, type_node, identifier_node):
+        super().__init__()
+        self.type_node = type_node
+        self.identifier_node = identifier_node
+        self.value = f"{type_node.value} {identifier_node.value}"

@@ -7,7 +7,8 @@ start
       mainFunction
       inlineComment *
       globalDeclarations*
-      inlineComment? EOF
+      inlineComment?
+      EOF
     ;
 
 
@@ -89,6 +90,7 @@ block
     : '{' statement* (break ';' | continue ';' )? '}'
     ;
 
+
 ret : RETURN expr ';' inlineComment?;
 
 standaloneComment : SINGLE_LINE_COMMENT | BLOCK_COMMENT;
@@ -133,6 +135,8 @@ expr
     | ID ('[' expr ']')+                           # ArrayAccess
     | functionCall                                 #FunctionCall1
     | customFunctionCall                           #CustomFunctionCall1
+    | expr '.' ID                                  # StructFieldAccess
+    | expr '->' ID                                  # StructPointerAccess
     ;
 
 literal
@@ -161,7 +165,10 @@ initElement
 
 type
     : 'void'
-    | ('char' | 'int' | 'float') STAR*;
+    | ('char' | 'int' | 'float') STAR*
+    | 'struct' ID STAR *
+    | 'enum' ID STAR *
+    ;
 
 const : 'const';
 
@@ -169,6 +176,8 @@ assignment
     : ID ( '[' expr ']' )* '=' expr           # SimpleAssignment
     | '*' ID '=' expr                         # DereferenceAssignment
     | ID ('[' expr ']')* ('+=' | '-=' | '*=' | '/=') expr  # CompoundAssignment
+    | ID '.' ID '=' expr                      # StructFieldAssignment
+    | ID '->' ID '=' expr                     # StructPointerAssignment
     ;
 
 enumDeclaration
@@ -212,6 +221,27 @@ globalDeclarations
     | enumDeclaration inlineComment*
     | functionDeclaration inlineComment*
     | functionDefinition inlineComment*
+    | structDeclaration inlineComment*
+    ;
+
+// Struct Declaration
+structDeclaration
+    : 'struct' ID '{' structMemberList '}' ';'
+    ;
+
+structMemberList
+    : (structMember (inlineComment)? ) +
+    ;
+
+structMember
+    : (const)? structMemberType ID ('[' expr? ']')* ';'
+    ;
+
+structMemberType
+    : type
+    | 'struct' ID
+    | 'enum' ID
+//  | 'union' ID
     ;
 
 // TOKENS / LEXER RULES
