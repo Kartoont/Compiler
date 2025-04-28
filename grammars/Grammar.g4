@@ -90,9 +90,6 @@ block
     ;
 
 
-
-
-
 ret : RETURN expr ';' inlineComment?;
 
 standaloneComment : SINGLE_LINE_COMMENT | BLOCK_COMMENT;
@@ -136,7 +133,7 @@ expr
     | ID                                           # Identifier
     | ID ('[' expr ']')+                           # ArrayAccess
     | expr '.' ID                                  # StructFieldAccess
-    | expr '->' ID                                  # StructPointerAccess
+    | expr '->' ID                                 # StructPointerAccess
     ;
 
 literal

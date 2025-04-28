@@ -1787,6 +1787,7 @@ class CSTtoASTTransformer(GrammarVisitor):
                 if expr_index < len(ctx.expr()):
                     # Als er nog een expr is, verwerk die
                     next_expr_ctx = ctx.expr(expr_index)
+
                     node = self.visit(next_expr_ctx)
                     args.append(node)
                     expr_index += 1
@@ -2072,3 +2073,69 @@ class CSTtoASTTransformer(GrammarVisitor):
         struct_member_node = StructMemberNode(type_node, id_node)
 
         return struct_member_node
+
+    def visitStructFieldAssignment(self, ctx:GrammarParser.StructFieldAssignmentContext):
+        # Get the struct identifier
+        struct_id_node = IdentifierNode(ctx.getChild(0).getText())
+
+        # Check if the struct is defined
+        self.check_identifier_defined(struct_id_node, ctx.start.line, ctx.start.column)
+
+        # Get the field identifier
+        field_id_node = IdentifierNode(ctx.getChild(2).getText())
+
+        # Get the expression to assign to the field
+        expr_node = self.visit(ctx.expr())
+
+        # Create the assignment node
+        assignment_node = StructFieldAssignmentNode(struct_id_node, field_id_node, expr_node)
+
+        return assignment_node
+
+    def visitStructPointerAssignment(self, ctx:GrammarParser.StructPointerAssignmentContext):
+        # Get the struct identifier
+        struct_id_node = IdentifierNode(ctx.getChild(0).getText())
+
+        # Check if the struct is defined
+        self.check_identifier_defined(struct_id_node, ctx.start.line, ctx.start.column)
+
+        # Get the field identifier
+        field_id_node = IdentifierNode(ctx.getChild(2).getText())
+
+        # Get the expression to assign to the field
+        expr_node = self.visit(ctx.expr())
+
+        # Create the assignment node
+        assignment_node = StructPointerAssignmentNode(struct_id_node, field_id_node, expr_node)
+
+        return assignment_node
+
+    def visitStructFieldAccess(self, ctx:GrammarParser.StructFieldAccessContext):
+        # Get the struct identifier
+        struct_id_node = IdentifierNode(ctx.getChild(0).getText())
+
+        # Check if the struct is defined
+        self.check_identifier_defined(struct_id_node, ctx.start.line, ctx.start.column)
+
+        # Get the field identifier
+        field_id_node = IdentifierNode(ctx.getChild(2).getText())
+
+        # Create the struct field access node
+        access_node = StructFieldAccessNode(struct_id_node, field_id_node)
+
+        return access_node
+
+    def visitStructPointerAccess(self, ctx:GrammarParser.StructPointerAccessContext):
+        # Get the struct identifier
+        struct_id_node = IdentifierNode(ctx.getChild(0).getText())
+
+        # Check if the struct is defined
+        self.check_identifier_defined(struct_id_node, ctx.start.line, ctx.start.column)
+
+        # Get the field identifier
+        field_id_node = IdentifierNode(ctx.getChild(2).getText())
+
+        # Create the struct pointer access node
+        access_node = StructPointerAccessNode(struct_id_node, field_id_node)
+
+        return access_node

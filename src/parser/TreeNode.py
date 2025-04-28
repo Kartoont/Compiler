@@ -584,11 +584,18 @@ class StructNode(TreeNode):
         super().__init__()
         self.value = "struct"
         self.name = name
-        self.members = fields
-        self.source_text = f"struct {name} {{}}"
 
         for field in fields:
             self.append_child(field)
+
+        comment_nodes = []
+        for field in fields:
+            if isinstance(field, CommentNode):
+                comment_nodes.append(field)
+                fields.remove(field)
+
+        self.members = fields
+        self.source_text = f"struct {name} {{}}"
 
 
 class StructMemberNode(TreeNode):
@@ -597,3 +604,47 @@ class StructMemberNode(TreeNode):
         self.type_node = type_node
         self.identifier_node = identifier_node
         self.value = f"{type_node.value} {identifier_node.value}"
+
+
+class StructFieldAssignmentNode(TreeNode):
+    def __init__(self, struct_id_node, field_id_node, value_node):
+        super().__init__()
+        self.struct_id_node = struct_id_node
+        self.field_id_node = field_id_node
+        self.value_node = value_node
+
+        self.child_nodes.append(StructFieldAccessNode(struct_id_node, field_id_node))
+        self.child_nodes.append(value_node)
+
+        self.value = '='
+
+
+class StructPointerAssignmentNode(TreeNode):
+    def __init__(self, struct_id_node, field_id_node, value_node):
+        super().__init__()
+        self.struct_id_node = struct_id_node
+        self.field_id_node = field_id_node
+        self.value_node = value_node
+
+        self.child_nodes.append(StructFieldAccessNode(struct_id_node, field_id_node))
+        self.child_nodes.append(value_node)
+
+        self.value = '='
+
+
+class StructFieldAccessNode(TreeNode):
+    def __init__(self, struct_id_node, field_id_node):
+        super().__init__()
+        self.struct_id_node = struct_id_node
+        self.field_id_node = field_id_node
+
+        self.value = f"{struct_id_node.value}.{field_id_node.value}"
+
+
+class StructPointerAccessNode(TreeNode):
+    def __init__(self, struct_id_node, field_id_node):
+        super().__init__()
+        self.struct_id_node = struct_id_node
+        self.field_id_node = field_id_node
+
+        self.value = f"{struct_id_node.value}->{field_id_node.value}"

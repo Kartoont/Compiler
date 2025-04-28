@@ -20,17 +20,25 @@ digraph G {
 "node9" [label="p"];
 "node7" -> "node9";
 "root" -> "node7";
-"node10" [label="10"];
+"node10" [label="="];
+"node11" [label="p.x"];
+"node10" -> "node11";
+"node12" [label="10"];
+"node10" -> "node12";
 "root" -> "node10";
-"node11" [label="20"];
-"root" -> "node11";
-"node12" [label="printf"];
-"node13" [label="Point coordinates: (%d, %d)
+"node13" [label="="];
+"node14" [label="p.y"];
+"node13" -> "node14";
+"node15" [label="20"];
+"node13" -> "node15";
+"root" -> "node13";
+"node16" [label="printf"];
+"node17" [label="Point coordinates: (%d, %d)
 "];
-"node12" -> "node13";
-"node14" [label="x"];
-"node12" -> "node14";
-"node15" [label="y"];
-"node12" -> "node15";
-"root" -> "node12";
+"node16" -> "node17";
+"node18" [label="p.x"];
+"node16" -> "node18";
+"node19" [label="p.y"];
+"node16" -> "node19";
+"root" -> "node16";
 }

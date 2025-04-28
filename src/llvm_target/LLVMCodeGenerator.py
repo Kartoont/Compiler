@@ -1685,3 +1685,79 @@ class LLVMCodeGenerator:
     #         # Add a return instruction to the merge block
     #         self.builder.position_at_end(merge_block)
     #         self.builder.ret_void()
+
+    def visit_StructNode(self, node):
+        """Visit a Struct node"""
+        # Validate that the node has members
+        if not hasattr(node, 'members') or not node.members:
+            print(f"Error: Struct '{node.name}' has no members.")
+            return None
+
+        # Create a new struct type with validated member types
+        try:
+            member_types = [self._get_llvm_type(member.type_node.value) for member in node.members]
+            struct_type = ir.LiteralStructType(member_types)
+        except Exception as e:
+            print(f"Error: Failed to create struct type for '{node.name}': {e}")
+            return None
+
+        # Create a global variable for the struct
+        struct_var = ir.GlobalVariable(self.module, struct_type, name=node.name)
+        struct_var.linkage = 'internal'  # Set linkage to internal for local use
+
+        # Initialize the struct with default values for each member
+        try:
+            struct_var.initializer = ir.Constant(struct_type, [
+                ir.Constant(self._get_llvm_type(member.type_node.value), 0) for member in node.members
+            ])
+        except Exception as e:
+            print(f"Error: Failed to initialize struct '{node.name}': {e}")
+            return None
+
+        # Store the struct in the variables dictionary for later use
+        self.variables[node.name] = {'ptr': struct_var, 'type': struct_type}
+
+        return struct_var
+
+    def visit_StructMemberNode(self, node):
+        """Visit a StructMember node"""
+        # Validate that the parent node and struct name exist
+        if not hasattr(node, 'parent_node') or not node.parent_node:
+            print("Error: Struct member access requires a parent node.")
+            return None
+
+        struct_name = node.parent_node.name
+        struct_var = self.variables.get(struct_name)
+
+        if not struct_var:
+            print(f"Error: Struct '{struct_name}' is not declared.")
+            return None
+
+        # Validate that the struct has a pointer
+        if 'ptr' not in struct_var:
+            print(f"Error: Struct '{struct_name}' does not have a pointer.")
+            return None
+
+        struct_ptr = struct_var['ptr']
+
+        # Validate that the member index is within bounds
+        if not hasattr(node, 'member_index') or node.member_index < 0:
+            print(f"Error: Invalid member index for struct '{struct_name}'.")
+            return None
+
+        # Access the member using GEP (GetElementPtr)
+        try:
+            member_ptr = self.builder.gep(struct_ptr, [
+                ir.Constant(ir.IntType(32), 0),  # First index for the struct
+                ir.Constant(ir.IntType(32), node.member_index)  # Index for the member
+            ])
+        except Exception as e:
+            print(f"Error: Failed to access member index {node.member_index} of struct '{struct_name}': {e}")
+            return None
+
+        # Load the value of the member
+        try:
+            return self.builder.load(member_ptr)
+        except Exception as e:
+            print(f"Error: Failed to load member index {node.member_index} of struct '{struct_name}': {e}")
+            return None
