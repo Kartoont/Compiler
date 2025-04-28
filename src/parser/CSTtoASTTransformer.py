@@ -2250,6 +2250,10 @@ class CSTtoASTTransformer(GrammarVisitor):
             stmt_node.source_text = stmt_ctx.getText()
             body_block.add_statement(stmt_node)
 
+        # for param in reversed(args):
+        #     decl = DeclarationNode(param.type, param.identifier)
+        #     body_block.child_nodes.insert(0, decl)
+
         self.current_function = old_function
 
         # ── 6. definitie markeren ────────────────────────────────────────

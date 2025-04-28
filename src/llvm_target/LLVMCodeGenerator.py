@@ -1712,8 +1712,15 @@ class LLVMCodeGenerator:
             alloca = self.builder.alloca(llvm_param.type, name=llvm_param.name)
             alloca.align = max(llvm_param.type.get_abi_alignment(self.target_data), 1)
             self.builder.store(llvm_param, alloca)
+
             self.define_variable(llvm_param.name, alloca)
 
+            self.variables[llvm_param.name] = {
+                "ptr": alloca,
+                "type": llvm_param.type,
+                "is_const": False,
+                "align": alloca.align,
+            }
         # -------- 4  functie-body --------
         self.visit(node.body)
 

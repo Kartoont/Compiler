@@ -85,3 +85,5 @@
 ../test_files/parser_tests/function_tests/function_tests_1.c
 ../test_files/parser_tests/function_tests/function_tests_2.c
 ../test_files/parser_tests/function_tests/function_tests_3.c
+../test_files/parser_tests/function_tests/function_tests_4.c
+../test_files/parser_tests/function_tests/function_tests_5.c
