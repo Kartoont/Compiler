@@ -159,6 +159,11 @@ class GrammarVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by GrammarParser#StructFieldAccess.
+    def visitStructFieldAccess(self, ctx:GrammarParser.StructFieldAccessContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by GrammarParser#MulDiv.
     def visitMulDiv(self, ctx:GrammarParser.MulDivContext):
         return self.visitChildren(ctx)
@@ -186,6 +191,11 @@ class GrammarVisitor(ParseTreeVisitor):
 
     # Visit a parse tree produced by GrammarParser#DereferenceOf.
     def visitDereferenceOf(self, ctx:GrammarParser.DereferenceOfContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#StructPointerAccess.
+    def visitStructPointerAccess(self, ctx:GrammarParser.StructPointerAccessContext):
         return self.visitChildren(ctx)
 
 
@@ -284,6 +294,16 @@ class GrammarVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by GrammarParser#StructFieldAssignment.
+    def visitStructFieldAssignment(self, ctx:GrammarParser.StructFieldAssignmentContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#StructPointerAssignment.
+    def visitStructPointerAssignment(self, ctx:GrammarParser.StructPointerAssignmentContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by GrammarParser#enumDeclaration.
     def visitEnumDeclaration(self, ctx:GrammarParser.EnumDeclarationContext):
         return self.visitChildren(ctx)
@@ -331,6 +351,26 @@ class GrammarVisitor(ParseTreeVisitor):
 
     # Visit a parse tree produced by GrammarParser#globalDeclarations.
     def visitGlobalDeclarations(self, ctx:GrammarParser.GlobalDeclarationsContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#structDeclaration.
+    def visitStructDeclaration(self, ctx:GrammarParser.StructDeclarationContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#structMemberList.
+    def visitStructMemberList(self, ctx:GrammarParser.StructMemberListContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#structMember.
+    def visitStructMember(self, ctx:GrammarParser.StructMemberContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#structMemberType.
+    def visitStructMemberType(self, ctx:GrammarParser.StructMemberTypeContext):
         return self.visitChildren(ctx)
 
 

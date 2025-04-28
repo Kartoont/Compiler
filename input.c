@@ -1,21 +1,15 @@
 #include <stdio.h>
 
+struct Point {
+    int x;
+    int y;
+};
+
 int main() {
-    int x = 5;
-    int y = 10;
+    struct Point p;
 
-    // These cases should be rejected - non-constant expressions
-    switch (x) {
-        case x + y:         // Invalid: non-constant expression
-            printf("Case 1\n");
-            break;
-        case y:             // Invalid: y is not a constant
-            printf("Case 2\n");
-            break;
-        case x == 5:        // Invalid: comparison is not a constant
-            printf("Case 3\n");
-            break;
-    }
+    p.x = 10;
+    p.y = 20;
 
-    return 0;
+    printf("Point coordinates: (%d, %d)\n", p.x, p.y);
 }

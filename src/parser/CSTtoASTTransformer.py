@@ -74,6 +74,8 @@ class CSTtoASTTransformer(GrammarVisitor):
         self.defines = {}
         self.define_nodes = set()
 
+        self.structs = {}
+
         # Let op: ranks voor char/int/float. Pointers must be handled separately.
         self.type_ranks = {
             'char': 0,
@@ -100,6 +102,9 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         for enum_node in self.enum_nodes:
             ast.append_child(enum_node)
+
+        for stuct_node in self.structs:
+            ast.append_child(stuct_node)
 
 
         for child in result:
@@ -133,10 +138,14 @@ class CSTtoASTTransformer(GrammarVisitor):
                 self.defines[define_node.macro_node.value] = define_node.value_node.value
                 self.define_nodes.add(define_node)
 
-        for enum_ctx in ctx.getChildren():
-            if isinstance(enum_ctx, GrammarParser.EnumDeclarationContext):
-                enum_node = self.visitEnumDeclaration(enum_ctx)
+        for global_ctx in ctx.globalDeclarations():
+            if isinstance(global_ctx, GrammarParser.EnumDeclarationContext):
+                enum_node = self.visitEnumDeclaration(global_ctx)
                 self.enum_nodes.append(enum_node)
+
+            elif isinstance(global_ctx, GrammarParser.StructDeclarationContext):
+                struct_node = self.visitStructDeclaration(global_ctx)
+                self.structs[struct_node.name] = struct_node
 
         self.current_function = "main"
         self.symbol_tables[self.current_function] = SymbolTable(self.current_function)
@@ -2026,3 +2035,20 @@ class CSTtoASTTransformer(GrammarVisitor):
 
     def visitContinue(self, ctx: GrammarParser.ContinueContext):
         return ContinueNode()
+
+    def visitStructDeclaration(self, ctx:GrammarParser.StructDeclarationContext):
+        struct_name = ctx.ID().getText()
+        struct_fields = {}
+
+        # Process all fields
+        for field_ctx in ctx.structMemberList():
+            field_type = field_ctx.type_().getText()
+            field_name = field_ctx.ID().getText()
+            struct_fields[field_name] = field_type
+
+        struct_node = StructNode(struct_name, struct_fields)
+
+        # Store the struct in the symbol table
+        self.structs[struct_name] = struct_node
+
+        return struct_node

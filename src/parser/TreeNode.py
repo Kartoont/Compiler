@@ -441,7 +441,7 @@ class DoWhileNode(TreeNode):
 
 
 class IfNode(TreeNode):
-    def __init__(self, condition, then_block, else_block=None , elif_nodes=[]):
+    def __init__(self, condition, then_block, else_block=None, elif_nodes=[]):
         super().__init__()
         self.value = "if"
         self.condition = condition
@@ -557,6 +557,7 @@ class ContinueNode(TreeNode):
         super().__init__()
         self.value = "continue"
 
+
 class DefineNode(TreeNode):
     def __init__(self, macro_node, value_node):
         super().__init__()
@@ -571,9 +572,16 @@ class DefineNode(TreeNode):
     def __repr__(self):
         return f"#define {self.macro_node.value} {self.value_node.value}"
 
+
 class MacroNode(TreeNode):
     def __init__(self, name):
         super().__init__()
         self.value = name
 
-
+class StructNode(TreeNode):
+    def __init__(self, name, fields):
+        super().__init__()
+        self.value = "struct"
+        self.name = name
+        self.members = []
+        self.source_text = f"struct {name} {{}}"
