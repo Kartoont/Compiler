@@ -320,14 +320,17 @@ class LLVMCodeGenerator:
 
     def visit_BlockNode(self, node):
         """Visit a block of statements"""
+        pushed_scope = False
         if node.isDifferentScope:
             self.enter_scope()
+            pushed_scope = True
 
         last_result = None
         for child in node.child_nodes:
             last_result = self.visit(child)
 
-        self.exit_scope()
+        if pushed_scope:
+            self.exit_scope()
         return last_result
 
     def visit_DeclarationNode(self, node):
