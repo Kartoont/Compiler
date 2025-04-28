@@ -1,7 +1,6 @@
-
 #include <stdio.h>
 
-int factorial(int n) {
+int factorial(const int n) {
     if (n <= 1) {
         return 1;
     }
@@ -9,6 +8,7 @@ int factorial(int n) {
 }
 
 int main() {
-    printf("5! = %d\n", factorial(5));
+    int a = 5;
+    printf("5! = %d\n", factorial(a));
     return 0;
 }
