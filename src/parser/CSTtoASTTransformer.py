@@ -75,6 +75,7 @@ class CSTtoASTTransformer(GrammarVisitor):
         self.define_nodes = set()
 
         self.structs = {}
+        self.struct_nodes = []
 
         # Let op: ranks voor char/int/float. Pointers must be handled separately.
         self.type_ranks = {
@@ -103,7 +104,7 @@ class CSTtoASTTransformer(GrammarVisitor):
         for enum_node in self.enum_nodes:
             ast.append_child(enum_node)
 
-        for stuct_node in self.structs:
+        for stuct_node in self.struct_nodes:
             ast.append_child(stuct_node)
 
 
@@ -139,12 +140,13 @@ class CSTtoASTTransformer(GrammarVisitor):
                 self.define_nodes.add(define_node)
 
         for global_ctx in ctx.globalDeclarations():
-            if isinstance(global_ctx, GrammarParser.EnumDeclarationContext):
-                enum_node = self.visitEnumDeclaration(global_ctx)
+            global_ctx_child = global_ctx.getChild(0)
+            if isinstance(global_ctx_child, GrammarParser.EnumDeclarationContext):
+                enum_node = self.visitEnumDeclaration(global_ctx_child)
                 self.enum_nodes.append(enum_node)
 
-            elif isinstance(global_ctx, GrammarParser.StructDeclarationContext):
-                struct_node = self.visitStructDeclaration(global_ctx)
+            elif isinstance(global_ctx_child, GrammarParser.StructDeclarationContext):
+                struct_node = self.visitStructDeclaration(global_ctx_child)
                 self.structs[struct_node.name] = struct_node
 
         self.current_function = "main"
@@ -2038,17 +2040,35 @@ class CSTtoASTTransformer(GrammarVisitor):
 
     def visitStructDeclaration(self, ctx:GrammarParser.StructDeclarationContext):
         struct_name = ctx.ID().getText()
-        struct_fields = {}
+        struct_fields = []
 
         # Process all fields
-        for field_ctx in ctx.structMemberList():
-            field_type = field_ctx.type_().getText()
-            field_name = field_ctx.ID().getText()
-            struct_fields[field_name] = field_type
+        structMemberList = ctx.structMemberList()
+        for field_ctx in structMemberList.children:
+            node = self.visit(field_ctx)
+            struct_fields.append(node)
 
         struct_node = StructNode(struct_name, struct_fields)
 
         # Store the struct in the symbol table
         self.structs[struct_name] = struct_node
+        self.struct_nodes.append(struct_node)
 
         return struct_node
+
+    def visitStructMember(self, ctx:GrammarParser.StructMemberContext):
+        # Get the type and identifier
+        type_node = self.visit(ctx.structMemberType().type_())
+        id_node = IdentifierNode(ctx.ID().getText())
+
+        # Check for array dimensions
+        array_dimensions = []
+        for i in range(1, ctx.getChildCount()):
+            if ctx.getChild(i).getText() == '[':
+                expr_node = self.visit(ctx.getChild(i + 1))
+                array_dimensions.append(expr_node)
+
+        # Construct the struct member node
+        struct_member_node = StructMemberNode(type_node, id_node)
+
+        return struct_member_node

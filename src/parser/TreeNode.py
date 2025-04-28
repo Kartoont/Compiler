@@ -578,10 +578,22 @@ class MacroNode(TreeNode):
         super().__init__()
         self.value = name
 
+
 class StructNode(TreeNode):
     def __init__(self, name, fields):
         super().__init__()
         self.value = "struct"
         self.name = name
-        self.members = []
+        self.members = fields
         self.source_text = f"struct {name} {{}}"
+
+        for field in fields:
+            self.append_child(field)
+
+
+class StructMemberNode(TreeNode):
+    def __init__(self, type_node, identifier_node):
+        super().__init__()
+        self.type_node = type_node
+        self.identifier_node = identifier_node
+        self.value = f"{type_node.value} {identifier_node.value}"

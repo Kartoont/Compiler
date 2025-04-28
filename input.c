@@ -3,6 +3,8 @@
 struct Point {
     int x;
     int y;
+
+    int * ptr; // Pointer to an integer
 };
 
 int main() {

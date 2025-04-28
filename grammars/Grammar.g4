@@ -229,7 +229,7 @@ structDeclaration
     ;
 
 structMemberList
-    : structMember+
+    : (structMember (inlineComment)? ) +
     ;
 
 structMember
