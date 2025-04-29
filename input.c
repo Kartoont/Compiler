@@ -1,17 +1,27 @@
 #include <stdio.h>
 
-struct Point {
-    int x;
-    int y;
+int globalInt = 10;
+float globalFloat = 3.14;
+char globalChar = 'A';
+enum Color { RED, GREEN, BLUE };
 
-    int * ptr; // Pointer to an integer
-};
+enum Color globalColor = BLUE;
+
+int* intPtr;
+float* floatPtr;
+char* charPtr;
+enum Color* colorPtr;
 
 int main() {
-    struct Point p;
+    intPtr = &globalInt;
+    floatPtr = &globalFloat;
+    charPtr = &globalChar;
+    colorPtr = &globalColor;
 
-    p.x = 10;
-    p.y = 20;
+    printf("Global int value: %d\n", *intPtr);
+    printf("Global float value: %f\n", globalFloat);
+    printf("Global char value: %c\n", *charPtr);
+    printf("Global enum value: %d (BLUE)\n", *colorPtr);
 
-    printf("Point coordinates: (%d, %d)\n", p.x, p.y);
+    return 0;
 }

@@ -149,11 +149,19 @@ class CSTtoASTTransformer(GrammarVisitor):
                 struct_node = self.visitStructDeclaration(global_ctx_child)
                 self.structs[struct_node.name] = struct_node
 
+            else:
+                if "global" not in self.symbol_tables:
+                    self.current_function = "global"
+                    self.symbol_tables[self.current_function] = SymbolTable("global")
+                self.visit(global_ctx_child)
+
         self.current_function = "main"
         self.symbol_tables[self.current_function] = SymbolTable(self.current_function)
 
         # Now visit the main function (after collecting the includes)
         return self.visit(ctx.mainFunction())
+
+
 
     def visitMainFunction(self, ctx: GrammarParser.MainFunctionContext):
         statements = []
@@ -170,7 +178,11 @@ class CSTtoASTTransformer(GrammarVisitor):
 
     def visitRet(self, ctx: GrammarParser.RetContext):
         return ReturnNode(self.visit(ctx.expr()))
-
+    
+    def visitGlobalDeclarations(self, ctx: GrammarParser.GlobalDeclarationsContext):
+        node = self.visit(ctx.children[0])
+        self.globalVar.append(node)
+    
     #-------------------------------------------------
     #Includes
     #-------------------------------------------------
@@ -2139,3 +2151,4 @@ class CSTtoASTTransformer(GrammarVisitor):
         access_node = StructPointerAccessNode(struct_id_node, field_id_node)
 
         return access_node
+
