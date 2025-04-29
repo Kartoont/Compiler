@@ -6,6 +6,8 @@ from src.parser.TransformHelperFunctions import *
 from src.parser.TreeNode import *
 from src.parser.AST import AST
 import re
+import copy
+
 
 
 class SymbolTable:
@@ -414,31 +416,10 @@ class CSTtoASTTransformer(GrammarVisitor):
         macro_node = MacroNode(macro_name)
 
         if ctx.const():
-            value_node = self.visit(ctx.const())
-            value = value_node.value
-        else:
-            self.folding = True
+            value_node = self.visit(ctx.const())  # eenvoudige literal
+        else: # we willen de volledige expressie‐AST, zonder direct te vouwen
             value_node = self.visit(ctx.expr())
-            self.folding = False
-            if isinstance(value_node, LiteralNode):
-                value = value_node.value
-            elif isinstance(value_node, ParensNode):
-                # Fold to the inner expression
-                value = value_node.value
-            else:
-                raise Exception("Invalid value for #define. Need either parenthesized expression or literal. Have: " +
-                                type(value_node).__name__)
-
-        # Need to be changed to support global scopes
-        if not self.current_function:
-            target_function = "main"
-        else:
-            target_function = self.current_function
-
-        if target_function not in self.symbol_tables:
-            self.symbol_tables[target_function] = SymbolTable(target_function)
-
-        self.symbol_tables[target_function].define_constant(macro_name, value)
+            self.defines[macro_name] = value_node
 
         return DefineNode(macro_node, value_node)
 
@@ -637,9 +618,10 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         # Chech if it's a macro, if so replace it with the value
         if var_name in self.defines:
-            value = self.defines[var_name]
-            node = LiteralNode(value)
-
+            print(f"[ Info ] line {line}, position {pos}: macro '{var_name}' replaced with its valu")
+            return copy.deepcopy(self.defines[var_name])
+        if var_name in self.enum_values:
+            return LiteralNode(self.enum_values[var_name])
         return node
 
     def visitPrefixIncDec(self, ctx: GrammarParser.PrefixIncDecContext):
@@ -2030,8 +2012,6 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         return ElseNode(None, else_block,None)
 
-
-
     def visitEnumDeclaration(self, ctx: GrammarParser.EnumDeclarationContext):
         enum_name = ctx.ID().getText()
         enum_values = {}
@@ -2045,6 +2025,10 @@ class CSTtoASTTransformer(GrammarVisitor):
         enum_node = EnumNode(enum_name, enum_values)
 
         self.enum_values.update(enum_values)
+        global_table = self.symbol_tables.setdefault("global", SymbolTable("global"))
+        for name, val in enum_values.items():
+            global_table.define_constant(name, val)
+        # ▴▴
 
         return enum_node
 

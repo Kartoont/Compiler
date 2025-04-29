@@ -7,7 +7,7 @@ import re
 
 
 from src.parser.CSTtoASTTransformer import parse_array_type
-from src.parser.TreeNode import IncludeNode, CommentNode, LiteralNode
+from src.parser.TreeNode import IncludeNode, CommentNode, LiteralNode, DefineNode
 
 
 class LLVMCodeGenerator:
@@ -170,69 +170,10 @@ class LLVMCodeGenerator:
         return None
 
     def visit_MacroNode(self, node):
-        """Visit a Macro node"""
-        # Get the macro name
-        macro_name = node.macro_node.value
-
-        # Check if the macro is already defined
-        if macro_name in self.macros:
-            print(f"Warning: Macro '{macro_name}' is already defined. Overwriting.")
-            self.macros[macro_name] = None
-
-        # Process the macro definition
-        self.visit_DefineNode(node)
+        return None
 
     def visit_DefineNode(self, node):
-        """Visit a Define node"""
-        # Get the macro name
-        macro_name = node.macro_node.value
-
-        expr_value = None
-
-        # Handle literal value macros
-        if isinstance(node.child_nodes[1], LiteralNode):
-            value_node = node.child_nodes[1]
-            value = value_node.value
-
-            # Create a global constant for this macro
-            if isinstance(value, int):
-                expr_value = ir.Constant(ir.IntType(32), value)
-                constant_type = ir.IntType(32)
-            elif isinstance(value, float):
-                expr_value = ir.Constant(ir.FloatType(), value)
-                constant_type = ir.FloatType()
-            elif isinstance(value, bool):
-                expr_value = ir.Constant(ir.IntType(1), int(value))
-                constant_type = ir.IntType(1)
-            elif isinstance(value, str) and len(value) == 1:
-                # expr_value
-                constant_type = ir.IntType(8)
-                value = ord(value)
-            else:
-                # For strings or complex types, store as metadata
-                md_value = self.module.add_metadata([str(value)])
-                self.module.add_named_metadata(f"macro.{macro_name}").add(md_value)
-                return None
-
-            # Create a global constant for numeric/simple types
-            global_const = ir.GlobalVariable(self.module, constant_type, name=f"__MACRO_{macro_name}")
-            global_const.global_constant = True
-            global_const.initializer = ir.Constant(constant_type, value)
-            global_const.linkage = "private"
-
-        # Handle expression macros
-        else:
-            # The expressions will always be paranthesized
-            expr_value = self.visit(node.value_node)
-
-            # For expressions, we can store the textual representation as metadata
-            expr_str = str(node)
-            md_node = self.module.add_metadata([expr_str])
-            self.module.add_named_metadata(f"macro.{macro_name}").add(md_node)
-            print(f"Expression macro '{macro_name}' stored as metadata")
-
-        # Store in a dictionary for potential use in constant folding
-        self.macros[macro_name] = expr_value
+        return None
 
     # LLVMCodeGenerator.py
     def visit_ProgramNode(self, node):
@@ -242,6 +183,9 @@ class LLVMCodeGenerator:
             if isinstance(child, IncludeNode):
                 continue
             if hasattr(child, "source_text") and not isinstance(child, CommentNode):
+                #als het een define node is skippen
+                if isinstance(child, DefineNode):
+                    continue
                 self.add_source_comment(child.source_text)
             self.visit(child)
         # niets retourneren en géén builder hier instellen
@@ -1157,64 +1101,81 @@ class LLVMCodeGenerator:
         return self.builder.call(self.scanf, args)
 
     def visit_PrintfNode(self, node):
-        # Haal de format-string op uit de parse-tree
+        # 1) Maak de globale constant aan voor de format-string
         format_str = node.format_string.value
         format_name = f"printf_fmt_{self.name_counter}"
         self.name_counter += 1
 
-        # Maak een globale constant aan voor de format-string
         str_len = len(format_str) + 1
         string_ty = ir.ArrayType(ir.IntType(8), str_len)
         format_const = ir.GlobalVariable(self.module, string_ty, name=format_name)
+        format_const.global_constant = True
+        format_const.linkage = 'private'
         format_const.initializer = ir.Constant(
             string_ty,
-            bytearray(format_str.encode("utf8") + b"\00")
+            bytearray(format_str.encode('utf8') + b'\0')
         )
 
-        # Maak een pointer (i8*) naar de format-string
+        # Bitcast naar i8*
         format_ptr = self.builder.bitcast(format_const, ir.PointerType(ir.IntType(8)))
 
-        # Bouw de lijst van argumenten op, met de format-string als eerste
+        # 2) Parse de format-specifiers uit de string
+        specifiers = []
+        i = 0
+        while i < len(format_str):
+            if format_str[i] == '%' and i + 1 < len(format_str):
+                if format_str[i + 1] == '%':
+                    i += 2
+                    continue
+                specifiers.append(format_str[i + 1])
+                i += 2
+            else:
+                i += 1
+
+        # 3) Bouw de argumentenlijst, met casts/promoties per specifier
         args = [format_ptr]
+        for idx, arg_node in enumerate(node.args):
+            arg_val = self.visit(arg_node)
+            spec = specifiers[idx] if idx < len(specifiers) else None
 
-        # Verwerk elk argument in 'node.args'
-        for arg in node.args:
-            arg_value = self.visit(arg)
-
-            # Als het argument een pointer is, moeten we kijken of het een pointer
-            # naar i8 is (een string), of een pointer naar een ander basistype
-            if isinstance(arg_value.type, ir.PointerType):
-                pointee = arg_value.type.pointee
-
-                # 1) Is het al pointer naar i8? -> meteen goed voor printf("%s")
-                if isinstance(pointee, ir.IntType) and pointee.width == 8:
-                    # Chech if we need to dereference (for %c specifier) or pass the string (for %s)
-                    if '%s' in format_str:
-                        pass
-                    elif '%c' in format_str:
-                        arg_value = self.builder.load(arg_value)
+            # Integer-specifiers: %d, %i, %o, %u, %x, %X → zorg voor i32
+            if spec in ('d', 'i', 'o', 'u', 'x', 'X'):
+                # float → signed int
+                if isinstance(arg_val.type, ir.FloatType) or isinstance(arg_val.type, ir.DoubleType):
+                    arg_val = self.builder.fptosi(arg_val, ir.IntType(32))
+                # smaller ints → i32
+                if isinstance(arg_val.type, ir.IntType) and arg_val.type.width != 32:
+                    if arg_val.type.width < 32:
+                        arg_val = self.builder.sext(arg_val, ir.IntType(32))
                     else:
-                        # Handle other types like %d, %f, etc.
-                        pass
+                        arg_val = self.builder.trunc(arg_val, ir.IntType(32))
 
-                # 2) Is het pointer naar [N x i8]? -> bitcast naar i8*
-                elif (isinstance(pointee, ir.ArrayType) and
-                      isinstance(pointee.element, ir.IntType) and
-                      pointee.element.width == 8):
-                    arg_value = self.builder.bitcast(arg_value, ir.IntType(8).as_pointer())
+            # Float-specifiers: %f, %F, %e, %E, %g, %G, %a, %A → zorg voor double
+            elif spec in ('f', 'F', 'e', 'E', 'g', 'G', 'a', 'A'):
+                # float → double
+                if isinstance(arg_val.type, ir.FloatType):
+                    arg_val = self.builder.fpext(arg_val, ir.DoubleType())
+                # int → double
+                elif isinstance(arg_val.type, ir.IntType):
+                    arg_val = self.builder.sitofp(arg_val, ir.DoubleType())
 
-                # 3) Anders is het bv. pointer naar int -> load de waarde
-                else:
-                    arg_value = self.builder.load(arg_value)
+            # %c → promoted to int
+            elif spec == 'c':
+                if isinstance(arg_val.type, ir.IntType) and arg_val.type.width < 32:
+                    arg_val = self.builder.zext(arg_val, ir.IntType(32))
 
-            # Promoot float naar double indien de format-string '%f' bevat
-            if isinstance(arg_value.type, ir.FloatType) and '%f' in format_str:
-                arg_value = self.builder.fpext(arg_value, ir.DoubleType())
+            # %s → pointer to i8
+            elif spec == 's':
+                if isinstance(arg_val.type, ir.PointerType):
+                    pointee = arg_val.type.pointee
+                    if not (isinstance(pointee, ir.IntType) and pointee.width == 8):
+                        arg_val = self.builder.bitcast(arg_val, ir.IntType(8).as_pointer())
 
-            args.append(arg_value)
+            args.append(arg_val)
 
-        # Roep printf aan met de verzamelde argumenten
+        # 4) Roep printf aan
         return self.builder.call(self.printf, args)
+
 
     def visit_ReturnNode(self, node):
         """Generate LLVM IR code for a return statement"""
