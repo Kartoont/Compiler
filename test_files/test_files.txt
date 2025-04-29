@@ -96,3 +96,9 @@
 ../test_files/parser_tests/function_tests/function_tests_3.c
 ../test_files/parser_tests/function_tests/function_tests_4.c
 ../test_files/parser_tests/function_tests/function_tests_5.c
+../test_files/parser_tests/enum_tests/enum_test_1.c
+../test_files/parser_tests/enum_tests/enum_test_2.c
+../test_files/parser_tests/enum_tests/enum_test_3.c
+../test_files/parser_tests/enum_tests/enum_test_4.c
+../test_files/parser_tests/enum_tests/enum_test_5.c
+../test_files/parser_tests/enum_tests/enum_test_6.c
