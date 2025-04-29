@@ -1,11 +1,6 @@
-#include <stdio.h>
+enum Flags { F0, F1 = 5, F2, F3 = 2, F4 };
 
-#define PI "test"
-
-int main()
-{
-
-	printf("%s\n", PI);
-
-	return 0;
+int main() {
+    int sum = F0 + F2 + F4;
+    return sum;
 }
