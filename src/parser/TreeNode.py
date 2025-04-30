@@ -607,44 +607,69 @@ class StructMemberNode(TreeNode):
 
 
 class StructFieldAssignmentNode(TreeNode):
-    def __init__(self, struct_id_node, field_id_node, value_node):
+    def __init__(self, struct_id_node, field_id_node, value_node, struct_definition):
         super().__init__()
         self.struct_id_node = struct_id_node
         self.field_id_node = field_id_node
         self.value_node = value_node
 
-        self.child_nodes.append(StructFieldAccessNode(struct_id_node, field_id_node))
+        self.child_nodes.append(StructFieldAccessNode(struct_id_node, field_id_node, struct_definition))
         self.child_nodes.append(value_node)
 
         self.value = '='
 
 
 class StructPointerAssignmentNode(TreeNode):
-    def __init__(self, struct_id_node, field_id_node, value_node):
+    def __init__(self, struct_id_node, field_id_node, value_node, struct_definition):
         super().__init__()
         self.struct_id_node = struct_id_node
         self.field_id_node = field_id_node
         self.value_node = value_node
 
-        self.child_nodes.append(StructFieldAccessNode(struct_id_node, field_id_node))
+        self.child_nodes.append(StructPointerAccessNode(struct_id_node, field_id_node, struct_definition))
         self.child_nodes.append(value_node)
 
         self.value = '='
 
 
 class StructFieldAccessNode(TreeNode):
-    def __init__(self, struct_id_node, field_id_node):
+    def __init__(self, struct_id_node, field_id_node, struct_definition):
         super().__init__()
         self.struct_id_node = struct_id_node
         self.field_id_node = field_id_node
 
-        self.value = f"{struct_id_node.value}.{field_id_node.value}"
+        # Determine the index of the field in the struct definition
+        self.index = None
+        for idx, field in enumerate(struct_definition.members):
+            if field.identifier_node.value == field_id_node.value:
+                self.index = idx
+                break
+
+        if self.index is None:
+            raise ValueError(f"Field '{field_id_node.value}' not found in struct '{struct_id_node.value}'")
+
+        self.value = '.'
+
+        self.append_child(self.struct_id_node)
+        self.append_child(self.field_id_node)
 
 
 class StructPointerAccessNode(TreeNode):
-    def __init__(self, struct_id_node, field_id_node):
+    def __init__(self, struct_id_node, field_id_node, struct_definition):
         super().__init__()
         self.struct_id_node = struct_id_node
         self.field_id_node = field_id_node
 
-        self.value = f"{struct_id_node.value}->{field_id_node.value}"
+        # Determine the index of the field in the struct definition
+        self.index = None
+        for idx, field in enumerate(struct_definition.members):
+            if field.identifier_node.value == field_id_node.value:
+                self.index = idx
+                break
+
+        if self.index is None:
+            raise ValueError(f"Field '{field_id_node.value}' not found in struct '{struct_id_node.value}'")
+
+        self.value = '->'
+        self.append_child(self.struct_id_node)
+        self.append_child(self.field_id_node)

@@ -2099,8 +2099,19 @@ class CSTtoASTTransformer(GrammarVisitor):
         # Get the expression to assign to the field
         expr_node = self.visit(ctx.expr())
 
+        # Find the struct Definition
+        struct_name = self.get_symbol_type_for_id(struct_id_node.value)
+
+        struct_name = struct_name.replace("struct", "")
+
+        if struct_name not in self.structs:
+            print(
+                f"[ Error ] line {ctx.start.line}, position {ctx.start.column}: struct '{struct_name}' is not defined")
+            raise Exception("Undefined struct")
+        struct_definition_node = self.structs[struct_name]
+
         # Create the assignment node
-        assignment_node = StructFieldAssignmentNode(struct_id_node, field_id_node, expr_node)
+        assignment_node = StructFieldAssignmentNode(struct_id_node, field_id_node, expr_node, struct_definition_node)
 
         return assignment_node
 
@@ -2117,12 +2128,25 @@ class CSTtoASTTransformer(GrammarVisitor):
         # Get the expression to assign to the field
         expr_node = self.visit(ctx.expr())
 
+        # Find the struct Definition
+        struct_name = self.get_symbol_type_for_id(struct_id_node.value)
+
+        struct_name = struct_name.replace("struct", "")
+        struct_name = struct_name.replace("*", "")
+
+        if struct_name not in self.structs:
+            print(
+                f"[ Error ] line {ctx.start.line}, position {ctx.start.column}: struct '{struct_name}' is not defined")
+            raise Exception("Undefined struct")
+        struct_definition_node = self.structs[struct_name]
+
         # Create the assignment node
-        assignment_node = StructPointerAssignmentNode(struct_id_node, field_id_node, expr_node)
+        assignment_node = StructPointerAssignmentNode(struct_id_node, field_id_node, expr_node, struct_definition_node)
 
         return assignment_node
 
-    def visitStructFieldAccess(self, ctx:GrammarParser.StructFieldAccessContext):
+
+    def visitStructFieldAccess(self, ctx: GrammarParser.StructFieldAccessContext):
         # Get the struct identifier
         struct_id_node = IdentifierNode(ctx.getChild(0).getText())
 
@@ -2132,8 +2156,19 @@ class CSTtoASTTransformer(GrammarVisitor):
         # Get the field identifier
         field_id_node = IdentifierNode(ctx.getChild(2).getText())
 
+        # Retrieve the struct definition
+        struct_name = self.get_symbol_type_for_id(struct_id_node.value)
+        struct_name = struct_name.replace("struct", "")
+
+        if struct_name not in self.structs:
+            print(
+                f"[ Error ] line {ctx.start.line}, position {ctx.start.column}: struct '{struct_name}' is not defined")
+            raise Exception("Undefined struct")
+
+        struct_definition = self.structs[struct_name]
+
         # Create the struct field access node
-        access_node = StructFieldAccessNode(struct_id_node, field_id_node)
+        access_node = StructFieldAccessNode(struct_id_node, field_id_node, struct_definition)
 
         return access_node
 
@@ -2147,8 +2182,20 @@ class CSTtoASTTransformer(GrammarVisitor):
         # Get the field identifier
         field_id_node = IdentifierNode(ctx.getChild(2).getText())
 
+        # Retrieve the struct definition
+        struct_name = self.get_symbol_type_for_id(struct_id_node.value)
+        struct_name = struct_name.replace("struct", "")
+        struct_name = struct_name.replace("*", "")
+
+        if struct_name not in self.structs:
+            print(
+                f"[ Error ] line {ctx.start.line}, position {ctx.start.column}: struct '{struct_name}' is not defined")
+            raise Exception("Undefined struct")
+
+        struct_definition = self.structs[struct_name]
+
         # Create the struct pointer access node
-        access_node = StructPointerAccessNode(struct_id_node, field_id_node)
+        access_node = StructPointerAccessNode(struct_id_node, field_id_node, struct_definition)
 
         return access_node
 

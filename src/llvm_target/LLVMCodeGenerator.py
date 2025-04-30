@@ -515,6 +515,12 @@ class LLVMCodeGenerator:
             print(f"Error: Variable '{var_name}' is not declared.")
             return None
 
+        # Check if this identifier is being used for struct access
+        # If parent is a StructFiledAccessNode and this is the struct_id_node, return the pointer
+        if (hasattr(node, 'parent_node') and
+                type(node.parent_node).__name__ == 'StructFieldAccessNode' and
+                node.parent_node.struct_id_node == node):
+            return var_info.type.pointee
 
         # Als het een array is, retourneer de pointer naar het eerste element.
         if isinstance(var_info, ir.ArrayType):
@@ -1132,6 +1138,18 @@ class LLVMCodeGenerator:
 
         # Verwijder alle sterretjes in één keer
         base_type_str = c_type.replace('*', '').strip()
+
+        # Check if it's a struct type first
+        if base_type_str.startswith("struct"):
+            struct_name = base_type_str[6:].strip()  # Remove "struct " prefix
+            struct_info = self.variables.get(struct_name)
+            if struct_info and 'type' in struct_info:
+                llvm_type = struct_info['type']
+            else:
+                print(f"Warning: Unknown struct type '{struct_name}', using default int type")
+                llvm_type = ir.IntType(32)
+
+            return llvm_type
 
         # Bepaal eerst het basistype
         if base_type_str == "int":
@@ -1761,3 +1779,101 @@ class LLVMCodeGenerator:
         except Exception as e:
             print(f"Error: Failed to load member index {node.member_index} of struct '{struct_name}': {e}")
             return None
+
+    def visit_StructFieldAssignmentNode(self, node):
+        """Struct field assignment"""
+        left = self.visit(node.child_nodes[0])
+        right = self.visit(node.child_nodes[1])
+
+        # Store the value in the struct field
+        self.builder.store(right, left)
+        return None
+
+
+    def visit_StructFieldAccessNode(self, node):
+        """Visit a StructFieldAccessNode to access a struct field"""
+        # Get the struct variable and field name
+        struct_id_node = node.struct_id_node
+        field_name = node.field_id_node.value
+
+        # Get the struct variable
+        struct_name = struct_id_node.value
+        struct_info = self.variables.get(struct_name)
+
+        if not struct_info:
+            print(f"Error: Struct variable '{struct_name}' is not declared.")
+            return None
+
+        # Get the struct type and verify it's a struct type
+        struct_type = struct_info['type']
+        if not isinstance(struct_type, ir.LiteralStructType):
+            print(f"Error: Variable '{struct_name}' is not a struct.")
+            return None
+
+        # Find the field index in the struct
+        field_index = -1
+        if hasattr(node, 'index'):
+            field_index = node.index
+
+        if field_index == -1:
+            print(f"Error: Field '{field_name}' not found in struct '{struct_name}'.")
+            return None
+
+        # Create a GEP instruction to get the pointer to the field
+        indices = [
+            ir.Constant(ir.IntType(32), 0),  # First index for the struct
+            ir.Constant(ir.IntType(32), field_index)  # Field index
+        ]
+
+        field_ptr = self.builder.gep(struct_info['ptr'], indices, name=f"{struct_name}.{field_name}")
+
+        # Load the value from the field
+        self.builder.load(field_ptr, name=f"{struct_name}.{field_name}.load")
+        # Return the pointer to the field
+        return field_ptr
+
+    def visit_StructPointerAssignmentNode(self, node):
+        """Struct pointer assignment"""
+        left = self.visit(node.child_nodes[0])
+        right = self.visit(node.child_nodes[1])
+
+        # Store the value in the struct pointer
+        self.builder.store(right, left)
+        return None
+
+    def visit_StructPointerAccessNode(self, node):
+        """Visit a StructPointerAccessNode to access a struct pointer"""
+        struct_id_node = node.struct_id_node
+        field_name = node.field_id_node.value
+
+        # Get the struct variable
+        struct_name = struct_id_node.value
+        struct_info = self.variables.get(struct_name)
+
+        if not struct_info:
+            print(f"Error: Struct variable '{struct_name}' is not declared.")
+            return None
+
+        # Get the struct type and verify it's a struct type
+        struct_type = struct_info['type']
+        if not isinstance(struct_type, ir.LiteralStructType):
+            print(f"Error: Variable '{struct_name}' is not a struct.")
+            return None
+
+        # Find the field index in the struct
+        field_index = -1
+        if hasattr(node, 'index'):
+            field_index = node.index
+        if field_index == -1:
+            print(f"Error: Field '{field_name}' not found in struct '{struct_name}'.")
+            return None
+        # Create a GEP instruction to get the pointer to the field
+        indices = [
+            ir.Constant(ir.IntType(32), 0),  # First index for the struct
+            ir.Constant(ir.IntType(32), field_index)  # Field index
+        ]
+        field_ptr = self.builder.gep(struct_info['ptr'], indices, name=f"{struct_name}->{field_name}")
+        # Load the value from the field
+        self.builder.load(field_ptr, name=f"{struct_name}.{field_name}.load")
+        # Return the pointer to the field
+        return field_ptr
