@@ -1149,10 +1149,7 @@ class LLVMCodeGenerator:
                 print(f"Warning: Unknown struct type '{struct_name}', using default int type")
                 llvm_type = ir.IntType(32)
 
-            return llvm_type
-
-        # Bepaal eerst het basistype
-        if base_type_str == "int":
+        elif base_type_str == "int":
             llvm_type = ir.IntType(32)
         elif base_type_str == "char":
             llvm_type = ir.IntType(8)
@@ -1837,43 +1834,69 @@ class LLVMCodeGenerator:
         left = self.visit(node.child_nodes[0])
         right = self.visit(node.child_nodes[1])
 
+        if not left or not isinstance(left.type, ir.PointerType):
+            print(f"Error: Left side of assignment is not a pointer.")
+            return None
+
+        if left.type.pointee != right.type:
+            print(f"Type mismatch: can't store {right.type} into {left.type}")
+            return None
+
         # Store the value in the struct pointer
         self.builder.store(right, left)
         return None
 
     def visit_StructPointerAccessNode(self, node):
-        """Visit a StructPointerAccessNode to access a struct pointer"""
-        struct_id_node = node.struct_id_node
+        """Access field through struct pointer (-> operator)"""
+        # Get the struct pointer and field name
+        struct_ptr_var = node.struct_id_node.value
         field_name = node.field_id_node.value
 
-        # Get the struct variable
-        struct_name = struct_id_node.value
-        struct_info = self.variables.get(struct_name)
-
-        if not struct_info:
-            print(f"Error: Struct variable '{struct_name}' is not declared.")
+        # Get the struct pointer variable
+        struct_ptr_info = self.variables.get(struct_ptr_var)
+        if not struct_ptr_info:
+            print(f"Error: Variable '{struct_ptr_var}' is not declared.")
             return None
 
-        # Get the struct type and verify it's a struct type
-        struct_type = struct_info['type']
-        if not isinstance(struct_type, ir.LiteralStructType):
-            print(f"Error: Variable '{struct_name}' is not a struct.")
+        struct_ptr_ptr = struct_ptr_info['ptr']
+
+        # Load to get the actual struct pointer (Point*)
+        # struct_ptr = self.dereference_to_struct(struct_ptr_ptr)
+        struct_ptr = self.dereference_to_struct(struct_ptr_ptr)
+
+        # Check if it's a pointer to a struct type
+        if not isinstance(struct_ptr_info['type'], ir.PointerType):
+            print(f"Error: Variable '{struct_ptr_var}' is not a pointer.")
             return None
 
-        # Find the field index in the struct
-        field_index = -1
-        if hasattr(node, 'index'):
-            field_index = node.index
+        # Get the struct type that this pointer points to
+        pointee_type = struct_ptr_info['type'].pointee
+        if not isinstance(pointee_type, ir.LiteralStructType):
+            print(f"Error: Variable '{struct_ptr_var}' does not point to a struct.")
+            return None
+
+        # Find the field index
+        field_index = getattr(node, 'index', -1)
         if field_index == -1:
-            print(f"Error: Field '{field_name}' not found in struct '{struct_name}'.")
+            print(f"Error: Field '{field_name}' not found in struct pointed to by '{struct_ptr_var}'.")
             return None
-        # Create a GEP instruction to get the pointer to the field
-        indices = [
-            ir.Constant(ir.IntType(32), 0),  # First index for the struct
-            ir.Constant(ir.IntType(32), field_index)  # Field index
-        ]
-        field_ptr = self.builder.gep(struct_info['ptr'], indices, name=f"{struct_name}->{field_name}")
-        # Load the value from the field
-        self.builder.load(field_ptr, name=f"{struct_name}.{field_name}.load")
-        # Return the pointer to the field
+
+        # Create a GEP instruction to get pointer to the specific field
+        # For struct pointers: [0] dereferences the pointer, [field_index] selects the field
+        field_ptr = self.builder.gep(struct_ptr, [
+            ir.Constant(ir.IntType(32), 0),
+            ir.Constant(ir.IntType(32), field_index)
+        ], name=f"{struct_ptr_var}->{field_name}")
+
+        # Return the pointer to the field (caller will decide to load or store)
         return field_ptr
+
+
+    def dereference_to_struct(self, ptr_value):
+        """
+        Recursively dereference a pointer to get the struct type.
+        """
+        current_ptr = ptr_value
+        while isinstance(current_ptr.type.pointee, ir.PointerType):
+            current_ptr = self.builder.load(current_ptr)
+        return current_ptr

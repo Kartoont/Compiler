@@ -6,6 +6,9 @@ struct Point {
 };
 
 int main() {
+    int a = 5;
+    int* p_a;
+    p_a = &a; // Initialize p_a to point to a
 
     struct Point p1;
 

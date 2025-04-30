@@ -6,4 +6,8 @@ node0 [label="{a | Type: int}", style=filled, fillcolor=white];
 symboltable -> node0;
 node1 [label="{p_a | Type: int*}", style=filled, fillcolor=lightyellow];
 symboltable -> node1;
+node2 [label="{p1 | Type: structPoint}", style=filled, fillcolor=white];
+symboltable -> node2;
+node3 [label="{p2 | Type: structPoint*}", style=filled, fillcolor=lightyellow];
+symboltable -> node3;
 }
