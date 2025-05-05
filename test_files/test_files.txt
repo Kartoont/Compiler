@@ -96,6 +96,11 @@
 ../test_files/parser_tests/function_tests/function_tests_3.c
 ../test_files/parser_tests/function_tests/function_tests_4.c
 ../test_files/parser_tests/function_tests/function_tests_5.c
+../test_files/parser_tests/function_tests/test1_function_definition.c
+../test_files/parser_tests/function_tests/test2_recursive_function.c
+../test_files/parser_tests/function_tests/test3_pass_by_value_vs_reference.c
+../test_files/parser_tests/function_tests/test4_void_function.c
+../test_files/parser_tests/function_tests/test5_missing_main.c
 ../test_files/parser_tests/enum_tests/enum_test_1.c
 ../test_files/parser_tests/enum_tests/enum_test_2.c
 ../test_files/parser_tests/enum_tests/enum_test_3.c
