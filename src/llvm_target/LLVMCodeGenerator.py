@@ -1165,14 +1165,11 @@ class LLVMCodeGenerator:
                     else:
                         arg_val = self.builder.trunc(arg_val, ir.IntType(32))
 
-            # Float-specifiers: %f, %F, %e, %E, %g, %G, %a, %A → zorg voor double
-            elif spec in ('f', 'F', 'e', 'E', 'g', 'G', 'a', 'A'):
-                # float → double
-                if isinstance(arg_val.type, ir.FloatType):
-                    arg_val = self.builder.fpext(arg_val, ir.DoubleType())
-                # int → double
-                elif isinstance(arg_val.type, ir.IntType):
-                    arg_val = self.builder.sitofp(arg_val, ir.DoubleType())
+                # # 2) Is het pointer naar [N x i8]? -> bitcast naar i8*
+                # elif (isinstance(pointee, ir.ArrayType) and
+                #       isinstance(pointee.element, ir.IntType) and
+                #       pointee.element.width == 8):
+                #     arg_value = self.builder.bitcast(arg_value, ir.IntType(8).as_pointer())
 
             # %c → promoted to int
             elif spec == 'c':

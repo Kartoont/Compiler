@@ -44,6 +44,7 @@ statement
     | switch inlineComment?
     ;
 
+
 returnType
     : 'int'
     | 'void'
@@ -88,6 +89,7 @@ elseStatement
 block
     : '{' statement* (break ';' | continue ';' )? '}'
     ;
+
 
 ret : RETURN expr ';' inlineComment?;
 
@@ -162,10 +164,10 @@ initElement
     ;
 
 type
-    : ('char' | 'int' | 'float') STAR*
+    : 'void'
+    | ('char' | 'int' | 'float') STAR*
     | 'struct' ID STAR *
     | 'enum' ID STAR *
-    | 'void'
     ;
 
 const : 'const';
