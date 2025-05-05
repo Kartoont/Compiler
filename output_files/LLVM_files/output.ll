@@ -1,4 +1,4 @@
-; ModuleID = "./test_files/parser_tests/test.c"
+; ModuleID = "test_files/parser_tests/enum_tests/enum_test_6.c"
 target triple = "arm64-apple-darwin24.4.0"
 target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-f80:128-n8:16:32:64-S128"
 
@@ -6,11 +6,9 @@ define dso_local i32 @"main"()
 {
 entry:
   %".2" = alloca i32, align 4
-  %".3" = add i32 0, 2
-  %".4" = add i32 %".3", 4
-  store i32 %".4", i32* %".2", align 4
-  %".6" = load i32, i32* %".2"
-  ret i32 %".6"
+  store i32 10, i32* %".2", align 4
+  %".4" = load i32, i32* %".2"
+  ret i32 %".4"
 }
 
 !llvm.module.flags = !{ !0, !1, !2, !3, !4 }
