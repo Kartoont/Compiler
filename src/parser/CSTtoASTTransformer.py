@@ -2567,8 +2567,3 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         return access_node
 
-
-
-
-
-

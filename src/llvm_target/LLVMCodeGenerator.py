@@ -184,19 +184,28 @@ class LLVMCodeGenerator:
             if type(child).__name__ == "StructNode":
                 # Create the identified struct type without setting its body yet
                 struct_name = child.name
-                struct_type = ir.LiteralStructType([])
-                self.struct_types[struct_name] = struct_type
+                # Create an identified struct type (without setting body yet)
+                if struct_name not in self.struct_types:
+                    self.struct_types[struct_name] = ir.IdentifiedStructType(self.module.context, f"struct_{struct_name}")
 
         # Second pass to set body after all types are declared
         for child in self.ast.root.child_nodes:
             if type(child).__name__ == "StructNode":
                 struct_name = child.name
-                struct_type = self.struct_types[struct_name]
+                struct_type = self.struct_types.get(struct_name)
 
                 member_types = []
                 for member in child.members:
                     member_type_str = member.type_node.value
                     # Handle recursive reference
+                    original_member_type_str = member_type_str
+                    if member_type_str.startswith('struct'):
+                        # Remove 'struct' prefix
+                        member_type_str = member_type_str.replace('struct', '').strip()
+                    if member_type_str.endswith('*'):
+                        # Remove '*' suffix
+                        member_type_str = member_type_str[:-1].strip()
+
                     if member_type_str == struct_name:
                         # Insert a pointer to the same struct
                         member_type = ir.PointerType(struct_type)
@@ -204,8 +213,7 @@ class LLVMCodeGenerator:
                         member_type = self._get_llvm_type(member_type_str)
                     member_types.append(member_type)
 
-                struct_type = ir.LiteralStructType(member_types)
-                self.struct_types[struct_name] = struct_type
+                struct_type.set_body(*member_types)
 
     # LLVMCodeGenerator.py
     def visit_ProgramNode(self, node):
@@ -390,7 +398,6 @@ class LLVMCodeGenerator:
 
             alloca = self.builder.alloca(var_type)
             alloca.align = align
-
 
             self.variables[var_name] = {
                 'ptr': alloca,
@@ -1100,7 +1107,7 @@ class LLVMCodeGenerator:
                 llvm_type = llvm_struct
             else:
                 print(f"Warning: Unknown struct type '{struct_name}', using forward declaration.")
-                llvm_type = None
+                self.struct_types[struct_name] = ir.IdentifiedStructType(self.module.context, struct_name)
 
 
         elif base_type_str == "int":
@@ -1815,6 +1822,8 @@ class LLVMCodeGenerator:
         struct_name = node.name
         struct_type = self.struct_types.get(struct_name)
 
+        self.define_struct_type(struct_name, struct_type.elements)
+
         if not struct_type:
             print(f"Error: Struct '{struct_name}' not found in pre-declared types.")
             return None
@@ -1838,6 +1847,17 @@ class LLVMCodeGenerator:
         # Store the struct in the variables dictionary for later use
         self.variables[node.name] = {'ptr': struct_var, 'type': struct_type}
         return struct_var
+
+    def define_struct_type(self, struct_name, field_types):
+        """Define a struct type at the module level"""
+        struct_type = ir.global_context.get_identified_type(f"struct_{struct_name}")
+
+        struct_type.set_body(*field_types)
+
+        self.struct_types[struct_name] = struct_type
+
+        return struct_type
+
 
     def visit_StructMemberNode(self, node):
         """Visit a StructMember node"""
@@ -1966,8 +1986,8 @@ class LLVMCodeGenerator:
         struct_ptr_ptr = struct_ptr_info['ptr']
 
         # Load to get the actual struct pointer (Point*)
-        # struct_ptr = self.dereference_to_struct(struct_ptr_ptr)
         struct_ptr = self.dereference_to_struct(struct_ptr_ptr)
+        # struct_ptr = struct_ptr_ptr
 
         # Check if it's a pointer to a struct type
         if not isinstance(struct_ptr_info['type'], ir.PointerType):
@@ -1976,7 +1996,7 @@ class LLVMCodeGenerator:
 
         # Get the struct type that this pointer points to
         pointee_type = struct_ptr_info['type'].pointee
-        if not isinstance(pointee_type, ir.LiteralStructType):
+        if not isinstance(pointee_type, ir.LiteralStructType) and not isinstance(pointee_type, ir.IdentifiedStructType):
             print(f"Error: Variable '{struct_ptr_var}' does not point to a struct.")
 
         # Find the field index
@@ -1992,9 +2012,8 @@ class LLVMCodeGenerator:
             ir.Constant(ir.IntType(32), field_index)
         ], name=f"{struct_ptr_var}->{field_name}")
 
-        # Get the field type from the struct definition
-        field_type = pointee_type.elements[field_index]
-
+        # Load the value from the field
+        self.builder.load(field_ptr, name=f"{struct_ptr_var}->{field_name}.load")
         # Return the pointer to the field (caller will decide to load or store)
         return field_ptr
 
@@ -2004,6 +2023,7 @@ class LLVMCodeGenerator:
         Recursively dereference a pointer to get the struct type.
         """
         current_ptr = ptr_value
+
         while isinstance(current_ptr.type.pointee, ir.PointerType):
             current_ptr = self.builder.load(current_ptr)
         return current_ptr

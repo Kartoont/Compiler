@@ -1,25 +1,25 @@
 #include <stdio.h>
 
-struct Point {
-    int x;
-    int y;
+struct ListNode {
+    int val;
+    struct ListNode *next;
 };
 
 int main() {
-    struct Point p1;
+    struct ListNode actual_head;
+    struct ListNode *head;
+    head = &actual_head;
 
-    p1.x = 10;
-    p1.y = 20;
-    printf("Point p1: (%d, %d)\n", p1.x, p1.y);
+    head->val = 1;
 
-    struct Point *p2;
-    p2 = &p1;
+    struct ListNode actual_second;
+    struct ListNode *second;
+    second = &actual_second; // If we comment this line, the code shouldn't not compile, but it does and prints 4.
+    actual_second.val = 2;
+    head->next = second;
 
-    p2->x = 30;
-    p2->y = 40;
-    printf("Point p2: (%d, %d)\n", p2->x, p2->y);
-
-    printf("Point p1 after p2 modification: (%d, %d)\n", p1.x, p1.y);
+    printf("First node value: %d\n", head->val);
+    printf("Second node value: %d\n", second->val);
 
     return 0;
 }
