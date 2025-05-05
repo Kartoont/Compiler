@@ -167,26 +167,19 @@ class CSTtoASTTransformer(GrammarVisitor):
                 raise Exception(f"[Error] line {l}: "
                                 f"no definition found for function '{name}'")
 
-            # andere globale variabelen / statements
-            else:
-                self.visit(first)  # eventueel negeren of apart opslaan
 
         # ---------- 3. main() – staat altijd afzonderlijk -----------------
         main_ctx = ctx.mainFunction()  # precies één volgens de grammar
         if main_ctx is None:
             raise Exception("[Error] geen main-functie gevonden")
+
         self.visitMainFunction(main_ctx)
-        # Validate function definitions
+
         for name, info in self.functions.items():
             if info["declared"] and not info["defined"]:
                 l = info["line"]
                 raise Exception(f"[Error] line {l}: "
                                 f"no definition found for function '{name}'")
-
-            # andere globale variabelen / statements
-            else:
-                self.visit(first)  # eventueel negeren of apart opslaan
-
         # ---------- 4. klaar ---------------------------------------------
         return []  # alle knopen zitten nu in de lijsten
 
