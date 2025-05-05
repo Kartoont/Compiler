@@ -93,7 +93,7 @@ class CSTtoASTTransformer(GrammarVisitor):
         self.current_expr_node = None  # help for pointer checks
 
     # ---------------------------------------------------------------------
-    # 3.  transform  →   bouw de uiteindelijke Program-root
+    # 3.  transform  ->   bouw de uiteindelijke Program-root
     # ---------------------------------------------------------------------
     def transform(self, tree, folding=False):
         self.folding = folding
@@ -183,7 +183,7 @@ class CSTtoASTTransformer(GrammarVisitor):
 
 
     # ---------------------------------------------------------------------
-    # 1.  visitMainFunction  →   zet main() als volwaardige FunctionDefinitionNode
+    # 1.  visitMainFunction  ->   zet main() als volwaardige FunctionDefinitionNode
     # ---------------------------------------------------------------------
     def visitMainFunction(self, ctx: GrammarParser.MainFunctionContext):
         # --------------------------------------------------
@@ -1094,7 +1094,7 @@ class CSTtoASTTransformer(GrammarVisitor):
 
             # If we're assigning an array to a pointer (e.g., int* p = nums)
             if id_type and '*' in id_type and '[' in expr_type:
-                # Create an implicit array to pointer conversion (nums → &nums[0])
+                # Create an implicit array to pointer conversion (nums -> &nums[0])
                 base_type, dims = parse_array_type(expr_type)
                 if dims:  # If it's actually an array
                     array_access = ArrayAccessNode(
@@ -1320,7 +1320,7 @@ class CSTtoASTTransformer(GrammarVisitor):
 
             # If we're assigning an array to a pointer (e.g., int* p = nums)
             if var_type and '*' in declared_type and '[' in var_type:
-                # Create an implicit array to pointer conversion (nums → &nums[0])
+                # Create an implicit array to pointer conversion (nums -> &nums[0])
                 base_type, dims = parse_array_type(var_type)
                 if dims:  # If it's actually an array
                     array_access = ArrayAccessNode(
@@ -1530,17 +1530,17 @@ class CSTtoASTTransformer(GrammarVisitor):
                 new_args.append(arg)
                 continue
 
-            # 2. numerieke promotie (char→int→float)
+            # 2. numerieke promotie (char->int->float)
             if base_atype in self.type_ranks and base_ptype in self.type_ranks:
                 new_args.append(CastNode(TypeNode(ptype), arg))
                 continue
 
-            # 3. array-decay  T[] → T*/const T*
+            # 3. array-decay  T[] -> T*/const T*
             if '*' in base_ptype and base_atype and '[' in base_atype:
                 new_args.append(AddressOfNode(arg))
                 continue
 
-            # 4. T* → const T*  (const toevoegen is oké)
+            # 4. T* -> const T*  (const toevoegen is oké)
             if base_ptype.startswith(base_atype) and 'const' in ptype:
                 new_args.append(arg)
                 continue
@@ -1653,72 +1653,81 @@ class CSTtoASTTransformer(GrammarVisitor):
         base_type = "".join(base).strip()
         return base_type, pointer_level
 
+        # ─────────────────────────────────────────────────────────────────────
+        # CSTtoASTTransformer.py   (only the method below changed)
+        # ─────────────────────────────────────────────────────────────────────
     def infer_type(self, node):
         """
-        Best-effort guess for 'char','int','float','int*','int**', etc.
+        Best‑effort guess for C scalar / pointer types.
         """
-        # Literal
+        # ── literals ──────────────────────────────────────────────────
         if isinstance(node, LiteralNode):
-            # Heuristic: check if it's `'x'`, a float, or an int
             val = node.value
-            if isinstance(val, int):
-                return 'int'
-            if isinstance(val, float):
-                return 'float'
+            if isinstance(val, (int, float)):            # already numeric
+                return 'int' if isinstance(val, int) else 'float'
+
             if isinstance(val, str):
-                s = val.strip()
-                if len(s) >= 2 and s.startswith("'") and s.endswith("'"):
+                # numeric text?  try int / float first
+                try:
+                    int(val)
+                    return 'int'
+                except ValueError:
+                    try:
+                        float(val)
+                        return 'float'
+                    except ValueError:
+                        pass
+
+                # one‑character string = char
+                if len(val) == 1:
                     return 'char'
-                if '.' in s:
-                    return 'float'
-                return 'int'
-        # Identifiers
+
+                # everything else → C string literal = char *
+                return 'char*'
+
+        # ── 2. identifiers ────────────────────────────────────────────
         if isinstance(node, IdentifierNode):
             return self.get_symbol_type_for_id(node.value)
+
         if isinstance(node, ConstNode):
-            return self.get_symbol_type_for_id(node.value)  # or treat as e.g. int
+            return self.get_symbol_type_for_id(node.value)
+
+        # ── 3. casts, unary, binary, address‑of, dereference, etc. ─────
+        #     (unchanged, left here for context)
         if isinstance(node, CastNode):
             cast_type = node.type.value
             return cast_type.replace("const ", "")
-        # Binary ops
+
         if isinstance(node, (AddSubNode, MulDivNode, PowerNode,
-                             AndOrNode, ShiftNode,
-                             BitwiseNode)):
+                             AndOrNode, ShiftNode, BitwiseNode)):
             lt = self.infer_type(node.leftChild)
             rt = self.infer_type(node.rightChild)
-
             return self.richer_type(lt, rt)
+
         if isinstance(node, RelationalNode):
             return 'int'
-        # Unary
+
         if isinstance(node, UnaryNode):
             op = node.value
             child_t = self.infer_type(node.child)
-            if op == '!':
-                return 'int'
-            return child_t
-        # Parens
-        if isinstance(node, ParensNode):
-            if node.child_nodes:
-                # Typically one child
-                return self.infer_type(node.child_nodes[0])
-        # AddressOf
+            return 'int' if op == '!' else child_t
+
+        if isinstance(node, ParensNode) and node.child_nodes:
+            return self.infer_type(node.child_nodes[0])
+
         if isinstance(node, AddressOfNode):
             child_t = self.infer_type(node.child_nodes[0])
             if child_t:
                 base, pl = self.split_base_and_pointerlevel(child_t)
                 return base + "*" * (pl + 1)
-        # DereferenceOf
+
         if isinstance(node, DereferenceOfNode):
             child_t = self.infer_type(node.child_nodes[0])
             if child_t:
                 base, pl = self.split_base_and_pointerlevel(child_t)
+                amt = getattr(node, 'amount_of_dereferences', 1)
+                return base + "*" * max(pl - amt, 0)
 
-                amount_of_dereferences = getattr(node, 'amount_of_dereferences', 1)
-                if pl >= amount_of_dereferences:
-                    return base + "*" * (pl - amount_of_dereferences)
-                else:
-                    return None
         return None
 
     def richer_type(self, t1, t2):
@@ -2189,11 +2198,11 @@ class CSTtoASTTransformer(GrammarVisitor):
         if ctx.ID():
             name = ctx.ID().getText()
 
-            # — enum constant →
+            # — enum constant ->
             if name in self.enum_values:
                 return LiteralNode(self.enum_values[name])
 
-            # — #define of const →
+            # — #define of const ->
             value = self.lookup_constant(name)  # helper, zoekt in hele keten
             if value is not None:
                 return LiteralNode(value)

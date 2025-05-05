@@ -1,3 +1,4 @@
+#include <stdio.h>
 int main() {
     int x = 4;
     int y = 5;
@@ -20,4 +21,5 @@ int main() {
     int num_skip_elements = 4;
 
     ptr = ptr + 4*num_skip_elements;
+    printf("%d %d %d %d", is_x, is_y, ptr2, num_skip_elements);
 }
