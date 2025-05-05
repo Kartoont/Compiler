@@ -54,7 +54,7 @@ class LLVMCodeGenerator:
         self.functions = {}
 
         # just after self.scopes = [{}]
-        self.struct_types: dict[str, ir.LiteralStructType] = {}
+        self.struct_types = {}
 
         # stdio.h functions
         for child in self.ast.root.child_nodes:
@@ -178,17 +178,41 @@ class LLVMCodeGenerator:
     def visit_DefineNode(self, node):
         return None
 
+    def _pre_declare_structs(self):
+        """First pass to create empty struct type declarations"""
+        for child in self.ast.root.child_nodes:
+            if type(child).__name__ == "StructNode":
+                # Create the identified struct type without setting its body yet
+                struct_name = child.name
+                struct_type = ir.LiteralStructType([])
+                self.struct_types[struct_name] = struct_type
+
+        # Second pass to set body after all types are declared
+        for child in self.ast.root.child_nodes:
+            if type(child).__name__ == "StructNode":
+                struct_name = child.name
+                struct_type = self.struct_types[struct_name]
+
+                member_types = []
+                for member in child.members:
+                    member_type_str = member.type_node.value
+                    # Handle recursive reference
+                    if member_type_str == struct_name:
+                        # Insert a pointer to the same struct
+                        member_type = ir.PointerType(struct_type)
+                    else:
+                        member_type = self._get_llvm_type(member_type_str)
+                    member_types.append(member_type)
+
+                struct_type = ir.LiteralStructType(member_types)
+                self.struct_types[struct_name] = struct_type
+
     # LLVMCodeGenerator.py
     def visit_ProgramNode(self, node):
         # 1) collect all struct declarations
-        for child in node.child_nodes:
-            if type(child).__name__ in ("StructDeclarationNode", "StructNode"):
-                # assuming child.name is "Device" and child.members is a list of member nodes
-                member_llvm_types = [
-                    self._get_llvm_type(m.type_node.value) for m in child.members
-                ]
-                self.struct_types[child.name] = ir.LiteralStructType(member_llvm_types)
-        # 2) now do your normal code‑gen            …
+        self._pre_declare_structs()
+
+        # 2) now do your normal code‑gen
         for child in node.child_nodes:
             # includes overslaan
             if isinstance(child, IncludeNode):
@@ -1075,8 +1099,9 @@ class LLVMCodeGenerator:
             if llvm_struct is not None:
                 llvm_type = llvm_struct
             else:
-                print(f"Warning: Unknown struct type '{struct_name}', using default int type")
-                llvm_type = ir.IntType(32)
+                print(f"Warning: Unknown struct type '{struct_name}', using forward declaration.")
+                llvm_type = None
+
 
         elif base_type_str == "int":
             llvm_type = ir.IntType(32)
@@ -1787,30 +1812,31 @@ class LLVMCodeGenerator:
             print(f"Error: Struct '{node.name}' has no members.")
             return None
 
-        # Create a new struct type with validated member types
-        try:
-            member_types = [self._get_llvm_type(member.type_node.value) for member in node.members]
-            struct_type = ir.LiteralStructType(member_types)
-        except Exception as e:
-            print(f"Error: Failed to create struct type for '{node.name}': {e}")
+        struct_name = node.name
+        struct_type = self.struct_types.get(struct_name)
+
+        if not struct_type:
+            print(f"Error: Struct '{struct_name}' not found in pre-declared types.")
             return None
 
         # Create a global variable for the struct
-        struct_var = ir.GlobalVariable(self.module, struct_type, name=node.name)
+        struct_var = ir.GlobalVariable(self.module, struct_type, name=f'struct_{node.name}')
         struct_var.linkage = 'internal'  # Set linkage to internal for local use
 
-        # Initialize the struct with default values for each member
-        try:
-            struct_var.initializer = ir.Constant(struct_type, [
-                ir.Constant(self._get_llvm_type(member.type_node.value), 0) for member in node.members
-            ])
-        except Exception as e:
-            print(f"Error: Failed to initialize struct '{node.name}': {e}")
-            return None
+        # Create properly formatted initializer values
+        initializer_values = []
+        for element_type in struct_type.elements:
+            if isinstance(element_type, ir.PointerType):
+                initializer_values.append(ir.Constant(element_type, None))
+            else:
+                initializer_values.append(ir.Constant(element_type, 0))
+
+        # Create a proper struct constant with these values
+        struct_initializer = ir.Constant(struct_type, initializer_values)
+        struct_var.initializer = struct_initializer
 
         # Store the struct in the variables dictionary for later use
         self.variables[node.name] = {'ptr': struct_var, 'type': struct_type}
-
         return struct_var
 
     def visit_StructMemberNode(self, node):
@@ -1882,7 +1908,7 @@ class LLVMCodeGenerator:
 
         # Get the struct type and verify it's a struct type
         struct_type = struct_info['type']
-        if not isinstance(struct_type, ir.LiteralStructType):
+        if not isinstance(struct_type, ir.LiteralStructType) and not isinstance(struct_type, ir.IdentifiedStructType):
             print(f"Error: Variable '{struct_name}' is not a struct.")
             return None
 
@@ -1952,7 +1978,6 @@ class LLVMCodeGenerator:
         pointee_type = struct_ptr_info['type'].pointee
         if not isinstance(pointee_type, ir.LiteralStructType):
             print(f"Error: Variable '{struct_ptr_var}' does not point to a struct.")
-            return None
 
         # Find the field index
         field_index = getattr(node, 'index', -1)
@@ -1966,6 +1991,9 @@ class LLVMCodeGenerator:
             ir.Constant(ir.IntType(32), 0),
             ir.Constant(ir.IntType(32), field_index)
         ], name=f"{struct_ptr_var}->{field_name}")
+
+        # Get the field type from the struct definition
+        field_type = pointee_type.elements[field_index]
 
         # Return the pointer to the field (caller will decide to load or store)
         return field_ptr

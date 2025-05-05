@@ -1,22 +1,22 @@
 #include <stdio.h>
 
-typedef struct {
-    int x;
-    int y;
-} Calculator;
-
-int add_numbers(int a, int b) {
-    return a + b;
-}
+struct ListNode {
+    int val;
+    struct ListNode *next;
+};
 
 int main() {
-    Calculator calc;
-    calc.x = 10;
-    calc.y = 20;
-    calc.add = add_numbers;
+    ListNode *head;
+    head.val = 1;
+    head.next = NULL;
 
-    int result = calc.add(calc.x, calc.y);
-    printf("Result: %d\n", result);
+    ListNode *second;
+    second.val = 2;
+    second.next = NULL;
+    head.next = second;
+
+    printf("First node value: %d\n", head.val);
+    printf("Second node value: %d\n", head.next->val);
 
     return 0;
 }

@@ -104,8 +104,9 @@ class CSTtoASTTransformer(GrammarVisitor):
         for node in (*self.include_nodes,
                      *self.define_nodes,
                      *self.enum_nodes,
-                     *self.function_nodes,
-                     *self.struct_nodes):
+                     *self.struct_nodes,
+                     *self.function_nodes
+                     ):
             program.append_child(node)
 
         self.ast = AST(program)
@@ -2417,12 +2418,6 @@ class CSTtoASTTransformer(GrammarVisitor):
         args = self._check_function_call(fname, args, line, pos)
 
         return FunctionCallNode(fname_node, args)
-
-
-
-
-
-
 
     def visitStructDeclaration(self, ctx:GrammarParser.StructDeclarationContext):
         struct_name = ctx.ID().getText()
