@@ -12,7 +12,7 @@ entry:
   %".2" = alloca {i32}, align 4
   %"d.st" = getelementptr {i32}, {i32}* %".2", i32 0, i32 0
   %"d.st.load" = load i32, i32* %"d.st"
-  store i32 1, i32* %"d.st"
+  store i32 6, i32* %"d.st"
   %".4" = bitcast [11 x i8]* @"printf_fmt_0" to i8*
   %"d.st.1" = getelementptr {i32}, {i32}* %".2", i32 0, i32 0
   %"d.st.load.1" = load i32, i32* %"d.st.1"

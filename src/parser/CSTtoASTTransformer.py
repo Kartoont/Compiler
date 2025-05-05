@@ -2040,19 +2040,33 @@ class CSTtoASTTransformer(GrammarVisitor):
         enum_name = ctx.ID().getText()
         enum_values = {}
 
-        i = 0
+        # Start counting from 0
+        current_value = 0
+
         for enum_value_ctx in ctx.enumList().enumValue():
-            enum_value = enum_value_ctx.ID().getText()
-            enum_values[enum_value] = i
-            i += 1
+            name = enum_value_ctx.ID().getText()
 
+            # Detect explicit initializer with '='
+            if enum_value_ctx.getChildCount() >= 3 and enum_value_ctx.getChild(1).getText() == '=':
+                init_text = enum_value_ctx.getChild(2).getText()
+                try:
+                    current_value = int(init_text)
+                except ValueError:
+                    line, pos = enum_value_ctx.start.line, enum_value_ctx.start.column
+                    raise Exception(
+                        f"[Error] line {line}, pos {pos}: enum constant '{name}' requires an integer constant expression"
+                    )
+
+            # Assign the value and increment for the next constant
+            enum_values[name] = current_value
+            current_value += 1
+
+        # Build and register
         enum_node = EnumNode(enum_name, enum_values)
-
-        self.enum_values.update(enum_values)
         global_table = self.symbol_tables.setdefault("global", SymbolTable("global"))
-        for name, val in enum_values.items():
-            global_table.define_constant(name, val)
-        # ▴▴
+        for const_name, const_val in enum_values.items():
+            global_table.define_constant(const_name, const_val)
+            self.enum_values[const_name] = const_val
 
         return enum_node
 

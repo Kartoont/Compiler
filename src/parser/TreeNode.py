@@ -522,15 +522,20 @@ class BlockNode(TreeNode):
 
 
 class EnumNode(TreeNode):
-    def __init__(self, name, values):
+    def __init__(self, name: str, values: dict[str, int]):
         super().__init__()
-        self.value = "Enum: " + f"{name}"
+        self.value = f"Enum: {name}"
         self.name = name
-        self.values = {val: idx for idx, val in enumerate(values)}
+        self.values = values  # {identifier -> int}
 
-        for val, num in self.values.items():
-            label_node = IdentifierNode(f"{val}")
-            self.append_child(label_node)
+        # Add child nodes so the values appear in tree renders
+        for ident, num in values.items():
+            self.append_child(IdentifierNode(f"{ident} = {num}"))
+
+
+    def __repr__(self) -> str:
+        inner = ", ".join(f"{k}={v}" for k, v in self.values.items())
+        return f"Enum {self.name}{{{inner}}}"
 
 
 class CaseLabelNode(TreeNode):
