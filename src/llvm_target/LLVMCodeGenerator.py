@@ -1166,12 +1166,15 @@ class LLVMCodeGenerator:
             arg_val = self.visit(arg_node)
             spec = specifiers[idx] if idx < len(specifiers) else None
 
-            # Integer-specifiers: %d, %i, %o, %u, %x, %X → zorg voor i32
+            # Integer-specifiers: %d, %i, %o, %u, %x, %X -> zorg voor i32
             if spec in ('d', 'i', 'o', 'u', 'x', 'X'):
-                # float → signed int
+                # float -> signed int
+                if isinstance(arg_val.type, ir.PointerType) and isinstance(arg_val.type.pointee, ir.IntType):
+                    # laad één keer het werkelijke int‑waarde uit de pointer
+                    arg_val = self.builder.load(arg_val)
                 if isinstance(arg_val.type, ir.FloatType) or isinstance(arg_val.type, ir.DoubleType):
                     arg_val = self.builder.fptosi(arg_val, ir.IntType(32))
-                # smaller ints → i32
+                # smaller ints -> i32
                 if isinstance(arg_val.type, ir.IntType) and arg_val.type.width != 32:
                     if arg_val.type.width < 32:
                         arg_val = self.builder.sext(arg_val, ir.IntType(32))
@@ -1184,12 +1187,12 @@ class LLVMCodeGenerator:
                 #       pointee.element.width == 8):
                 #     arg_value = self.builder.bitcast(arg_value, ir.IntType(8).as_pointer())
 
-            # %c → promoted to int
+            # %c -> promoted to int
             elif spec == 'c':
                 if isinstance(arg_val.type, ir.IntType) and arg_val.type.width < 32:
                     arg_val = self.builder.zext(arg_val, ir.IntType(32))
 
-            # %s → pointer to i8
+            # %s -> pointer to i8
             elif spec == 's':
                 if isinstance(arg_val.type, ir.PointerType):
                     pointee = arg_val.type.pointee
@@ -1197,9 +1200,10 @@ class LLVMCodeGenerator:
                         arg_val = self.builder.bitcast(arg_val, ir.IntType(8).as_pointer())
 
             elif spec in ('f', 'F', 'e', 'E', 'g', 'G', 'a', 'A'):
+
                 if isinstance(arg_val.type, ir.IntType):
                     arg_val = self.builder.sitofp(arg_val, ir.DoubleType())
-                # float → double
+                # float -> double
                 elif isinstance(arg_val.type, ir.FloatType):
                     arg_val = self.builder.fpext(arg_val, ir.DoubleType())
 
@@ -1313,7 +1317,7 @@ class LLVMCodeGenerator:
             match = pattern.match(line)
             if match:
                 comment_line = match.group(1)
-                # eventueel extra bewerkingen, bv. '// line X' → 'line X'
+                # eventueel extra bewerkingen, bv. '// line X' -> 'line X'
                 comment_line = comment_line.replace(';', '; ')
                 processed_lines.append(comment_line)
             else:
@@ -1647,7 +1651,7 @@ class LLVMCodeGenerator:
         llvm_param_tys = []
         for p in param_decl_nodes:
             base, dims = parse_array_type(p.type.value)
-            if dims:  # T arr[]  →  T*
+            if dims:  # T arr[]  ->  T*
                 llvm_param_tys.append(
                     ir.PointerType(self._get_llvm_type(base))
                 )

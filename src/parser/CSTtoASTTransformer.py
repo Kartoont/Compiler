@@ -2100,16 +2100,17 @@ class CSTtoASTTransformer(GrammarVisitor):
 
             while current_idx < len(case_nodes):
                 current_case = case_nodes[current_idx]
-
-                # Add statements from this case
                 for stmt in current_case.statements:
-                    if isinstance(stmt, BreakNode):
-                        has_break = True
-                    else:
+
+                    if isinstance(stmt, (BreakNode, ReturnNode, ContinueNode)):
                         all_statements.append(stmt)
+                        has_break = True
+                        break  # stop inner for‑loop
+
+                    all_statements.append(stmt)
 
                 if has_break:
-                    break
+                    break  # stop outer while‑loop
 
                 current_idx += 1
 
@@ -2169,34 +2170,43 @@ class CSTtoASTTransformer(GrammarVisitor):
         return DefaultLabelNode(statements)
 
     def is_constant_expression(self, node):
-        """Check if the given node is a constant expression."""
+        # letterlijke waarden zijn altijd constant
         if isinstance(node, LiteralNode):
             return True
+
+        # identifiers: zoek naar een constante in de hele scope‑keten
         if isinstance(node, IdentifierNode):
-            # Check if the identifier is a constant
-            if self.current_function in self.symbol_tables:
-                st = self.symbol_tables[self.current_function]
-                return node.value in st.constants
+            name = node.value
+
+            # 1) enum‑waardes
+            if name in self.enum_values:
+                return True
+
+            # 2) const‑macros / const‑variabelen, zoek opwaarts
+            st = self.symbol_tables.get(self.current_function)
+            while st is not None:
+                if name in st.constants:
+                    return True
+                st = getattr(st, "parent", None)
+
         return False
 
     def visitConstExpr(self, ctx: GrammarParser.ConstExprContext):
         if ctx.ID():
-            # If it's an identifier, check if it's a constant
-            id_name = ctx.ID().getText()
-            # Check if it's a defined constant in the symbol table
-            if self.current_function in self.symbol_tables:
-                st = self.symbol_tables[self.current_function]
-                if id_name in st.constants:
-                    if self.folding:
-                        return LiteralNode(st.constants[id_name])
-                    else:
-                        return IdentifierNode(id_name)
+            name = ctx.ID().getText()
 
-            return IdentifierNode
-        elif ctx.literal():
-            return self.visit(ctx.literal())
+            # — enum constant →
+            if name in self.enum_values:
+                return LiteralNode(self.enum_values[name])
 
-        return self.visit(ctx.getChild(0))
+            # — #define of const →
+            value = self.lookup_constant(name)  # helper, zoekt in hele keten
+            if value is not None:
+                return LiteralNode(value)
+
+            return IdentifierNode(name)  # fallback
+        else:
+            return self.visit(ctx.getChild(0))
 
     def visitBreak(self, ctx: GrammarParser.BreakContext):
         return BreakNode()
