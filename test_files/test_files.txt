@@ -102,4 +102,5 @@
 ../test_files/parser_tests/enum_tests/enum_test_4.c
 ../test_files/parser_tests/enum_tests/enum_test_5.c
 ../test_files/parser_tests/enum_tests/enum_test_6.c
+../test_files/parser_tests/enum_tests/enum_test_7.c
 ../test_files/parser_tests/struct_tests/basic_Point_test.c
