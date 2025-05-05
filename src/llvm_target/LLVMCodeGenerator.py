@@ -1183,6 +1183,13 @@ class LLVMCodeGenerator:
                     if not (isinstance(pointee, ir.IntType) and pointee.width == 8):
                         arg_val = self.builder.bitcast(arg_val, ir.IntType(8).as_pointer())
 
+            elif spec in ('f', 'F', 'e', 'E', 'g', 'G', 'a', 'A'):
+                if isinstance(arg_val.type, ir.IntType):
+                    arg_val = self.builder.sitofp(arg_val, ir.DoubleType())
+                # float → double
+                elif isinstance(arg_val.type, ir.FloatType):
+                    arg_val = self.builder.fpext(arg_val, ir.DoubleType())
+
             args.append(arg_val)
 
         # 4) Roep printf aan
