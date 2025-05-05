@@ -1,6 +1,13 @@
-enum Flags { F0, F1 = 5, F2, F3 = 2, F4 };
+#include <stdio.h>
+enum State { OFF, ON };
+
+struct Device {
+    enum State st;
+};
 
 int main() {
-    int sum = F0 + F2 + F4;
-    return sum;
+    struct Device d;
+    d.st = ON;
+    printf("State: %d\n", d.st);
+    return 1;
 }

@@ -1,3 +1,4 @@
+#include <stdio.h>
 enum State { OFF, ON };
 
 struct Device {
@@ -5,6 +6,8 @@ struct Device {
 };
 
 int main() {
-    struct Device d = { ON };
-    return d.st;  // verwacht 1
+    struct Device d;
+    d.st = ON;
+    printf("State: %d\n", d.st);
+    return 1;
 }

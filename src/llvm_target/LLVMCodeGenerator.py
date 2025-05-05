@@ -53,6 +53,9 @@ class LLVMCodeGenerator:
 
         self.functions = {}
 
+        # just after self.scopes = [{}]
+        self.struct_types: dict[str, ir.LiteralStructType] = {}
+
         # stdio.h functions
         for child in self.ast.root.child_nodes:
             if isinstance(child, IncludeNode):
@@ -177,7 +180,15 @@ class LLVMCodeGenerator:
 
     # LLVMCodeGenerator.py
     def visit_ProgramNode(self, node):
-        """Visit the root Program node – zonder extra main maken."""
+        # 1) collect all struct declarations
+        for child in node.child_nodes:
+            if type(child).__name__ in ("StructDeclarationNode", "StructNode"):
+                # assuming child.name is "Device" and child.members is a list of member nodes
+                member_llvm_types = [
+                    self._get_llvm_type(m.type_node.value) for m in child.members
+                ]
+                self.struct_types[child.name] = ir.LiteralStructType(member_llvm_types)
+        # 2) now do your normal code‑gen            …
         for child in node.child_nodes:
             # includes overslaan
             if isinstance(child, IncludeNode):
@@ -186,7 +197,9 @@ class LLVMCodeGenerator:
                 #als het een define node is skippen
                 if isinstance(child, DefineNode):
                     continue
-                self.add_source_comment(child.source_text)
+                if self.builder is not None:
+                    # We zijn in een functie, dus we moeten de commentaartekst toevoegen aan de builder
+                    self.builder.comment(child.source_text)
             self.visit(child)
         # niets retourneren en géén builder hier instellen
 
@@ -1057,10 +1070,10 @@ class LLVMCodeGenerator:
 
         # Check if it's a struct type first
         if base_type_str.startswith("struct"):
-            struct_name = base_type_str[6:].strip()  # Remove "struct " prefix
-            struct_info = self.variables.get(struct_name)
-            if struct_info and 'type' in struct_info:
-                llvm_type = struct_info['type']
+            struct_name = base_type_str[6:].strip()
+            llvm_struct = self.struct_types.get(struct_name)
+            if llvm_struct is not None:
+                llvm_type = llvm_struct
             else:
                 print(f"Warning: Unknown struct type '{struct_name}', using default int type")
                 llvm_type = ir.IntType(32)
@@ -1962,3 +1975,6 @@ class LLVMCodeGenerator:
         while isinstance(current_ptr.type.pointee, ir.PointerType):
             current_ptr = self.builder.load(current_ptr)
         return current_ptr
+
+    def visit_EnumNode(self, node):
+        return None
