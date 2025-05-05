@@ -5,6 +5,9 @@ from src.antlr_files.GrammarVisitor import GrammarVisitor
 from src.parser.TransformHelperFunctions import *
 from src.parser.TreeNode import *
 from src.parser.AST import AST
+import re
+import copy
+
 
 
 class SymbolTable:
@@ -14,6 +17,7 @@ class SymbolTable:
         self.constants = {}
         self.children = []
         self.parent: SymbolTable = None
+        self.functions = {}
 
     def define_symbol(self, var_name, var_type, line, pos):
         if self.is_defined(var_name):
@@ -50,6 +54,7 @@ class SymbolTable:
         return None, None
 
 
+
 class CSTtoASTTransformer(GrammarVisitor):
     def __init__(self):
 
@@ -74,6 +79,9 @@ class CSTtoASTTransformer(GrammarVisitor):
         self.defines = {}
         self.define_nodes = set()
 
+        self.function_nodes = []
+        self.functions = {}  # {name: {"signature": sig, "declared": False, "defined": False, "line": line}}
+
         self.structs = {}
         self.struct_nodes = []
 
@@ -86,103 +94,166 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         self.current_expr_node = None  # help for pointer checks
 
+    # ---------------------------------------------------------------------
+    # 3.  transform  →   bouw de uiteindelijke Program-root
+    # ---------------------------------------------------------------------
     def transform(self, tree, folding=False):
         self.folding = folding
-        ast = ProgramNode()
-        ast.value = "Program"
+        self.visit(tree)  # vult alle verzamel-lijsten
 
-        # Visit the tree and collect result
-        result = self.visit(tree)
+        program = ProgramNode(value="Program")
 
-        # Append the includes to the AST
-        for include_node in self.include_nodes:
-            ast.append_child(include_node)
+        for node in (*self.include_nodes,
+                     *self.define_nodes,
+                     *self.enum_nodes,
+                     *self.function_nodes,
+                     *self.struct_nodes):
+            program.append_child(node)
 
-        for define_node in self.define_nodes:
-            ast.append_child(define_node)
+        self.ast = AST(program)
 
-        for enum_node in self.enum_nodes:
-            ast.append_child(enum_node)
-
-        for stuct_node in self.struct_nodes:
-            ast.append_child(stuct_node)
-
-
-        for child in result:
-            ast.append_child(child)
-
-        # Store the final AST
-        self.ast = AST(ast)
-
-        # Debug: Print the symbol tables for each function
-        for func, table in self.symbol_tables.items():
-            print(f"Symbol Table for function '{func}': {table}")
+        #print de symbol tables
+        for name, table in self.symbol_tables.items():
+            print(f"Symbol table for {name}: {table}")
 
         return self.ast
 
     # ------------------------------------------------
     # Grammar start
     # ------------------------------------------------
-
     def visitStart(self, ctx: GrammarParser.StartContext):
-        for include_ctx in ctx.getChildren():
-            if isinstance(include_ctx, GrammarParser.IncludesContext):
-                self.visitIncludes(include_ctx)
 
-        for inculde_guard_ctx in ctx.getChildren():
-            if isinstance(inculde_guard_ctx, GrammarParser.IncludeGuardContext):
-                self.visitIncludeGuard(inculde_guard_ctx)
+        # ---------- 0. globale symbol-table -------------------------------
+        if "global" not in self.symbol_tables:
+            self.symbol_tables["global"] = SymbolTable("global")
+        self.current_function = "global"
 
-        for define_ctx in ctx.getChildren():
-            if isinstance(define_ctx, GrammarParser.DefineContext):
-                define_node = self.visitDefine(define_ctx)
-                self.defines[define_node.macro_node.value] = define_node.value_node.value
-                self.define_nodes.add(define_node)
+        # ---------- 1. include-guards / includes / defines ----------------
+        for ig in ctx.includeGuard():     self.visitIncludeGuard(ig)
+        for inc in ctx.includes():        self.visitIncludes(inc)
+        for d in ctx.define():            self.define_nodes.add(self.visitDefine(d))
 
-        for global_ctx in ctx.globalDeclarations():
-            global_ctx_child = global_ctx.getChild(0)
-            if isinstance(global_ctx_child, GrammarParser.EnumDeclarationContext):
-                enum_node = self.visitEnumDeclaration(global_ctx_child)
-                self.enum_nodes.append(enum_node)
+        # ---------- 2. alle globalDeclarations (voor én na main) ----------
+        for gd in ctx.globalDeclarations():
+            first = gd.getChild(0)
 
-            elif isinstance(global_ctx_child, GrammarParser.StructDeclarationContext):
-                struct_node = self.visitStructDeclaration(global_ctx_child)
+            # functies
+            if isinstance(first, GrammarParser.FunctionDefinitionContext):
+                # main() zit nooit in globalDeclarations
+                self.function_nodes.append(self.visitFunctionDefinition(first))
+
+            elif isinstance(first, GrammarParser.FunctionDeclarationContext):
+                self.function_nodes.append(self.visitFunctionDeclaration(first))
+
+            # enum op top-niveau
+            elif isinstance(first, GrammarParser.EnumDeclarationContext):
+                self.enum_nodes.append(self.visitEnumDeclaration(first))
+
+            # struct declaration
+            elif isinstance(first, GrammarParser.FunctionDeclarationContext):
+                self.function_nodes.append(self.visitFunctionDeclaration(first))
+
+            # enum op top-niveau
+            elif isinstance(first, GrammarParser.EnumDeclarationContext):
+                self.enum_nodes.append(self.visitEnumDeclaration(first))
+
+            elif isinstance(first, GrammarParser.StructDeclarationContext):
+                struct_node = self.visitStructDeclaration(first)
                 self.structs[struct_node.name] = struct_node
 
-            else:
-                if "global" not in self.symbol_tables:
-                    self.current_function = "global"
-                    self.symbol_tables[self.current_function] = SymbolTable("global")
-                self.visit(global_ctx_child)
-
-        self.current_function = "main"
-        self.symbol_tables[self.current_function] = SymbolTable(self.current_function)
-
-        # Now visit the main function (after collecting the includes)
-        return self.visit(ctx.mainFunction())
+        for name, info in self.functions.items():
+            if info["declared"] and not info["defined"]:
+                l = info["line"]
+                raise Exception(f"[Error] line {l}: "
+                                f"no definition found for function '{name}'")
 
 
+        # ---------- 3. main() – staat altijd afzonderlijk -----------------
+        main_ctx = ctx.mainFunction()  # precies één volgens de grammar
+        if main_ctx is None:
+            raise Exception("[Error] geen main-functie gevonden")
 
+        self.visitMainFunction(main_ctx)
+
+        for name, info in self.functions.items():
+            if info["declared"] and not info["defined"]:
+                l = info["line"]
+                raise Exception(f"[Error] line {l}: "
+                                f"no definition found for function '{name}'")
+        # ---------- 4. klaar ---------------------------------------------
+        return []  # alle knopen zitten nu in de lijsten
+
+
+    # ---------------------------------------------------------------------
+    # 1.  visitMainFunction  →   zet main() als volwaardige FunctionDefinitionNode
+    # ---------------------------------------------------------------------
     def visitMainFunction(self, ctx: GrammarParser.MainFunctionContext):
-        statements = []
-        for statement_ctx in ctx.statement():
-            node = self.visit(statement_ctx)
-            node.source_text = statement_ctx.getText()
-            statements.append(node)
+        # --------------------------------------------------
+        # 0.  symbol-table voor main() aanmaken  <--- NIEUW
+        # --------------------------------------------------
+        if "main" not in self.symbol_tables:
+            self.symbol_tables["main"] = SymbolTable("main")
+            # parent = global, zodat upslope-lookups blijven werken
+            self.symbol_tables["main"].parent = self.symbol_tables["global"]
+
+        old_function = self.current_function  # bewaar vorige scope
+        self.current_function = "main"  # <--- BELANGRIJK
+
+        # --------------------------------------------------
+        # 1.  body opbouwen
+        # --------------------------------------------------
+        body = BlockNode(isDifferentScope=True)
+        for stmt_ctx in ctx.statement():
+            stmt_node = self.visit(stmt_ctx)
+            stmt_node.source_text = stmt_ctx.getText()
+            body.add_statement(stmt_node)
 
         if ctx.ret():
-            ret_node = self.visit(ctx.ret()[0])
-            statements.append(ret_node)
+            body.add_statement(self.visit(ctx.ret(0)))
 
-        return statements
+        # --------------------------------------------------
+        # 2.  main in globale symbol-table registreren
+        # --------------------------------------------------
+        global_table = self.symbol_tables["global"]
+        if not global_table.is_defined("main"):
+            global_table.define_symbol("main", "int",
+                                       ctx.start.line, ctx.start.column)
+
+        # (optioneel) ook in self.functions zodat _check_function_call werkt
+        sig = ("int", tuple())
+        self.functions.setdefault("main",
+                                  {"signature": sig, "declared": True,
+                                   "defined": True, "line": ctx.start.line})
+
+        # --------------------------------------------------
+        # 3.  FunctionDefinitionNode bouwen
+        # --------------------------------------------------
+        main_node = FunctionDefinitionNode(
+            TypeNode("int"),
+            IdentifierNode("main"),
+            [],
+            body,
+        )
+        self.function_nodes.append(main_node)
+
+        self.current_function = old_function
+        return None
 
     def visitRet(self, ctx: GrammarParser.RetContext):
         return ReturnNode(self.visit(ctx.expr()))
-    
+
+
+    def visitReturnType(self, ctx:GrammarParser.ReturnTypeContext):
+        if ctx.getChild(0).getText() == 'void':
+            return TypeNode('void')
+        else:
+            return self.visit(ctx.getChild(0))
+
+
     def visitGlobalDeclarations(self, ctx: GrammarParser.GlobalDeclarationsContext):
         node = self.visit(ctx.children[0])
         self.globalVar.append(node)
-    
+
     #-------------------------------------------------
     #Includes
     #-------------------------------------------------
@@ -369,31 +440,10 @@ class CSTtoASTTransformer(GrammarVisitor):
         macro_node = MacroNode(macro_name)
 
         if ctx.const():
-            value_node = self.visit(ctx.const())
-            value = value_node.value
-        else:
-            self.folding = True
+            value_node = self.visit(ctx.const())  # eenvoudige literal
+        else: # we willen de volledige expressie‐AST, zonder direct te vouwen
             value_node = self.visit(ctx.expr())
-            self.folding = False
-            if isinstance(value_node, LiteralNode):
-                value = value_node.value
-            elif isinstance(value_node, ParensNode):
-                # Fold to the inner expression
-                value = value_node.value
-            else:
-                raise Exception("Invalid value for #define. Need either parenthesized expression or literal. Have: " +
-                                type(value_node).__name__)
-
-        # Need to be changed to support global scopes
-        if not self.current_function:
-            target_function = "main"
-        else:
-            target_function = self.current_function
-
-        if target_function not in self.symbol_tables:
-            self.symbol_tables[target_function] = SymbolTable(target_function)
-
-        self.symbol_tables[target_function].define_constant(macro_name, value)
+            self.defines[macro_name] = value_node
 
         return DefineNode(macro_node, value_node)
 
@@ -592,9 +642,10 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         # Chech if it's a macro, if so replace it with the value
         if var_name in self.defines:
-            value = self.defines[var_name]
-            node = LiteralNode(value)
-
+            print(f"[ Info ] line {line}, position {pos}: macro '{var_name}' replaced with its valu")
+            return copy.deepcopy(self.defines[var_name])
+        if var_name in self.enum_values:
+            return LiteralNode(self.enum_values[var_name])
         return node
 
     def visitPrefixIncDec(self, ctx: GrammarParser.PrefixIncDecContext):
@@ -688,8 +739,17 @@ class CSTtoASTTransformer(GrammarVisitor):
         # Controle of het een pointer-type is (indien mogelijk)
         if isinstance(expr_node, IdentifierNode):
             self.check_identifier_defined(expr_node, ctx.start.line, ctx.start.column)
+
+            # Check local symbol table
             symbol_table = self.symbol_tables[self.current_function]
-            if expr_node.value not in symbol_table.symbols or not symbol_table.symbols[expr_node.value].endswith("*"):
+            is_pointer = expr_node.value in symbol_table.symbols and symbol_table.symbols[expr_node.value].endswith("*")
+
+            if not is_pointer and "global" in self.symbol_tables:
+                global_table = self.symbol_tables["global"]
+                is_pointer = expr_node.value in global_table.symbols and global_table.symbols[expr_node.value].endswith(
+                    "*")
+
+            if not is_pointer:
                 print(f"[ Error ] line {ctx.start.line}, position {ctx.start.column}: "
                       f"expression '{expr_node.value}' is not a pointer")
                 raise Exception("Dereferencing non-pointer expression")
@@ -1423,6 +1483,84 @@ class CSTtoASTTransformer(GrammarVisitor):
     # Helper-functies
     # ------------------------------------------------
 
+
+    def _strip_qualifiers(self, t: str) -> str:
+        """
+        Verwijder alle kwalificaties ('const ', 'volatile ', …) uit een type-string.
+        """
+        QUALIFIERS = ("const ")  # voeg er gerust meer toe
+
+        if not t:
+            return t
+        for q in QUALIFIERS:
+            t = t.replace(q, "")
+        return t.strip()
+
+    def _has_const(self, t: str) -> bool:
+        return "const" in t.split()
+
+    # ------------------------------------------------------------
+    #  check_function_call
+    # ------------------------------------------------------------
+    def _check_function_call(self,
+                             fname: str,
+                             arg_nodes: list,
+                             line: int,
+                             pos: int) -> list:
+
+        entry = self.functions.get(fname)
+
+        # ───── Impliciete declaratie ─────
+        if entry is None:
+            raise ValueError(f"[Error] line {line}, pos {pos}: "
+                             f"function '{fname}' is used but not declared.")
+
+        ret_t, param_ts = entry["signature"]
+
+        # ───── Aantal parameters checken ─────
+        if len(arg_nodes) != len(param_ts):
+            raise Exception(f"[Error] line {line}, pos {pos}: "
+                            f"function '{fname}' expects {len(param_ts)} argument(s) "
+                            f"but {len(arg_nodes)} provided")
+
+        # ───── Type-conversies / promoties ─────
+        new_args = []
+        for idx, (arg, ptype) in enumerate(zip(arg_nodes, param_ts), 1):
+            atype = self.infer_type(arg)
+
+            base_ptype = self._strip_qualifiers(ptype)
+            base_atype = self._strip_qualifiers(atype)
+
+            # 1. exact gelijk
+            if base_ptype == base_atype:
+                new_args.append(arg)
+                continue
+
+            # 2. numerieke promotie (char→int→float)
+            if base_atype in self.type_ranks and base_ptype in self.type_ranks:
+                new_args.append(CastNode(TypeNode(ptype), arg))
+                continue
+
+            # 3. array-decay  T[] → T*/const T*
+            if '*' in base_ptype and base_atype and '[' in base_atype:
+                new_args.append(AddressOfNode(arg))
+                continue
+
+            # 4. T* → const T*  (const toevoegen is oké)
+            if base_ptype.startswith(base_atype) and 'const' in ptype:
+                new_args.append(arg)
+                continue
+
+            raise Exception(f"[Error] line {line}, pos {pos}: "
+                            f"type mismatch on arg {idx} when calling '{fname}' "
+                            f"('{atype}' given, '{ptype}' required)")
+
+        return new_args
+
+    def _fun_signature(self, return_type_node, args):
+        param_types = [p.type.value for p in args] if args else []
+        return (return_type_node.value, tuple(param_types))  # hashable
+
     def check_identifier_defined(self, identifier_node, line, pos):
         if self.current_function is None:
             return False
@@ -1799,7 +1937,6 @@ class CSTtoASTTransformer(GrammarVisitor):
                 if expr_index < len(ctx.expr()):
                     # Als er nog een expr is, verwerk die
                     next_expr_ctx = ctx.expr(expr_index)
-
                     node = self.visit(next_expr_ctx)
                     args.append(node)
                     expr_index += 1
@@ -1899,21 +2036,37 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         return ElseNode(None, else_block,None)
 
-
-
     def visitEnumDeclaration(self, ctx: GrammarParser.EnumDeclarationContext):
         enum_name = ctx.ID().getText()
         enum_values = {}
 
-        i = 0
+        # Start counting from 0
+        current_value = 0
+
         for enum_value_ctx in ctx.enumList().enumValue():
-            enum_value = enum_value_ctx.ID().getText()
-            enum_values[enum_value] = i
-            i += 1
+            name = enum_value_ctx.ID().getText()
 
+            # Detect explicit initializer with '='
+            if enum_value_ctx.getChildCount() >= 3 and enum_value_ctx.getChild(1).getText() == '=':
+                init_text = enum_value_ctx.getChild(2).getText()
+                try:
+                    current_value = int(init_text)
+                except ValueError:
+                    line, pos = enum_value_ctx.start.line, enum_value_ctx.start.column
+                    raise Exception(
+                        f"[Error] line {line}, pos {pos}: enum constant '{name}' requires an integer constant expression"
+                    )
+
+            # Assign the value and increment for the next constant
+            enum_values[name] = current_value
+            current_value += 1
+
+        # Build and register
         enum_node = EnumNode(enum_name, enum_values)
-
-        self.enum_values.update(enum_values)
+        global_table = self.symbol_tables.setdefault("global", SymbolTable("global"))
+        for const_name, const_val in enum_values.items():
+            global_table.define_constant(const_name, const_val)
+            self.enum_values[const_name] = const_val
 
         return enum_node
 
@@ -1947,16 +2100,17 @@ class CSTtoASTTransformer(GrammarVisitor):
 
             while current_idx < len(case_nodes):
                 current_case = case_nodes[current_idx]
-
-                # Add statements from this case
                 for stmt in current_case.statements:
-                    if isinstance(stmt, BreakNode):
-                        has_break = True
-                    else:
+
+                    if isinstance(stmt, (BreakNode, ReturnNode, ContinueNode)):
                         all_statements.append(stmt)
+                        has_break = True
+                        break  # stop inner for‑loop
+
+                    all_statements.append(stmt)
 
                 if has_break:
-                    break
+                    break  # stop outer while‑loop
 
                 current_idx += 1
 
@@ -2016,40 +2170,272 @@ class CSTtoASTTransformer(GrammarVisitor):
         return DefaultLabelNode(statements)
 
     def is_constant_expression(self, node):
-        """Check if the given node is a constant expression."""
+        # letterlijke waarden zijn altijd constant
         if isinstance(node, LiteralNode):
             return True
+
+        # identifiers: zoek naar een constante in de hele scope‑keten
         if isinstance(node, IdentifierNode):
-            # Check if the identifier is a constant
-            if self.current_function in self.symbol_tables:
-                st = self.symbol_tables[self.current_function]
-                return node.value in st.constants
+            name = node.value
+
+            # 1) enum‑waardes
+            if name in self.enum_values:
+                return True
+
+            # 2) const‑macros / const‑variabelen, zoek opwaarts
+            st = self.symbol_tables.get(self.current_function)
+            while st is not None:
+                if name in st.constants:
+                    return True
+                st = getattr(st, "parent", None)
+
         return False
 
     def visitConstExpr(self, ctx: GrammarParser.ConstExprContext):
         if ctx.ID():
-            # If it's an identifier, check if it's a constant
-            id_name = ctx.ID().getText()
-            # Check if it's a defined constant in the symbol table
-            if self.current_function in self.symbol_tables:
-                st = self.symbol_tables[self.current_function]
-                if id_name in st.constants:
-                    if self.folding:
-                        return LiteralNode(st.constants[id_name])
-                    else:
-                        return IdentifierNode(id_name)
+            name = ctx.ID().getText()
 
-            return IdentifierNode
-        elif ctx.literal():
-            return self.visit(ctx.literal())
+            # — enum constant →
+            if name in self.enum_values:
+                return LiteralNode(self.enum_values[name])
 
-        return self.visit(ctx.getChild(0))
+            # — #define of const →
+            value = self.lookup_constant(name)  # helper, zoekt in hele keten
+            if value is not None:
+                return LiteralNode(value)
+
+            return IdentifierNode(name)  # fallback
+        else:
+            return self.visit(ctx.getChild(0))
 
     def visitBreak(self, ctx: GrammarParser.BreakContext):
         return BreakNode()
 
     def visitContinue(self, ctx: GrammarParser.ContinueContext):
         return ContinueNode()
+
+
+    def visitFunctionDeclaration(self, ctx: GrammarParser.FunctionDeclarationContext):
+        """
+        Behandelt een functiedeclaratie, bv.:
+            int foo(int a, float b);
+        """
+        line = ctx.start.line
+        pos = ctx.start.column
+
+        return_type_node = self.visit(ctx.returnType())
+        function_name = ctx.ID().getText()
+        if "global" not in self.symbol_tables:
+            self.symbol_tables["global"] = SymbolTable("global")
+        global_table = self.symbol_tables["global"]
+        if not global_table.is_defined(function_name):
+            global_table.define_symbol(function_name, return_type_node.value, line, pos)
+
+        function_name_node = IdentifierNode(function_name)
+
+        args = []
+        if ctx.functionArgumentList() is not None:
+            args = self.visitFunctionArgumentList(ctx.functionArgumentList())
+
+        sig = self._fun_signature(return_type_node, args)
+        entry = self.functions.get(function_name)
+
+        if entry is None:
+            self.functions[function_name] = {
+                "signature": sig, "declared": True,
+                "defined": False, "line": line
+            }
+        else:
+            # dubbel gedeclareerd?
+            if entry["declared"]:
+                raise Exception(f"[Error] line {line}, pos {pos}: "
+                                f"re-declaration of function '{function_name}'")
+            # signature mismatch?
+            if entry["signature"] != sig:
+                raise Exception(f"[Error] line {line}, pos {pos}: "
+                                f"declaration of '{function_name}' "
+                                f"does not match previous signature")
+            entry["declared"] = True
+
+        # Return a FunctionDeclarationNode (if you have such a node), or handle as needed
+        return FunctionDeclarationNode(return_type_node, function_name_node, args)
+
+    def visitFunctionArgumentList(self, ctx: GrammarParser.FunctionArgumentListContext):
+        """
+        Verwerkt alle parameters in een functionArgumentList,
+        bv:   (const)? int x [][...], float y  ...
+        en geeft een lijst van bijv. DeclarationNodes terug.
+        """
+        parameters = []
+        if not ctx:
+            return parameters
+
+        # De grammar definieert dat er meerdere parameters kunnen staan, gescheiden door komma's.
+        # We kunnen ze dus splitsen door te kijken naar subregels of kinderen.
+        # Hier gebruiken we vaak ctx.getChildren() en filteren we komma’s weg.
+        child_list = [c for c in ctx.getChildren() if c.getText() != ',']
+
+        i = 0
+        while i < len(child_list):
+            maybe_const = None
+            # Check of er 'const' staat
+            if child_list[i].getText() == 'const':
+                maybe_const = 'const'
+                i += 1
+
+            # Vervolgens het type (int, float, char, etc. eventueel met *)
+            type_node = self.visit(child_list[i])  # Dit zou moeten resulteren in een TypeNode
+            i += 1
+
+            # Dan de naam van de parameter
+            param_name = child_list[i].getText()
+            param_id_node = IdentifierNode(param_name)
+            i += 1
+
+            # Check of er array-dimensies zijn: '[' expr? ']' mogelijk herhaald.
+            # Zolang het volgende token '[' is, parsen we die.
+            while i < len(child_list) and child_list[i].getText() == '[':
+                i += 1  # sla '[' over
+                # check expr of ']'?
+                if child_list[i].getText() != ']':
+                    # Het is een expr
+                    dim_expr = self.visit(child_list[i])
+                    i += 1
+                    # Sluitende ']'
+                    if child_list[i].getText() == ']':
+                        i += 1
+                    # Voeg deze dimensie toe aan de type-beschrijving
+                    # bijv. type_node.value += f"[{dim_expr.value}]"
+                    # Of maak er later in je AST-structuur iets voor
+                    type_node.value += f"[{dim_expr.value}]"
+                else:
+                    # Direct ']' => ongespecificeerde arraydim
+                    i += 1
+                    type_node.value += "[]"
+
+            # Bouw een DeclarationNode om de parameter in de AST te representeren
+            param_decl_node = DeclarationNode(type_node, param_id_node)
+
+            # Als 'const' van toepassing is, voeg dat toe aan de type-string
+            if maybe_const:
+                param_decl_node.type.value = "const " + param_decl_node.type.value
+
+            parameters.append(param_decl_node)
+
+        return parameters
+
+    # --------------------------------------------------------------------
+    #  visitFunctionDefinition  – eerst pre-declareren, dan body parsen
+    # --------------------------------------------------------------------
+    def visitFunctionDefinition(self, ctx: GrammarParser.FunctionDefinitionContext):
+        line, pos = ctx.start.line, ctx.start.column
+
+        # ── 1. naam & return-type ────────────────────────────────────────
+        return_type_node = self.visit(ctx.returnType())
+        function_name = ctx.ID().getText()
+        function_name_nd = IdentifierNode(function_name)
+
+        # ── 2. parameterlijst ophalen ───────────────────────────────────
+        args = []
+        if ctx.functionArgumentList():
+            args = self.visitFunctionArgumentList(ctx.functionArgumentList())
+
+        global_table = self.symbol_tables["global"]
+        if not global_table.is_defined(function_name):
+            global_table.define_symbol(function_name,
+                                       return_type_node.value,
+                                       line, pos)
+
+        # ── 3. PRE-DECLARE (voordat we de body inlopen) ──────────────────
+        sig = self._fun_signature(return_type_node, args)
+        entry = self.functions.get(function_name)
+        if entry is None:
+            self.functions[function_name] = {
+                "signature": sig,
+                "declared": True,
+                "defined": False,
+                "line": line,
+            }
+        else:
+            if entry["defined"]:
+                raise Exception(f"[Error] line {line}, pos {pos}: "
+                                f"multiple definitions of function '{function_name}'")
+            if entry["signature"] != sig:
+                raise Exception(f"[Error] line {line}, pos {pos}: "
+                                f"definition of '{function_name}' does not match earlier declaration")
+            entry["declared"] = True  # kan False zijn bij impliciete decl.
+
+        # ── 4. symbol-table voor deze functie ────────────────────────────
+        self.symbol_tables[function_name] = SymbolTable(function_name)
+        self.symbol_tables[function_name].parent = self.symbol_tables.get("global")
+        old_function = self.current_function
+        self.current_function = function_name
+
+        # parameters in symbol-table zetten
+        for p in args:
+            self.symbol_tables[function_name].define_symbol(
+                p.identifier.value, p.type.value, line, pos
+            )
+
+        # ── 5. body parsen ───────────────────────────────────────────────
+        body_block = BlockNode(isDifferentScope=True)
+        for stmt_ctx in ctx.block().statement():
+            stmt_node = self.visit(stmt_ctx)
+            stmt_node.source_text = stmt_ctx.getText()
+            body_block.add_statement(stmt_node)
+
+        # for param in reversed(args):
+        #     decl = DeclarationNode(param.type, param.identifier)
+        #     body_block.child_nodes.insert(0, decl)
+
+        self.current_function = old_function
+
+        # ── 6. definitie markeren ────────────────────────────────────────
+        self.functions[function_name]["defined"] = True
+
+        # ── 7. AST-node teruggeven ───────────────────────────────────────
+        return FunctionDefinitionNode(
+            return_type_node,
+            function_name_nd,
+            args,
+            body_block,
+        )
+
+    def visitCustomFunction(self, ctx: GrammarParser.CustomFunctionContext):
+        line, pos = ctx.start.line, ctx.start.column
+        fname = ctx.ID().getText()
+        fname_node = IdentifierNode(fname)
+
+        args: List[TreeNode] = []
+        for arg_list_ctx in ctx.argumentList():
+            args.extend(self.visitArgumentList(arg_list_ctx))
+
+        # <<< NIEUW >>>
+        args = self._check_function_call(fname, args, line, pos)
+
+        return FunctionCallNode(fname_node, args)
+
+    # ------------------------------------------------------------
+    #  Utility: verwijder kwalificaties overal in de type-string
+    # ------------------------------------------------------------
+
+    def _strip_qualifiers(self, t: str) -> str:
+        """
+        Verwijder 'const' (en later evt. andere kwalificaties) waar ze ook staan
+        zodat  'const int', 'int const', 'int * const', ...
+        allemaal terugvallen op hun basistype.
+        """
+        if not t:
+            return t
+        # 1. haal woorden const/volatile weg
+        t = re.sub(r'\b(const)\b', '', t)
+        # 2. dubbelspaties opruimen
+        return re.sub(r'\s+', ' ', t).strip()
+
+
+
+
+
 
     def visitStructDeclaration(self, ctx:GrammarParser.StructDeclarationContext):
         struct_name = ctx.ID().getText()
@@ -2198,4 +2584,226 @@ class CSTtoASTTransformer(GrammarVisitor):
         access_node = StructPointerAccessNode(struct_id_node, field_id_node, struct_definition)
 
         return access_node
+
+
+    def visitFunctionDeclaration(self, ctx: GrammarParser.FunctionDeclarationContext):
+        """
+        Behandelt een functiedeclaratie, bv.:
+            int foo(int a, float b);
+        """
+        line = ctx.start.line
+        pos = ctx.start.column
+
+        return_type_node = self.visit(ctx.returnType())
+        function_name = ctx.ID().getText()
+        if "global" not in self.symbol_tables:
+            self.symbol_tables["global"] = SymbolTable("global")
+        global_table = self.symbol_tables["global"]
+        if not global_table.is_defined(function_name):
+            global_table.define_symbol(function_name, return_type_node.value, line, pos)
+
+        function_name_node = IdentifierNode(function_name)
+
+        args = []
+        if ctx.functionArgumentList() is not None:
+            args = self.visitFunctionArgumentList(ctx.functionArgumentList())
+
+        sig = self._fun_signature(return_type_node, args)
+        entry = self.functions.get(function_name)
+
+        if entry is None:
+            self.functions[function_name] = {
+                "signature": sig, "declared": True,
+                "defined": False, "line": line
+            }
+        else:
+            # dubbel gedeclareerd?
+            if entry["declared"]:
+                raise Exception(f"[Error] line {line}, pos {pos}: "
+                                f"re-declaration of function '{function_name}'")
+            # signature mismatch?
+            if entry["signature"] != sig:
+                raise Exception(f"[Error] line {line}, pos {pos}: "
+                                f"declaration of '{function_name}' "
+                                f"does not match previous signature")
+            entry["declared"] = True
+
+        # Return a FunctionDeclarationNode (if you have such a node), or handle as needed
+        return FunctionDeclarationNode(return_type_node, function_name_node, args)
+
+    def visitFunctionArgumentList(self, ctx: GrammarParser.FunctionArgumentListContext):
+        """
+        Verwerkt alle parameters in een functionArgumentList,
+        bv:   (const)? int x [][...], float y  ...
+        en geeft een lijst van bijv. DeclarationNodes terug.
+        """
+        parameters = []
+        if not ctx:
+            return parameters
+
+        # De grammar definieert dat er meerdere parameters kunnen staan, gescheiden door komma's.
+        # We kunnen ze dus splitsen door te kijken naar subregels of kinderen.
+        # Hier gebruiken we vaak ctx.getChildren() en filteren we komma’s weg.
+        child_list = [c for c in ctx.getChildren() if c.getText() != ',']
+
+        i = 0
+        while i < len(child_list):
+            maybe_const = None
+            # Check of er 'const' staat
+            if child_list[i].getText() == 'const':
+                maybe_const = 'const'
+                i += 1
+
+            # Vervolgens het type (int, float, char, etc. eventueel met *)
+            type_node = self.visit(child_list[i])  # Dit zou moeten resulteren in een TypeNode
+            i += 1
+
+            # Dan de naam van de parameter
+            param_name = child_list[i].getText()
+            param_id_node = IdentifierNode(param_name)
+            i += 1
+
+            # Check of er array-dimensies zijn: '[' expr? ']' mogelijk herhaald.
+            # Zolang het volgende token '[' is, parsen we die.
+            while i < len(child_list) and child_list[i].getText() == '[':
+                i += 1  # sla '[' over
+                # check expr of ']'?
+                if child_list[i].getText() != ']':
+                    # Het is een expr
+                    dim_expr = self.visit(child_list[i])
+                    i += 1
+                    # Sluitende ']'
+                    if child_list[i].getText() == ']':
+                        i += 1
+                    # Voeg deze dimensie toe aan de type-beschrijving
+                    # bijv. type_node.value += f"[{dim_expr.value}]"
+                    # Of maak er later in je AST-structuur iets voor
+                    type_node.value += f"[{dim_expr.value}]"
+                else:
+                    # Direct ']' => ongespecificeerde arraydim
+                    i += 1
+                    type_node.value += "[]"
+
+            # Bouw een DeclarationNode om de parameter in de AST te representeren
+            param_decl_node = DeclarationNode(type_node, param_id_node)
+
+            # Als 'const' van toepassing is, voeg dat toe aan de type-string
+            if maybe_const:
+                param_decl_node.type.value = "const " + param_decl_node.type.value
+
+            parameters.append(param_decl_node)
+
+        return parameters
+
+    # --------------------------------------------------------------------
+    #  visitFunctionDefinition  – eerst pre-declareren, dan body parsen
+    # --------------------------------------------------------------------
+    def visitFunctionDefinition(self, ctx: GrammarParser.FunctionDefinitionContext):
+        line, pos = ctx.start.line, ctx.start.column
+
+        # ── 1. naam & return-type ────────────────────────────────────────
+        return_type_node = self.visit(ctx.returnType())
+        function_name = ctx.ID().getText()
+        function_name_nd = IdentifierNode(function_name)
+
+        # ── 2. parameterlijst ophalen ───────────────────────────────────
+        args = []
+        if ctx.functionArgumentList():
+            args = self.visitFunctionArgumentList(ctx.functionArgumentList())
+
+        global_table = self.symbol_tables["global"]
+        if not global_table.is_defined(function_name):
+            global_table.define_symbol(function_name,
+                                       return_type_node.value,
+                                       line, pos)
+
+        # ── 3. PRE-DECLARE (voordat we de body inlopen) ──────────────────
+        sig = self._fun_signature(return_type_node, args)
+        entry = self.functions.get(function_name)
+        if entry is None:
+            self.functions[function_name] = {
+                "signature": sig,
+                "declared": True,
+                "defined": False,
+                "line": line,
+            }
+        else:
+            if entry["defined"]:
+                raise Exception(f"[Error] line {line}, pos {pos}: "
+                                f"multiple definitions of function '{function_name}'")
+            if entry["signature"] != sig:
+                raise Exception(f"[Error] line {line}, pos {pos}: "
+                                f"definition of '{function_name}' does not match earlier declaration")
+            entry["declared"] = True  # kan False zijn bij impliciete decl.
+
+        # ── 4. symbol-table voor deze functie ────────────────────────────
+        self.symbol_tables[function_name] = SymbolTable(function_name)
+        self.symbol_tables[function_name].parent = self.symbol_tables.get("global")
+        old_function = self.current_function
+        self.current_function = function_name
+
+        # parameters in symbol-table zetten
+        for p in args:
+            self.symbol_tables[function_name].define_symbol(
+                p.identifier.value, p.type.value, line, pos
+            )
+
+        # ── 5. body parsen ───────────────────────────────────────────────
+        body_block = BlockNode(isDifferentScope=True)
+        for stmt_ctx in ctx.block().statement():
+            stmt_node = self.visit(stmt_ctx)
+            stmt_node.source_text = stmt_ctx.getText()
+            body_block.add_statement(stmt_node)
+
+        # for param in reversed(args):
+        #     decl = DeclarationNode(param.type, param.identifier)
+        #     body_block.child_nodes.insert(0, decl)
+
+        self.current_function = old_function
+
+        # ── 6. definitie markeren ────────────────────────────────────────
+        self.functions[function_name]["defined"] = True
+
+        # ── 7. AST-node teruggeven ───────────────────────────────────────
+        return FunctionDefinitionNode(
+            return_type_node,
+            function_name_nd,
+            args,
+            body_block,
+        )
+
+    def visitCustomFunction(self, ctx: GrammarParser.CustomFunctionContext):
+        line, pos = ctx.start.line, ctx.start.column
+        fname = ctx.ID().getText()
+        fname_node = IdentifierNode(fname)
+
+        args: List[TreeNode] = []
+        for arg_list_ctx in ctx.argumentList():
+            args.extend(self.visitArgumentList(arg_list_ctx))
+
+        # <<< NIEUW >>>
+        args = self._check_function_call(fname, args, line, pos)
+
+        return FunctionCallNode(fname_node, args)
+
+    # ------------------------------------------------------------
+    #  Utility: verwijder kwalificaties overal in de type-string
+    # ------------------------------------------------------------
+
+    def _strip_qualifiers(self, t: str) -> str:
+        """
+        Verwijder 'const' (en later evt. andere kwalificaties) waar ze ook staan
+        zodat  'const int', 'int const', 'int * const', ...
+        allemaal terugvallen op hun basistype.
+        """
+        if not t:
+            return t
+        # 1. haal woorden const/volatile weg
+        t = re.sub(r'\b(const)\b', '', t)
+        # 2. dubbelspaties opruimen
+        return re.sub(r'\s+', ' ', t).strip()
+
+
+
+
 

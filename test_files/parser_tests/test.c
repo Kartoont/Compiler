@@ -1,21 +1,13 @@
 #include <stdio.h>
+enum State { OFF = 5, ON = 6};
+
+struct Device {
+    enum State st;
+};
 
 int main() {
-    int a = 5;
-    int b = 10;
-    int c = 15;
-    int d = 5;
-    float x = 7.5;
-    float y = 12.3;
-
-    int result = 0;
-
-    printf("%d\n",!(c / a) && (d * 5 / a >= c));
-
-    if (!(c / a) && (d * 5 / a >= c)) {
-        printf("Branch 5.1: Deeply nested true condition (should execute)\n");
-    } else {
-        printf("Branch 5.2: Deeply nested false condition (shouldn't execute)\n");}
-
-    return 0;
+    struct Device d;
+    d.st = ON;
+    printf("State: %d\n", d.st);
+    return 1;
 }

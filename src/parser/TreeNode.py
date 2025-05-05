@@ -96,9 +96,10 @@ class TreeNode:
 
 
 class ProgramNode(TreeNode):
-    def __init__(self):
+    def __init__(self, value):
         super().__init__()
         self.stdio_include = False
+        self.value = value
 
 
 class IdentifierNode(TreeNode):
@@ -377,13 +378,18 @@ class ArgumentNode(TreeNode):
         self.expression = self.append_child(expression)
 
 
-class FunctionCallNode:
-    def __init__(self, function_name, arguments):
-        self.function_name = function_name
-        self.arguments = arguments
+class FunctionCallNode(TreeNode):
+    def __init__(self, function_name: IdentifierNode, arguments: List[TreeNode]):
+        super().__init__()
+        self.function_name = self.append_child(function_name)
+        self.parameters = []
+        for arg in arguments:
+            self.parameters.append(self.append_child(arg))
+        self.value = "FunctionCall"
+
 
     def __repr__(self):
-        return f"FunctionCallNode({self.function_name}, {self.arguments})"
+        return f"FunctionCallNode({self.function_name}, {self.parameters})"
 
 
 class ArrayNode(TreeNode):
@@ -516,15 +522,20 @@ class BlockNode(TreeNode):
 
 
 class EnumNode(TreeNode):
-    def __init__(self, name, values):
+    def __init__(self, name: str, values: dict[str, int]):
         super().__init__()
-        self.value = "Enum: " + f"{name}"
+        self.value = f"Enum: {name}"
         self.name = name
-        self.values = {val: idx for idx, val in enumerate(values)}
+        self.values = values  # {identifier -> int}
 
-        for val, num in self.values.items():
-            label_node = IdentifierNode(f"{val}")
-            self.append_child(label_node)
+        # Add child nodes so the values appear in tree renders
+        for ident, num in values.items():
+            self.append_child(IdentifierNode(f"{ident} = {num}"))
+
+
+    def __repr__(self) -> str:
+        inner = ", ".join(f"{k}={v}" for k, v in self.values.items())
+        return f"Enum {self.name}{{{inner}}}"
 
 
 class CaseLabelNode(TreeNode):
@@ -557,7 +568,6 @@ class ContinueNode(TreeNode):
         super().__init__()
         self.value = "continue"
 
-
 class DefineNode(TreeNode):
     def __init__(self, macro_node, value_node):
         super().__init__()
@@ -572,11 +582,41 @@ class DefineNode(TreeNode):
     def __repr__(self):
         return f"#define {self.macro_node.value} {self.value_node.value}"
 
-
 class MacroNode(TreeNode):
     def __init__(self, name):
         super().__init__()
         self.value = name
+
+class VoidNode(TreeNode):
+    def __init__(self):
+        super().__init__()
+        self.value = "void"
+
+class FunctionDeclarationNode(TreeNode):
+    def __init__(self, return_type: TypeNode, function_ID_node: IdentifierNode, args: List[TreeNode]):
+        super().__init__()
+        self.return_type = self.append_child(return_type)
+        self.value = 'FunctionDeclaration'
+        self.function_name = self.append_child(function_ID_node)
+        self.args = []
+        for arg in args:
+            self.args.append(self.append_child(arg))
+
+class FunctionDefinitionNode(TreeNode):
+    """
+    Voorbeeld-implementatie van een functiedefinitie:
+    """
+
+    def __init__(self, return_type: TreeNode, function_name: TreeNode,
+                 parameters: List[TreeNode], body: TreeNode):
+        super().__init__()
+        self.value = "FunctionDefinition"
+        self.return_type = self.append_child(return_type)
+        self.function_name = self.append_child(function_name)
+        self.parameters = []
+        for p in parameters:
+            self.parameters.append(self.append_child(p))
+        self.body = self.append_child(body)
 
 
 class StructNode(TreeNode):
@@ -673,3 +713,4 @@ class StructPointerAccessNode(TreeNode):
         self.value = '->'
         self.append_child(self.struct_id_node)
         self.append_child(self.field_id_node)
+

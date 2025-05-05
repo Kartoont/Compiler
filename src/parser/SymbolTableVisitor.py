@@ -1,109 +1,64 @@
-import os
-
-
 class SymbolTableVisitor:
-    def __init__(self, symbol_tables):
-        self.nodeCounter = 0
+    """
+    Traverses the in‑memory symbol‑table structure that the CST/AST‑transformer
+    builds and writes a Graphviz DOT file representing every scope and the
+    parent‑child relations between them.
+    """
+
+    def __init__(self, symbol_tables: dict[str, "SymbolTable"]):
+        # symbol_tables = {"global": SymbolTable(...), "main": …, …}
         self.symbol_tables = symbol_tables
 
-    def SymbolTableToDot(self, filename):
+    # --------------------------------------------------------------------- #
+    #   Public API                                                          #
+    # --------------------------------------------------------------------- #
+    def SymbolTableToDot(self, output_path: str) -> None:
         """
-        Convert a symbol table to a DOT visualization.
-
-        Args:
-            filename: Output filename for the DOT file
+        Write the symbol‑table hierarchy to *output_path* in Graphviz DOT
+        format.  Each scope becomes a box‑shaped node whose label lists all
+        identifiers defined in that scope.  Parent pointers create directed
+        edges so that `global -> main` and so on.
         """
-        # Create the output directory if it doesn't exist
-        os.makedirs("output_files/dot_files", exist_ok=True)
+        with open(output_path, "w", encoding="utf-8") as dot:
+            dot.write("digraph SymbolTables {\n")
+            dot.write("    node [shape=box, fontname=\"monospace\"];\n\n")
 
-        file_path = f"output_files/dot_files/{filename}"
+            # --------------------------------------------------------------
+            # 1) Draw a node for every scope (filled light‑blue like in PDF)
+            # 2) Draw a child‑node for every symbol in that scope
+            #    (skip the synthetic 'return' entry if present).
+            # --------------------------------------------------------------
+            for scope_name, table in self.symbol_tables.items():
+                # Scope node
+                dot.write(
+                    f'    "{scope_name}" '
+                    f'[label="{scope_name}", style=filled, fillcolor="#b7dcef"];\n'
+                )
 
-        with open(file_path, 'w') as f:
-            f.write("digraph SymbolTable {\n")
-            f.write('node [shape=record];\n')
+                # Variable / symbol nodes
+                for ident, typ in table.symbols.items():
+                    if ident == "return":
+                        continue  # niet als aparte node, alleen voor type‑checking
+                    var_node = f"{scope_name}.{ident}"
+                    label = f"{ident}\\nType: {typ}"
+                    dot.write(f'    "{var_node}" [label="{label}"];\n')
+                    dot.write(f'    "{scope_name}" -> "{var_node}";\n')
 
-            # Create the symbol table root node
-            f.write('symboltable [label="Symbol Table", style=filled, fillcolor=lightgray];\n')
+            dot.write("\n")
+            # ------------------------------------------------------------------
+            # Create edges: child‑scope  ➜  parent‑scope
+            # Since SymbolTable objects themselves do not store their own name,
+            # we build a lookup table that maps the *id()* of each table
+            # instance back to its scope name.
+            # ------------------------------------------------------------------
+            id_to_scope: dict[int, str] = {
+                id(tbl): scope for scope, tbl in self.symbol_tables.items()
+            }
 
-            # Process the symbol table based on its structure
-            self._process_symbol_table(self.symbol_tables.get('main'), "symboltable", f)
-
-            f.write("}\n")
-
-    def _process_symbol_table(self, scope, parent_id, f):
-        """Process a scope in the symbol table"""
-        f.write(f'{parent_id} [label="{scope.function_name}", style=filled, fillcolor=lightblue];\n')
-
-        # Find the symbols collection
-        symbols = None
-        if hasattr(scope, 'symbols'):
-            symbols = scope.symbols
-        elif hasattr(scope, 'table'):
-            symbols = scope.table
-        elif isinstance(scope, dict):
-            symbols = scope
-
-        # Process symbols if found
-        if symbols:
-            try:
-                for name, info in symbols.items():
-                    self._add_symbol_node(name, info, parent_id, f)
-            except (TypeError, AttributeError) as e:
-                f.write(f'error_{self.nodeCounter} [label="Error: {e}", color=red];\n')
-                f.write(f'{parent_id} -> error_{self.nodeCounter};\n')
-                self.nodeCounter += 1
-
-        # Process nested scopes if they exist
-        if hasattr(scope, 'children'):
-            for i, child_scope in enumerate(scope.children):
-                scope_id = f"scope{self.nodeCounter}"
-                self.nodeCounter += 1
-
-                f.write(f'{scope_id} [label="Scope {i}", style=filled, fillcolor=lightblue];\n')
-                f.write(f'{parent_id} -> {scope_id};\n')
-
-                self._process_symbol_table(child_scope, scope_id, f)
-
-    def _add_symbol_node(self, name, info, parent_id, f):
-        """Add a node for a single symbol"""
-        node_id = f"node{self.nodeCounter}"
-        self.nodeCounter += 1
-
-        # Extract symbol information
-        label_parts = [name]
-
-        # Get type information
-        symbol_type = info
-        label_parts.append(f"Type: {symbol_type}")
-
-        # Check if constant
-        is_const = False
-        if 'const' in info:
-            label_parts.append("Const: True")
-
-        # Add other attributes
-        if isinstance(info, dict):
-            for k, v in info.items():
-                if k not in ('name', 'type', 'const') and v is not None:
-                    label_parts.append(f"{k}: {v}")
-        elif hasattr(info, '__dict__'):
-            for k, v in vars(info).items():
-                if k not in ('name', 'type', 'const') and v is not None:
-                    label_parts.append(f"{k}: {v}")
-
-        # Join all parts with a separator
-        label = " | ".join(str(part) for part in label_parts)
-
-        # Choose a color based on the symbol type
-        fillcolor = "white"
-        if is_const:
-            fillcolor = "lightgreen"
-        elif '*' in str(symbol_type):  # Pointer type
-            fillcolor = "lightyellow"
-        elif 'function' in str(symbol_type).lower():
-            fillcolor = "lightpink"
-        elif 'array' in str(symbol_type).lower():
-            fillcolor = "lightblue"
-
-        f.write(f'{node_id} [label="{{{label}}}", style=filled, fillcolor={fillcolor}];\n')
-        f.write(f'{parent_id} -> {node_id};\n')
+            for scope_name, table in self.symbol_tables.items():
+                if table.parent is None:
+                    continue
+                parent_scope = id_to_scope.get(id(table.parent))
+                if parent_scope is not None:
+                    dot.write(f'    "{parent_scope}" -> "{scope_name}";\n')
+            dot.write("}\n")

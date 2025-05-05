@@ -5,8 +5,9 @@ import llvmlite.binding as llvm
 import os
 import re
 
+
 from src.parser.CSTtoASTTransformer import parse_array_type
-from src.parser.TreeNode import IncludeNode, CommentNode, LiteralNode
+from src.parser.TreeNode import IncludeNode, CommentNode, LiteralNode, DefineNode
 
 
 class LLVMCodeGenerator:
@@ -49,6 +50,11 @@ class LLVMCodeGenerator:
 
         # Add a stack for variable scopes
         self.scopes = [{}]
+
+        self.functions = {}
+
+        # just after self.scopes = [{}]
+        self.struct_types: dict[str, ir.LiteralStructType] = {}
 
         # stdio.h functions
         for child in self.ast.root.child_nodes:
@@ -167,115 +173,35 @@ class LLVMCodeGenerator:
         return None
 
     def visit_MacroNode(self, node):
-        """Visit a Macro node"""
-        # Get the macro name
-        macro_name = node.macro_node.value
-
-        # Check if the macro is already defined
-        if macro_name in self.macros:
-            print(f"Warning: Macro '{macro_name}' is already defined. Overwriting.")
-            self.macros[macro_name] = None
-
-        # Process the macro definition
-        self.visit_DefineNode(node)
+        return None
 
     def visit_DefineNode(self, node):
-        """Visit a Define node"""
-        # Get the macro name
-        macro_name = node.macro_node.value
+        return None
 
-        expr_value = None
-
-        # Handle literal value macros
-        if isinstance(node.child_nodes[1], LiteralNode):
-            value_node = node.child_nodes[1]
-            value = value_node.value
-
-            # Create a global constant for this macro
-            if isinstance(value, int):
-                expr_value = ir.Constant(ir.IntType(32), value)
-                constant_type = ir.IntType(32)
-            elif isinstance(value, float):
-                expr_value = ir.Constant(ir.FloatType(), value)
-                constant_type = ir.FloatType()
-            elif isinstance(value, bool):
-                expr_value = ir.Constant(ir.IntType(1), int(value))
-                constant_type = ir.IntType(1)
-            elif isinstance(value, str) and len(value) == 1:
-                # expr_value
-                constant_type = ir.IntType(8)
-                value = ord(value)
-            else:
-                # For strings or complex types, store as metadata
-                md_value = self.module.add_metadata([str(value)])
-                self.module.add_named_metadata(f"macro.{macro_name}").add(md_value)
-                return None
-
-            # Create a global constant for numeric/simple types
-            global_const = ir.GlobalVariable(self.module, constant_type, name=f"__MACRO_{macro_name}")
-            global_const.global_constant = True
-            global_const.initializer = ir.Constant(constant_type, value)
-            global_const.linkage = "private"
-
-        # Handle expression macros
-        else:
-            # The expressions will always be paranthesized
-            expr_value = self.visit(node.value_node)
-
-            # For expressions, we can store the textual representation as metadata
-            expr_str = str(node)
-            md_node = self.module.add_metadata([expr_str])
-            self.module.add_named_metadata(f"macro.{macro_name}").add(md_node)
-            print(f"Expression macro '{macro_name}' stored as metadata")
-
-        # Store in a dictionary for potential use in constant folding
-        self.macros[macro_name] = expr_value
-
+    # LLVMCodeGenerator.py
     def visit_ProgramNode(self, node):
-        """Visit the root Program node"""
-        # Define main function
-        main_func_type = ir.FunctionType(ir.IntType(32), [])
-        main_func = ir.Function(self.module, main_func_type, name="main")
-        main_func.linkage = "dso_local"
-
-        # Create entry block
-        entry_block = main_func.append_basic_block(name="entry")
-        self.builder = ir.IRBuilder(entry_block)
-        self.current_function = main_func
-
-        # Add boolean attributes (without values)
-        for attr in ["noinline", "nounwind", "optnone", "uwtable"]:
-            main_func.attributes.add(attr)
-
-        # Create function attribute group
-        main_func.attributes._enum_attr_groups = ["#0"]
-
-        # Visit all child nodes
+        # 1) collect all struct declarations
         for child in node.child_nodes:
-            # Skip include nodes
+            if type(child).__name__ in ("StructDeclarationNode", "StructNode"):
+                # assuming child.name is "Device" and child.members is a list of member nodes
+                member_llvm_types = [
+                    self._get_llvm_type(m.type_node.value) for m in child.members
+                ]
+                self.struct_types[child.name] = ir.LiteralStructType(member_llvm_types)
+        # 2) now do your normal code‑gen            …
+        for child in node.child_nodes:
+            # includes overslaan
             if isinstance(child, IncludeNode):
                 continue
-
-            # Verwerk geen 'source_text' voor CommentNodes
-            if hasattr(child, 'source_text') and not isinstance(child, CommentNode):
-                self.add_source_comment(child.source_text)
+            if hasattr(child, "source_text") and not isinstance(child, CommentNode):
+                #als het een define node is skippen
+                if isinstance(child, DefineNode):
+                    continue
+                if self.builder is not None:
+                    # We zijn in een functie, dus we moeten de commentaartekst toevoegen aan de builder
+                    self.builder.comment(child.source_text)
             self.visit(child)
-
-        # Add return 0 if not already added
-        if not self.builder.block.is_terminated:
-            func_ret_type = self.builder.function.function_type.return_type
-            if isinstance(func_ret_type, ir.IntType):
-                # bv. return 0
-                self.builder.ret(ir.Constant(func_ret_type, 0))
-            elif isinstance(func_ret_type, ir.VoidType):
-                self.builder.ret_void()
-            else:
-                # Andere types etc.
-                self.builder.ret_void()
-
-
-
-        return main_func
+        # niets retourneren en géén builder hier instellen
 
     def visit_AddressOfNode(self, node):
         """Visit an AddressOf node (&variable)"""
@@ -351,14 +277,17 @@ class LLVMCodeGenerator:
 
     def visit_BlockNode(self, node):
         """Visit a block of statements"""
+        pushed_scope = False
         if node.isDifferentScope:
             self.enter_scope()
+            pushed_scope = True
 
         last_result = None
         for child in node.child_nodes:
             last_result = self.visit(child)
 
-        self.exit_scope()
+        if pushed_scope:
+            self.exit_scope()
         return last_result
 
     def visit_DeclarationNode(self, node):
@@ -1141,10 +1070,10 @@ class LLVMCodeGenerator:
 
         # Check if it's a struct type first
         if base_type_str.startswith("struct"):
-            struct_name = base_type_str[6:].strip()  # Remove "struct " prefix
-            struct_info = self.variables.get(struct_name)
-            if struct_info and 'type' in struct_info:
-                llvm_type = struct_info['type']
+            struct_name = base_type_str[6:].strip()
+            llvm_struct = self.struct_types.get(struct_name)
+            if llvm_struct is not None:
+                llvm_type = llvm_struct
             else:
                 print(f"Warning: Unknown struct type '{struct_name}', using default int type")
                 llvm_type = ir.IntType(32)
@@ -1200,64 +1129,89 @@ class LLVMCodeGenerator:
         return self.builder.call(self.scanf, args)
 
     def visit_PrintfNode(self, node):
-        # Haal de format-string op uit de parse-tree
+        # 1) Maak de globale constant aan voor de format-string
         format_str = node.format_string.value
         format_name = f"printf_fmt_{self.name_counter}"
         self.name_counter += 1
 
-        # Maak een globale constant aan voor de format-string
         str_len = len(format_str) + 1
         string_ty = ir.ArrayType(ir.IntType(8), str_len)
         format_const = ir.GlobalVariable(self.module, string_ty, name=format_name)
+        format_const.global_constant = True
+        format_const.linkage = 'private'
         format_const.initializer = ir.Constant(
             string_ty,
-            bytearray(format_str.encode("utf8") + b"\00")
+            bytearray(format_str.encode('utf8') + b'\0')
         )
 
-        # Maak een pointer (i8*) naar de format-string
+        # Bitcast naar i8*
         format_ptr = self.builder.bitcast(format_const, ir.PointerType(ir.IntType(8)))
 
-        # Bouw de lijst van argumenten op, met de format-string als eerste
+        # 2) Parse de format-specifiers uit de string
+        specifiers = []
+        i = 0
+        while i < len(format_str):
+            if format_str[i] == '%' and i + 1 < len(format_str):
+                if format_str[i + 1] == '%':
+                    i += 2
+                    continue
+                specifiers.append(format_str[i + 1])
+                i += 2
+            else:
+                i += 1
+
+        # 3) Bouw de argumentenlijst, met casts/promoties per specifier
         args = [format_ptr]
+        for idx, arg_node in enumerate(node.args):
+            arg_val = self.visit(arg_node)
+            spec = specifiers[idx] if idx < len(specifiers) else None
 
-        # Verwerk elk argument in 'node.args'
-        for arg in node.args:
-            arg_value = self.visit(arg)
-
-            # Als het argument een pointer is, moeten we kijken of het een pointer
-            # naar i8 is (een string), of een pointer naar een ander basistype
-            if isinstance(arg_value.type, ir.PointerType):
-                pointee = arg_value.type.pointee
-
-                # 1) Is het al pointer naar i8? -> meteen goed voor printf("%s")
-                if isinstance(pointee, ir.IntType) and pointee.width == 8:
-                    # Chech if we need to dereference (for %c specifier) or pass the string (for %s)
-                    if '%s' in format_str:
-                        pass
-                    elif '%c' in format_str:
-                        arg_value = self.builder.load(arg_value)
+            # Integer-specifiers: %d, %i, %o, %u, %x, %X -> zorg voor i32
+            if spec in ('d', 'i', 'o', 'u', 'x', 'X'):
+                # float -> signed int
+                if isinstance(arg_val.type, ir.PointerType) and isinstance(arg_val.type.pointee, ir.IntType):
+                    # laad één keer het werkelijke int‑waarde uit de pointer
+                    arg_val = self.builder.load(arg_val)
+                if isinstance(arg_val.type, ir.FloatType) or isinstance(arg_val.type, ir.DoubleType):
+                    arg_val = self.builder.fptosi(arg_val, ir.IntType(32))
+                # smaller ints -> i32
+                if isinstance(arg_val.type, ir.IntType) and arg_val.type.width != 32:
+                    if arg_val.type.width < 32:
+                        arg_val = self.builder.sext(arg_val, ir.IntType(32))
                     else:
-                        # Handle other types like %d, %f, etc.
-                        pass
+                        arg_val = self.builder.trunc(arg_val, ir.IntType(32))
 
-                # 2) Is het pointer naar [N x i8]? -> bitcast naar i8*
-                elif (isinstance(pointee, ir.ArrayType) and
-                      isinstance(pointee.element, ir.IntType) and
-                      pointee.element.width == 8):
-                    arg_value = self.builder.bitcast(arg_value, ir.IntType(8).as_pointer())
+                # # 2) Is het pointer naar [N x i8]? -> bitcast naar i8*
+                # elif (isinstance(pointee, ir.ArrayType) and
+                #       isinstance(pointee.element, ir.IntType) and
+                #       pointee.element.width == 8):
+                #     arg_value = self.builder.bitcast(arg_value, ir.IntType(8).as_pointer())
 
-                # 3) Anders is het bv. pointer naar int -> load de waarde
-                else:
-                    arg_value = self.builder.load(arg_value)
+            # %c -> promoted to int
+            elif spec == 'c':
+                if isinstance(arg_val.type, ir.IntType) and arg_val.type.width < 32:
+                    arg_val = self.builder.zext(arg_val, ir.IntType(32))
 
-            # Promoot float naar double indien de format-string '%f' bevat
-            if isinstance(arg_value.type, ir.FloatType) and '%f' in format_str:
-                arg_value = self.builder.fpext(arg_value, ir.DoubleType())
+            # %s -> pointer to i8
+            elif spec == 's':
+                if isinstance(arg_val.type, ir.PointerType):
+                    pointee = arg_val.type.pointee
+                    if not (isinstance(pointee, ir.IntType) and pointee.width == 8):
+                        arg_val = self.builder.bitcast(arg_val, ir.IntType(8).as_pointer())
 
-            args.append(arg_value)
+            elif spec in ('f', 'F', 'e', 'E', 'g', 'G', 'a', 'A'):
 
-        # Roep printf aan met de verzamelde argumenten
+                if isinstance(arg_val.type, ir.IntType):
+                    arg_val = self.builder.sitofp(arg_val, ir.DoubleType())
+                # float -> double
+                elif isinstance(arg_val.type, ir.FloatType):
+                    arg_val = self.builder.fpext(arg_val, ir.DoubleType())
+
+            args.append(arg_val)
+
+        # 4) Roep printf aan
         return self.builder.call(self.printf, args)
+
 
     def visit_ReturnNode(self, node):
         """Generate LLVM IR code for a return statement"""
@@ -1363,7 +1317,7 @@ class LLVMCodeGenerator:
             match = pattern.match(line)
             if match:
                 comment_line = match.group(1)
-                # eventueel extra bewerkingen, bv. '// line X' → 'line X'
+                # eventueel extra bewerkingen, bv. '// line X' -> 'line X'
                 comment_line = comment_line.replace(';', '; ')
                 processed_lines.append(comment_line)
             else:
@@ -1416,11 +1370,6 @@ class LLVMCodeGenerator:
                 # Verwijder/of vervang speciale tekens zoals aanhalingstekens
                 escaped_line = line.replace('"', '\\"')
                 self.builder.comment(escaped_line)
-
-    def get_array_element_ptr(self, array_ptr, index_values):
-        zero = ir.Constant(ir.IntType(32), 0)
-        indices_for_gep = [zero] + index_values
-        return self.builder.gep(array_ptr, indices_for_gep)
 
     def visit_IfNode(self, node):
         """
@@ -1695,6 +1644,136 @@ class LLVMCodeGenerator:
 
         return None
 
+    def _llvm_fun_type(self, ret_type_node, param_decl_nodes):
+        """Return llvmlite.ir.FunctionType bij gegeven AST-typen."""
+        ret_ty = self._get_llvm_type(ret_type_node.value)
+
+        llvm_param_tys = []
+        for p in param_decl_nodes:
+            base, dims = parse_array_type(p.type.value)
+            if dims:  # T arr[]  ->  T*
+                llvm_param_tys.append(
+                    ir.PointerType(self._get_llvm_type(base))
+                )
+            else:
+                llvm_param_tys.append(
+                    self._get_llvm_type(p.type.value)
+                )
+
+        return ir.FunctionType(ret_ty, llvm_param_tys)
+
+    def visit_FunctionDeclarationNode(self, node):
+        """
+        Prototype zonder body; alleen in de module opnemen als nog niet aanwezig.
+        """
+        fname = node.function_name.value
+        if fname in self.functions:  # al eerder gemaakt
+            return self.functions[fname]
+
+        ftype = self._llvm_fun_type(node.return_type, node.args)
+        func = ir.Function(self.module, ftype, name=fname)
+        func.linkage = "external"
+        self.functions[fname] = func
+        return func
+
+    def visit_FunctionDefinitionNode(self, node):
+        fname = node.function_name.value
+
+        # -------- 1  prototype ophalen of maken --------
+        if fname in self.functions:
+            func = self.functions[fname]
+            if func.is_declaration is False:  # dubbel gedefinieerd
+                raise RuntimeError(f"functie '{fname}' al gedefinieerd")
+            # signatuur check
+            if func.function_type != self._llvm_fun_type(node.return_type,
+                                                         node.parameters):
+                raise TypeError(f"signature‐mismatch bij '{fname}'")
+        else:
+            ftype = self._llvm_fun_type(node.return_type, node.parameters)
+            func = ir.Function(self.module, ftype, name=fname)
+            self.functions[fname] = func
+        func.linkage = "dso_local"
+
+        # -------- 2  entry-blok + scopes --------
+        entry_bb = func.append_basic_block("entry")
+        old_builder, old_func = self.builder, self.current_function
+        old_scopes, old_vars = self.scopes, self.variables
+
+        self.builder = ir.IRBuilder(entry_bb)
+        self.current_function = func
+        self.scopes = [{}]
+        self.variables = {}
+
+        # -------- 3  parameters op de stack --------
+        for idx, param_decl in enumerate(node.parameters):
+            llvm_param = func.args[idx]
+            llvm_param.name = param_decl.identifier.value
+
+            alloca = self.builder.alloca(llvm_param.type, name=llvm_param.name)
+            alloca.align = max(llvm_param.type.get_abi_alignment(self.target_data), 1)
+            self.builder.store(llvm_param, alloca)
+
+            self.define_variable(llvm_param.name, alloca)
+
+            self.variables[llvm_param.name] = {
+                "ptr": alloca,
+                "type": llvm_param.type,
+                "is_const": False,
+                "align": alloca.align,
+            }
+        # -------- 4  functie-body --------
+        self.visit(node.body)
+
+        # implicit return (C-style)
+        if not self.builder.block.is_terminated:
+            rty = func.function_type.return_type
+            if isinstance(rty, ir.VoidType):
+                self.builder.ret_void()
+            else:
+                zero = ir.Constant(rty, None) if isinstance(rty, ir.PointerType) \
+                    else ir.Constant(rty, 0)
+                self.builder.ret(zero)
+
+        # -------- 5  restore vorige builder/scope --------
+        self.builder, self.current_function = old_builder, old_func
+        self.scopes, self.variables = old_scopes, old_vars
+        return func
+
+    def visit_FunctionCallNode(self, node):
+        fname = node.function_name.value
+        if fname not in self.functions:
+            raise RuntimeError(f"onbekende functie '{fname}'")
+
+        callee = self.functions[fname]
+        arg_vals = [self.visit(a) for a in node.parameters]
+
+        # simpele promoties/int<->ptr casts
+        fixed_args = []
+        for given, expect in zip(arg_vals, callee.function_type.args):
+            if given.type == expect:
+                fixed_args.append(given);
+                continue
+
+            # int breedte
+            if isinstance(given.type, ir.IntType) and isinstance(expect, ir.IntType):
+                casted = self.builder.zext(given, expect) if \
+                    given.type.width < expect.width else \
+                    self.builder.trunc(given, expect)
+                fixed_args.append(casted);
+                continue
+
+            # int ↔ pointer
+            if isinstance(given.type, ir.IntType) and isinstance(expect, ir.PointerType):
+                fixed_args.append(self.builder.inttoptr(given, expect));
+                continue
+            if isinstance(given.type, ir.PointerType) and isinstance(expect, ir.IntType):
+                fixed_args.append(self.builder.ptrtoint(given, expect));
+                continue
+
+            # laatste redmiddel: bitcast
+            fixed_args.append(self.builder.bitcast(given, expect))
+
+        return self.builder.call(callee, fixed_args)
     # def add_ret_to_merge_block(self, merge_block):
     #     if not merge_block.instructions or not isinstance(merge_block.instructions[-1], ir.ReturnInstr):
     #         # Add a return instruction to the merge block
@@ -1900,3 +1979,6 @@ class LLVMCodeGenerator:
         while isinstance(current_ptr.type.pointee, ir.PointerType):
             current_ptr = self.builder.load(current_ptr)
         return current_ptr
+
+    def visit_EnumNode(self, node):
+        return None

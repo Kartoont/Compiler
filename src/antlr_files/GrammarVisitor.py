@@ -204,6 +204,11 @@ class GrammarVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by GrammarParser#FunctionCall1.
+    def visitFunctionCall1(self, ctx:GrammarParser.FunctionCall1Context):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by GrammarParser#ArrayAccess.
     def visitArrayAccess(self, ctx:GrammarParser.ArrayAccessContext):
         return self.visitChildren(ctx)
@@ -231,6 +236,11 @@ class GrammarVisitor(ParseTreeVisitor):
 
     # Visit a parse tree produced by GrammarParser#LiteralSupport.
     def visitLiteralSupport(self, ctx:GrammarParser.LiteralSupportContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#CustomFunctionCall1.
+    def visitCustomFunctionCall1(self, ctx:GrammarParser.CustomFunctionCall1Context):
         return self.visitChildren(ctx)
 
 
