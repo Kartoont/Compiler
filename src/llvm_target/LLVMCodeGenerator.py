@@ -7,7 +7,7 @@ import re
 
 
 from src.parser.CSTtoASTTransformer import parse_array_type
-from src.parser.TreeNode import IncludeNode, CommentNode, LiteralNode, DefineNode
+from src.parser.TreeNode import IncludeNode, CommentNode, LiteralNode, DefineNode, ArrayAccessNode
 
 
 class LLVMCodeGenerator:
@@ -178,44 +178,135 @@ class LLVMCodeGenerator:
     def visit_DefineNode(self, node):
         return None
 
+    # def _pre_declare_structs(self):
+    #     """First pass to create empty struct type declarations"""
+    #     for child in self.ast.root.child_nodes:
+    #         if type(child).__name__ == "StructNode":
+    #             # Create the identified struct type without setting its body yet
+    #             struct_name = child.name
+    #             # Create an identified struct type (without setting body yet)
+    #             if struct_name not in self.struct_types:
+    #                 self.struct_types[struct_name] = ir.IdentifiedStructType(self.module.context, f"struct_{struct_name}")
+    #
+    #     # Second pass to set body after all types are declared
+    #     for child in self.ast.root.child_nodes:
+    #         if type(child).__name__ == "StructNode":
+    #             struct_name = child.name
+    #             struct_type = self.struct_types.get(struct_name)
+    #
+    #             member_types = []
+    #             for member in child.members:
+    #                 member_type_str = member.type_node.value
+    #                 # Handle recursive reference
+    #                 original_member_type_str = member_type_str
+    #                 if member_type_str.startswith('struct'):
+    #                     # Remove 'struct' prefix
+    #                     member_type_str = member_type_str.replace('struct', '').strip()
+    #                 if member_type_str.endswith('*'):
+    #                     # Remove '*' suffix
+    #                     member_type_str = member_type_str[:-1].strip()
+    #
+    #                 if member_type_str == struct_name:
+    #                     # Insert a pointer to the same struct
+    #                     member_type = ir.PointerType(struct_type)
+    #                 else:
+    #                     base_type_string, array_dims = parse_array_type(member_type_str)
+    #                     base_llvm_type = self._get_llvm_type(base_type_string)
+    #                     if array_dims:
+    #                         # Create the array type
+    #                         for dim in reversed(array_dims):
+    #                             base_llvm_type = ir.ArrayType(base_llvm_type, dim)
+    #                         member_type = base_llvm_type
+    #                     else:
+    #                         # Create the base type
+    #                         member_type = base_llvm_type
+    #
+    #                 member_types.append(member_type)
+    #
+    #             struct_type.set_body(*member_types)
+
+    # LLVMCodeGenerator.py
+
     def _pre_declare_structs(self):
         """First pass to create empty struct type declarations"""
+        # First pass: Create empty struct declarations
         for child in self.ast.root.child_nodes:
             if type(child).__name__ == "StructNode":
                 # Create the identified struct type without setting its body yet
                 struct_name = child.name
                 # Create an identified struct type (without setting body yet)
                 if struct_name not in self.struct_types:
-                    self.struct_types[struct_name] = ir.IdentifiedStructType(self.module.context, f"struct_{struct_name}")
+                    self.struct_types[struct_name] = ir.IdentifiedStructType(self.module.context,
+                                                                             f"struct_{struct_name}")
 
-        # Second pass to set body after all types are declared
+        # Second pass: Set the body of each struct with proper member types
         for child in self.ast.root.child_nodes:
             if type(child).__name__ == "StructNode":
                 struct_name = child.name
                 struct_type = self.struct_types.get(struct_name)
-
                 member_types = []
+
                 for member in child.members:
                     member_type_str = member.type_node.value
+
                     # Handle recursive reference
-                    original_member_type_str = member_type_str
                     if member_type_str.startswith('struct'):
                         # Remove 'struct' prefix
-                        member_type_str = member_type_str.replace('struct', '').strip()
-                    if member_type_str.endswith('*'):
-                        # Remove '*' suffix
-                        member_type_str = member_type_str[:-1].strip()
+                        member_struct_name = member_type_str.replace('struct', '').strip()
 
-                    if member_type_str == struct_name:
-                        # Insert a pointer to the same struct
-                        member_type = ir.PointerType(struct_type)
+                        # Handle pointer to struct
+                        if member_struct_name.endswith('*'):
+                            member_struct_name = member_struct_name[:-1].strip()
+                            # Get the referenced struct type
+                            if member_struct_name in self.struct_types:
+                                referenced_struct_type = self.struct_types[member_struct_name]
+                                member_type = ir.PointerType(referenced_struct_type)
+                            else:
+                                print(f"Error: Unknown struct type '{member_struct_name}'")
+                                # Fallback to void pointer
+                                member_type = ir.PointerType(ir.IntType(8))
+                        else:
+                            # Direct struct embedding
+                            if member_struct_name in self.struct_types:
+                                member_type = self.struct_types[member_struct_name]
+                            else:
+                                print(f"Error: Unknown struct type '{member_struct_name}'")
+                                # Fallback to empty struct
+                                member_type = ir.LiteralStructType([])
                     else:
-                        member_type = self._get_llvm_type(member_type_str)
+                        # Handle array type
+                        base_type_string, array_dims = parse_array_type(member_type_str)
+
+                        # Get the base type
+                        base_llvm_type = self._get_llvm_type(base_type_string)
+
+                        if array_dims:
+                            # Create the array type safely
+                            member_type = self._create_array_type(base_llvm_type, array_dims)
+                        else:
+                            # Regular type (not an array)
+                            member_type = base_llvm_type
+
                     member_types.append(member_type)
 
+                # Set the body of the struct with all member types
                 struct_type.set_body(*member_types)
 
-    # LLVMCodeGenerator.py
+    def _create_array_type(self, base_type, dimensions):
+        """Safely create nested array types from dimensions"""
+        if not dimensions:
+            return base_type
+
+        # Create array type from innermost to outermost dimension
+        current_type = base_type
+        for dim in reversed(dimensions):
+            if not isinstance(dim, int) or dim <= 0:
+                print(f"Warning: Invalid array dimension {dim}, using 1 instead")
+                dim = 1
+            current_type = ir.ArrayType(current_type, dim)
+
+        return current_type
+
     def visit_ProgramNode(self, node):
         # 1) collect all struct declarations
         self._pre_declare_structs()
@@ -1837,6 +1928,11 @@ class LLVMCodeGenerator:
         for element_type in struct_type.elements:
             if isinstance(element_type, ir.PointerType):
                 initializer_values.append(ir.Constant(element_type, None))
+            elif isinstance(element_type, ir.ArrayType):
+                # Initialize arrays with zeroes
+                array_size = element_type.count
+                array_element_type = element_type.element
+                initializer_values.append(ir.Constant(element_type, [ir.Constant(array_element_type, 0)] * array_size))
             else:
                 initializer_values.append(ir.Constant(element_type, 0))
 
@@ -1915,8 +2011,31 @@ class LLVMCodeGenerator:
     def visit_StructFieldAccessNode(self, node):
         """Visit a StructFieldAccessNode to access a struct field"""
         # Get the struct variable and field name
+        array_access = False
+        array_indices_values = []
+
+        if isinstance(node.field_id_node, ArrayAccessNode):
+            # Handle array access
+            field_id_node = node.field_id_node
+            field_name = field_id_node.identifier.value
+            array_indices = field_id_node.indices
+            array_access = True
+
+            # Visit and evaluate each index expression
+            for index_expr in array_indices:
+                index_value = self.visit(index_expr)
+                if isinstance(index_value, ir.LoadInstr):
+                    # If index is a variable, we need its value
+                    array_indices_values.append(index_value)
+                else:
+                    # For constant indices
+                    array_indices_values.append(ir.Constant(ir.IntType(32), index_expr.value))
+        else:
+            # Handle struct field access
+            field_id_node = node.field_id_node
+            field_name = field_id_node.value
+
         struct_id_node = node.struct_id_node
-        field_name = node.field_id_node.value
 
         # Get the struct variable
         struct_name = struct_id_node.value
@@ -1949,8 +2068,49 @@ class LLVMCodeGenerator:
 
         field_ptr = self.builder.gep(struct_info['ptr'], indices, name=f"{struct_name}.{field_name}")
 
+        # If this is an array access, we need to create an additional GEP for the array elements
+        if array_access:
+            # Get the field type (should be an array type)
+            field_type = struct_type.elements[field_index]
+
+            if not isinstance(field_type, ir.ArrayType):
+                print(f"Error: Field '{field_name}' is not an array type.")
+                return None
+
+            # Process each array index expression
+            additional_indices = [ir.Constant(ir.IntType(32), 0)]
+
+            # Process each array index
+            for index_node in array_indices:
+                # Visit the index expression to get its LLVM value
+                index_val = self.visit(index_node)
+
+                # Make sure it's an integer type for indexing
+                if isinstance(index_val, ir.LoadInstr):
+                    # If it's a loaded value (variable), use it directly
+                    additional_indices.append(index_val)
+                elif isinstance(index_val, ir.Constant) and isinstance(index_val.type, ir.IntType):
+                    # If it's already a constant of integer type, use it directly
+                    additional_indices.append(index_val)
+                elif hasattr(index_node, 'value') and isinstance(index_node.value, int):
+                    # If it's an AST node with a value attribute that's an integer
+                    additional_indices.append(ir.Constant(ir.IntType(32), index_node.value))
+                else:
+                    # For other cases, try to convert to int constant
+                    try:
+                        int_val = int(index_val)
+                        additional_indices.append(ir.Constant(ir.IntType(32), int_val))
+                    except (ValueError, TypeError):
+                        print(f"Error: Array index must be an integer, got {index_val}")
+                        return None
+
+            # Create the GEP for the array element
+            element_ptr = self.builder.gep(field_ptr, additional_indices,
+                                           name=f"{struct_name}.{field_name}.element")
+            return element_ptr
+
         # Load the value from the field
-        self.builder.load(field_ptr, name=f"{struct_name}.{field_name}.load")
+        # self.builder.load(field_ptr, name=f"{struct_name}.{field_name}.load")
         # Return the pointer to the field
         return field_ptr
 
@@ -1973,12 +2133,29 @@ class LLVMCodeGenerator:
 
     def visit_StructPointerAccessNode(self, node):
         """Access field through struct pointer (-> operator)"""
+        # Check if the field is an array access
+        array_access = False
+        array_indices = []
+
+        if isinstance(node.field_id_node, ArrayAccessNode):
+            # Handle array access
+            field_id_node = node.field_id_node
+            field_name = field_id_node.identifier.value
+            array_indices = field_id_node.indices
+            array_access = True
+
+            # Visit and evaluate each index expression
+            array_indices_values = []
+            for index_expr in array_indices:
+                array_indices_values.append(self.visit(index_expr))
+        else:
+            # Regular field access
+            field_name = node.field_id_node.value
+
         # Get the struct pointer and field name
         struct_ptr_var = node.struct_id_node.value
-        field_name = node.field_id_node.value
-
-        # Get the struct pointer variable
         struct_ptr_info = self.variables.get(struct_ptr_var)
+
         if not struct_ptr_info:
             print(f"Error: Variable '{struct_ptr_var}' is not declared.")
             return None
@@ -2011,6 +2188,49 @@ class LLVMCodeGenerator:
             ir.Constant(ir.IntType(32), 0),
             ir.Constant(ir.IntType(32), field_index)
         ], name=f"{struct_ptr_var}->{field_name}")
+
+
+        # If this is an array access, we need to create an additional GEP for the array elements
+        if array_access:
+            # Get the field type (should be an array type)
+            struct_type = struct_ptr.type.pointee
+            field_type = struct_type.elements[field_index]
+
+            if not isinstance(field_type, ir.ArrayType):
+                print(f"Error: Field '{field_name}' is not an array type.")
+                return None
+
+            # Process each array index expression
+            additional_indices = [ir.Constant(ir.IntType(32), 0)]
+
+            # Process each array index
+            for index_node in array_indices:
+                # Visit the index expression to get its LLVM value
+                index_val = self.visit(index_node)
+
+                # Make sure it's an integer type for indexing
+                if isinstance(index_val, ir.LoadInstr):
+                    # If it's a loaded value (variable), use it directly
+                    additional_indices.append(index_val)
+                elif isinstance(index_val, ir.Constant) and isinstance(index_val.type, ir.IntType):
+                    # If it's already a constant of integer type, use it directly
+                    additional_indices.append(index_val)
+                elif hasattr(index_node, 'value') and isinstance(index_node.value, int):
+                    # If it's an AST node with a value attribute that's an integer
+                    additional_indices.append(ir.Constant(ir.IntType(32), index_node.value))
+                else:
+                    # For other cases, try to convert to int constant
+                    try:
+                        int_val = int(index_val)
+                        additional_indices.append(ir.Constant(ir.IntType(32), int_val))
+                    except (ValueError, TypeError):
+                        print(f"Error: Array index must be an integer, got {index_val}")
+                        return None
+
+            # Create the GEP for the array element
+            element_ptr = self.builder.gep(field_ptr, additional_indices,
+                                           name=f"{struct_ptr_var}.{field_name}.element")
+            return element_ptr
 
         # Load the value from the field
         self.builder.load(field_ptr, name=f"{struct_ptr_var}->{field_name}.load")

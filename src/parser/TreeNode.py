@@ -681,9 +681,16 @@ class StructFieldAccessNode(TreeNode):
         # Determine the index of the field in the struct definition
         self.index = None
         for idx, field in enumerate(struct_definition.members):
-            if field.identifier_node.value == field_id_node.value:
-                self.index = idx
-                break
+            if isinstance(field_id_node, IdentifierNode):
+                if field.identifier_node.value == field_id_node.value:
+                    self.index = idx
+                    break
+            elif isinstance(field_id_node, ArrayAccessNode):
+                if field.identifier_node.value == field_id_node.identifier.value:
+                    self.index = idx
+                    break
+            else:
+                raise TypeError("Field ID node must be an IdentifierNode or ArrayAccessNode")
 
         if self.index is None:
             raise ValueError(f"Field '{field_id_node.value}' not found in struct '{struct_id_node.value}'")
@@ -703,12 +710,16 @@ class StructPointerAccessNode(TreeNode):
         # Determine the index of the field in the struct definition
         self.index = None
         for idx, field in enumerate(struct_definition.members):
-            if field.identifier_node.value == field_id_node.value:
-                self.index = idx
-                break
-
-        if self.index is None:
-            raise ValueError(f"Field '{field_id_node.value}' not found in struct '{struct_id_node.value}'")
+            if isinstance(field_id_node, IdentifierNode):
+                if field.identifier_node.value == field_id_node.value:
+                    self.index = idx
+                    break
+            elif isinstance(field_id_node, ArrayAccessNode):
+                if field.identifier_node.value == field_id_node.identifier.value:
+                    self.index = idx
+                    break
+            else:
+                raise TypeError("Field ID node must be an IdentifierNode or ArrayAccessNode")
 
         self.value = '->'
         self.append_child(self.struct_id_node)

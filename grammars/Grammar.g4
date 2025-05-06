@@ -133,8 +133,8 @@ expr
     | literal                                      # LiteralSupport
     | ID                                           # Identifier
     | ID ('[' expr ']')+                           # ArrayAccess
-    | expr '.' ID                                  # StructFieldAccess
-    | expr '->' ID                                 # StructPointerAccess
+    | expr '.' ID ( '[' expr ']' )*                # StructFieldAccess
+    | expr '->' ID ( '[' expr ']' )*               # StructPointerAccess
     | functionCall                                 #FunctionCall1
     | customFunctionCall                           #CustomFunctionCall1
     ;
@@ -177,8 +177,8 @@ assignment
     : ID ( '[' expr ']' )* '=' expr           # SimpleAssignment
     | '*' ID '=' expr                         # DereferenceAssignment
     | ID ('[' expr ']')* ('+=' | '-=' | '*=' | '/=') expr  # CompoundAssignment
-    | ID '.' ID '=' expr                      # StructFieldAssignment
-    | ID '->' ID '=' expr                     # StructPointerAssignment
+    | ID '.' ID ('[' expr ']')* '=' expr                      # StructFieldAssignment
+    | ID '->' ID ('[' expr ']')* '=' expr                      # StructPointerAssignment
     ;
 
 enumDeclaration

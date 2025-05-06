@@ -1679,6 +1679,9 @@ class CSTtoASTTransformer(GrammarVisitor):
                 t = current_st.symbols[var_name]
                 # if t.startswith("const "):
                 #     t = t.replace("const ", "")
+                if t.startswith("struct"):
+                    t = t.replace("struct", "").strip()
+
                 return t
             current_st = getattr(current_st, 'parent', None)
         return None
@@ -2492,6 +2495,11 @@ class CSTtoASTTransformer(GrammarVisitor):
                 expr_node = self.visit(ctx.getChild(i + 1))
                 array_dimensions.append(expr_node)
 
+        if array_dimensions:
+            # Build the dimension string
+            dim_str = "".join("[" + (str(dim.value) if dim else "") + "]" for dim in array_dimensions)
+            type_node.value += dim_str
+
         # Construct the struct member node
         struct_member_node = StructMemberNode(type_node, id_node)
 
@@ -2507,8 +2515,42 @@ class CSTtoASTTransformer(GrammarVisitor):
         # Get the field identifier
         field_id_node = IdentifierNode(ctx.getChild(2).getText())
 
+        struct_field_access = None
+
+        # Check if the field is an array
+        field_name = ctx.getChild(2).getText()
+        struct_name = self.get_symbol_type_for_id(struct_id_node.value)
+        struct_node = self.structs[struct_name]
+        if struct_name in self.structs:
+            struct_node = self.structs[struct_name]
+            for member in struct_node.members:
+                if member.identifier_node.value == field_name:
+                    # Check if member type contains array notation
+                    if '[' in member.type_node.value:
+                        # Handle array access logic here
+                        array_indices = []
+                        i = 3  # Start checking for array indices after the field name
+                        while i < ctx.getChildCount() and ctx.getChild(i).getText() == '[':
+                            if ctx.getChild(i + 1).getText() != ']':
+                                index_expr = self.visit(ctx.getChild(i + 1))
+                                array_indices.append(index_expr)
+                            i += 3  # Skip over '[', expr, and ']'
+
+                        # Create array access node
+                        array_access = ArrayAccessNode(
+                            field_id_node,
+                            array_indices
+                        )
+                        struct_field_access = StructFieldAccessNode(struct_id_node, array_access, struct_node)
+                        break
         # Get the expression to assign to the field
-        expr_node = self.visit(ctx.expr())
+        if struct_field_access is None:
+            expr_list = ctx.expr()
+            expr_node = self.visit(expr_list[0])
+            struct_field_access = StructFieldAccessNode(struct_id_node, field_id_node, struct_node)
+        else:
+            expr_list = ctx.expr()
+            expr_node = self.visit(expr_list[-1])
 
         # Find the struct Definition
         struct_name = self.get_symbol_type_for_id(struct_id_node.value)
@@ -2522,7 +2564,7 @@ class CSTtoASTTransformer(GrammarVisitor):
         struct_definition_node = self.structs[struct_name]
 
         # Create the assignment node
-        assignment_node = StructFieldAssignmentNode(struct_id_node, field_id_node, expr_node, struct_definition_node)
+        assignment_node = StructFieldAssignmentNode(struct_id_node, struct_field_access.field_id_node, expr_node, struct_definition_node)
 
         return assignment_node
 
@@ -2536,8 +2578,43 @@ class CSTtoASTTransformer(GrammarVisitor):
         # Get the field identifier
         field_id_node = IdentifierNode(ctx.getChild(2).getText())
 
+        struct_pointer_access = None
+
+        # Check if the field is an array
+        field_name = ctx.getChild(2).getText()
+        struct_name = self.get_symbol_type_for_id(struct_id_node.value)
+        struct_name = struct_name.replace("*", "")
+        struct_definition_node = self.structs[struct_name]
+        if struct_name in self.structs:
+            for member in struct_definition_node.members:
+                if member.identifier_node.value == field_name:
+                    # Check if member type contains array notation
+                    if '[' in member.type_node.value:
+                        # Handle array access logic here
+                        array_indices = []
+                        i = 3  # Start checking for array indices after the field name
+                        while i < ctx.getChildCount() and ctx.getChild(i).getText() == '[':
+                            if ctx.getChild(i + 1).getText() != ']':
+                                index_expr = self.visit(ctx.getChild(i + 1))
+                                array_indices.append(index_expr)
+                            i += 3  # Skip over '[', expr, and ']'
+
+                        # Create array access node
+                        array_access = ArrayAccessNode(
+                            field_id_node,
+                            array_indices
+                        )
+                        struct_pointer_access = StructFieldAccessNode(struct_id_node, array_access, struct_definition_node)
+                        break
+
         # Get the expression to assign to the field
-        expr_node = self.visit(ctx.expr())
+        if struct_pointer_access is None:
+            expr_list = ctx.expr()
+            expr_node = self.visit(expr_list[0])
+            struct_pointer_access = StructPointerAccessNode(struct_id_node, field_id_node, struct_definition_node)
+        else:
+            expr_list = ctx.expr()
+            expr_node = self.visit(expr_list[-1])
 
         # Find the struct Definition
         struct_name = self.get_symbol_type_for_id(struct_id_node.value)
@@ -2549,10 +2626,9 @@ class CSTtoASTTransformer(GrammarVisitor):
             print(
                 f"[ Error ] line {ctx.start.line}, position {ctx.start.column}: struct '{struct_name}' is not defined")
             raise Exception("Undefined struct")
-        struct_definition_node = self.structs[struct_name]
 
         # Create the assignment node
-        assignment_node = StructPointerAssignmentNode(struct_id_node, field_id_node, expr_node, struct_definition_node)
+        assignment_node = StructPointerAssignmentNode(struct_id_node, struct_pointer_access.field_id_node, expr_node, struct_definition_node)
 
         return assignment_node
 
