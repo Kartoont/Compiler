@@ -41,9 +41,9 @@ statement
     | loop
     | ret  inlineComment?
     | enumDeclaration inlineComment?
+    | unionDeclaration inlineComment?
     | switch inlineComment?
     ;
-
 
 returnType
     : 'int'
@@ -90,7 +90,6 @@ block
     : '{' statement* (break ';' | continue ';' )? '}'
     ;
 
-
 ret : RETURN expr ';' inlineComment?;
 
 standaloneComment : SINGLE_LINE_COMMENT | BLOCK_COMMENT;
@@ -125,16 +124,16 @@ expr
     | expr ('&' | '|' | '^') expr                  # Bitwise
     | expr ('>' | '<' | '>=' | '<=' | '!=' | '==') expr  # Relational
     | expr ('&&' | '||') expr                      # AndOr
-    | ('++' | '--') ID                           # PrefixIncDec
-    | ID ('++' | '--')                           # PostfixIncDec
+    | ('++' | '--') ID                             # PrefixIncDec
+    | ID ('++' | '--')                             # PostfixIncDec
     | '(' type ')' expr                            # Cast
     | '&' (ID ('[' expr ']')*)                     # AddressOf
     | STAR(STAR)* (ID | expr)                      # DereferenceOf
     | literal                                      # LiteralSupport
     | ID                                           # Identifier
     | ID ('[' expr ']')+                           # ArrayAccess
-    | expr '.' ID ( '[' expr ']' )*                # StructFieldAccess
-    | expr '->' ID ( '[' expr ']' )*               # StructPointerAccess
+    | expr '.' ID ( '[' expr ']' )*                # StructAndUnionFieldAccess
+    | expr '->' ID ( '[' expr ']' )*               # StructAndUnionPointerAccess
     | functionCall                                 #FunctionCall1
     | customFunctionCall                           #CustomFunctionCall1
     ;
@@ -169,6 +168,7 @@ type
     | 'struct' ID STAR *
     | 'enum' ID STAR *
     | ID
+    | 'union' ID STAR *
     ;
 
 const : 'const';
@@ -177,8 +177,8 @@ assignment
     : ID ( '[' expr ']' )* '=' expr           # SimpleAssignment
     | '*' ID '=' expr                         # DereferenceAssignment
     | ID ('[' expr ']')* ('+=' | '-=' | '*=' | '/=') expr  # CompoundAssignment
-    | ID '.' ID ('[' expr ']')* '=' expr                      # StructFieldAssignment
-    | ID '->' ID ('[' expr ']')* '=' expr                      # StructPointerAssignment
+    | ID '.' ID ('[' expr ']')* '=' expr                      # StructAndUnionFieldAssignment
+    | ID '->' ID ('[' expr ']')* '=' expr                      # StructAndUnionPointerAssignment
     ;
 
 enumDeclaration
@@ -220,6 +220,7 @@ globalDeclarations
     | assignment ';' inlineComment*
     | functionCall ';' inlineComment*
     | enumDeclaration inlineComment*
+    | unionDeclaration inlineComment*
     | functionDeclaration inlineComment*
     | functionDefinition inlineComment*
     | structDeclaration inlineComment*
@@ -243,7 +244,26 @@ structMemberType
     : type
     | 'struct' ID
     | 'enum' ID
-//  | 'union' ID
+    | 'union' ID
+    ;
+
+unionDeclaration
+    : 'union' ID '{' unionMemberList '}' ';'
+    ;
+
+unionMemberList
+    : (unionMember (inlineComment)? )+
+    ;
+
+unionMember
+    : (const)? unionMemberType ID ('[' expr? ']')* ';'
+    ;
+
+unionMemberType
+    : type
+    | 'struct' ID
+    | 'enum' ID
+    | 'union' ID
     ;
 
 // TOKENS / LEXER RULES

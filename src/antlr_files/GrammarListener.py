@@ -278,12 +278,12 @@ class GrammarListener(ParseTreeListener):
         pass
 
 
-    # Enter a parse tree produced by GrammarParser#StructFieldAccess.
-    def enterStructFieldAccess(self, ctx:GrammarParser.StructFieldAccessContext):
+    # Enter a parse tree produced by GrammarParser#StructAndUnionFieldAccess.
+    def enterStructAndUnionFieldAccess(self, ctx:GrammarParser.StructAndUnionFieldAccessContext):
         pass
 
-    # Exit a parse tree produced by GrammarParser#StructFieldAccess.
-    def exitStructFieldAccess(self, ctx:GrammarParser.StructFieldAccessContext):
+    # Exit a parse tree produced by GrammarParser#StructAndUnionFieldAccess.
+    def exitStructAndUnionFieldAccess(self, ctx:GrammarParser.StructAndUnionFieldAccessContext):
         pass
 
 
@@ -341,15 +341,6 @@ class GrammarListener(ParseTreeListener):
         pass
 
 
-    # Enter a parse tree produced by GrammarParser#StructPointerAccess.
-    def enterStructPointerAccess(self, ctx:GrammarParser.StructPointerAccessContext):
-        pass
-
-    # Exit a parse tree produced by GrammarParser#StructPointerAccess.
-    def exitStructPointerAccess(self, ctx:GrammarParser.StructPointerAccessContext):
-        pass
-
-
     # Enter a parse tree produced by GrammarParser#Unary.
     def enterUnary(self, ctx:GrammarParser.UnaryContext):
         pass
@@ -392,6 +383,15 @@ class GrammarListener(ParseTreeListener):
 
     # Exit a parse tree produced by GrammarParser#Bitwise.
     def exitBitwise(self, ctx:GrammarParser.BitwiseContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#StructAndUnionPointerAccess.
+    def enterStructAndUnionPointerAccess(self, ctx:GrammarParser.StructAndUnionPointerAccessContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#StructAndUnionPointerAccess.
+    def exitStructAndUnionPointerAccess(self, ctx:GrammarParser.StructAndUnionPointerAccessContext):
         pass
 
 
@@ -539,21 +539,21 @@ class GrammarListener(ParseTreeListener):
         pass
 
 
-    # Enter a parse tree produced by GrammarParser#StructFieldAssignment.
-    def enterStructFieldAssignment(self, ctx:GrammarParser.StructFieldAssignmentContext):
+    # Enter a parse tree produced by GrammarParser#StructAndUnionFieldAssignment.
+    def enterStructAndUnionFieldAssignment(self, ctx:GrammarParser.StructAndUnionFieldAssignmentContext):
         pass
 
-    # Exit a parse tree produced by GrammarParser#StructFieldAssignment.
-    def exitStructFieldAssignment(self, ctx:GrammarParser.StructFieldAssignmentContext):
+    # Exit a parse tree produced by GrammarParser#StructAndUnionFieldAssignment.
+    def exitStructAndUnionFieldAssignment(self, ctx:GrammarParser.StructAndUnionFieldAssignmentContext):
         pass
 
 
-    # Enter a parse tree produced by GrammarParser#StructPointerAssignment.
-    def enterStructPointerAssignment(self, ctx:GrammarParser.StructPointerAssignmentContext):
+    # Enter a parse tree produced by GrammarParser#StructAndUnionPointerAssignment.
+    def enterStructAndUnionPointerAssignment(self, ctx:GrammarParser.StructAndUnionPointerAssignmentContext):
         pass
 
-    # Exit a parse tree produced by GrammarParser#StructPointerAssignment.
-    def exitStructPointerAssignment(self, ctx:GrammarParser.StructPointerAssignmentContext):
+    # Exit a parse tree produced by GrammarParser#StructAndUnionPointerAssignment.
+    def exitStructAndUnionPointerAssignment(self, ctx:GrammarParser.StructAndUnionPointerAssignmentContext):
         pass
 
 
@@ -680,6 +680,42 @@ class GrammarListener(ParseTreeListener):
 
     # Exit a parse tree produced by GrammarParser#structMemberType.
     def exitStructMemberType(self, ctx:GrammarParser.StructMemberTypeContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#unionDeclaration.
+    def enterUnionDeclaration(self, ctx:GrammarParser.UnionDeclarationContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#unionDeclaration.
+    def exitUnionDeclaration(self, ctx:GrammarParser.UnionDeclarationContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#unionMemberList.
+    def enterUnionMemberList(self, ctx:GrammarParser.UnionMemberListContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#unionMemberList.
+    def exitUnionMemberList(self, ctx:GrammarParser.UnionMemberListContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#unionMember.
+    def enterUnionMember(self, ctx:GrammarParser.UnionMemberContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#unionMember.
+    def exitUnionMember(self, ctx:GrammarParser.UnionMemberContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#unionMemberType.
+    def enterUnionMemberType(self, ctx:GrammarParser.UnionMemberTypeContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#unionMemberType.
+    def exitUnionMemberType(self, ctx:GrammarParser.UnionMemberTypeContext):
         pass
 
 

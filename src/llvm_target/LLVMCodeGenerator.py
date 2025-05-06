@@ -56,6 +56,8 @@ class LLVMCodeGenerator:
         # just after self.scopes = [{}]
         self.struct_types = {}
 
+        self.union_types = {}
+
         # stdio.h functions
         for child in self.ast.root.child_nodes:
             if isinstance(child, IncludeNode):
@@ -292,6 +294,63 @@ class LLVMCodeGenerator:
                 # Set the body of the struct with all member types
                 struct_type.set_body(*member_types)
 
+    def _pre_declare_unions(self):
+        """First pass to declare empty unions and second pass to define their max-sized member"""
+
+        # First pass: Forward declare all unions
+        for child in self.ast.root.child_nodes:
+            if type(child).__name__ == "UnionNode":
+                union_name = child.name
+                if union_name not in self.union_types:
+                    self.union_types[union_name] = ir.IdentifiedStructType(self.module.context, f"union_{union_name}")
+
+        # Second pass: Define each union as a struct with one member — the largest member type
+        for child in self.ast.root.child_nodes:
+            if type(child).__name__ == "UnionNode":
+                union_name = child.name
+                union_type = self.union_types.get(union_name)
+                max_type = None
+                max_size = -1
+
+                for member in child.members:
+                    member_type_str = member.type_node.value
+                    member_type = self._get_llvm_type(member_type_str)
+
+                    # Try to get size in bits (fallback to int32 if unknown)
+                    try:
+                        size = self._get_type_size_in_bits(member_type)
+                    except Exception:
+                        size = 32  # Default size if unknown
+
+                    if size > max_size:
+                        max_size = size
+                        max_type = member_type
+
+                if max_type is None:
+                    print(f"Warning: Union '{union_name}' has no valid members, using i32 fallback.")
+                    max_type = ir.IntType(32)
+
+                union_type.set_body(max_type)
+
+    def _get_type_size_in_bits(self, llvm_type):
+        """Estimate size in bits for LLVM types (limited support)"""
+        if isinstance(llvm_type, ir.IntType):
+            return llvm_type.width
+        elif isinstance(llvm_type, ir.FloatType):
+            return 32
+        elif isinstance(llvm_type, ir.DoubleType):
+            return 64
+        elif isinstance(llvm_type, ir.PointerType):
+            return 64  # Assuming 64-bit platform
+        elif isinstance(llvm_type, ir.ArrayType):
+            return llvm_type.count * self._get_type_size_in_bits(llvm_type.element)
+        elif isinstance(llvm_type, ir.LiteralStructType):
+            return sum(self._get_type_size_in_bits(t) for t in llvm_type.elements)
+        elif isinstance(llvm_type, ir.IdentifiedStructType) and llvm_type.is_opaque is False:
+            return sum(self._get_type_size_in_bits(t) for t in llvm_type.elements)
+        else:
+            raise TypeError(f"Unsupported type for size: {llvm_type}")
+
     def _create_array_type(self, base_type, dimensions):
         """Safely create nested array types from dimensions"""
         if not dimensions:
@@ -310,6 +369,7 @@ class LLVMCodeGenerator:
     def visit_ProgramNode(self, node):
         # 1) collect all struct declarations
         self._pre_declare_structs()
+        self._pre_declare_unions()
 
         # 2) now do your normal code‑gen
         for child in node.child_nodes:
@@ -569,7 +629,7 @@ class LLVMCodeGenerator:
         # Check if this identifier is being used for struct access
         # If parent is a StructFiledAccessNode and this is the struct_id_node, return the pointer
         if (hasattr(node, 'parent_node') and
-                type(node.parent_node).__name__ == 'StructFieldAccessNode' and
+                type(node.parent_node).__name__ == 'StructAndUnionFieldAccessNode' and
                 node.parent_node.struct_id_node == node):
             return var_info.type.pointee
 
@@ -1186,8 +1246,6 @@ class LLVMCodeGenerator:
 
         # Tel aantal sterretjes
         pointer_count = c_type.count('*')
-
-        # Verwijder alle sterretjes in één keer
         base_type_str = c_type.replace('*', '').strip()
 
         # Check if it's a struct type first
@@ -1200,7 +1258,16 @@ class LLVMCodeGenerator:
                 print(f"Warning: Unknown struct type '{struct_name}', using forward declaration.")
                 self.struct_types[struct_name] = ir.IdentifiedStructType(self.module.context, struct_name)
 
+        # Check for union types
+        elif base_type_str.startswith("union"):
+            union_name = base_type_str[5:].strip()
+            llvm_type = self.union_types.get(union_name)
+            if llvm_type is None:
+                print(f"Warning: Unknown union type '{union_name}', using forward declaration.")
+                llvm_type = ir.IdentifiedStructType(self.module.context, f"union_{union_name}")
+                self.union_types[union_name] = llvm_type
 
+        # Built-in types
         elif base_type_str == "int":
             llvm_type = ir.IntType(32)
         elif base_type_str == "char":
@@ -1217,7 +1284,7 @@ class LLVMCodeGenerator:
             # Onbekend -> standaard int
             llvm_type = ir.IntType(32)
 
-        # Wrap de pointer even vaak als we sterretjes hebben
+        # Apply pointer wrapping
         for _ in range(pointer_count):
             llvm_type = ir.PointerType(llvm_type)
 
@@ -1998,127 +2065,90 @@ class LLVMCodeGenerator:
             print(f"Error: Failed to load member index {node.member_index} of struct '{struct_name}': {e}")
             return None
 
-    def visit_StructFieldAssignmentNode(self, node):
-        """Struct field assignment"""
+    def visit_StructAndUnionFieldAssignmentNode(self, node):
+        """Field assignment for both Structs and Unions"""
         left = self.visit(node.child_nodes[0])
         right = self.visit(node.child_nodes[1])
 
-        # Store the value in the struct field
         self.builder.store(right, left)
         return None
 
-
-    def visit_StructFieldAccessNode(self, node):
-        """Visit a StructFieldAccessNode to access a struct field"""
-        # Get the struct variable and field name
+    def visit_StructAndUnionFieldAccessNode(self, node):
+        """Field access for both Structs and Unions (with optional array access)"""
         array_access = False
         array_indices_values = []
 
+        # Extract field name and possibly array indices
         if isinstance(node.field_id_node, ArrayAccessNode):
-            # Handle array access
             field_id_node = node.field_id_node
             field_name = field_id_node.identifier.value
             array_indices = field_id_node.indices
             array_access = True
 
-            # Visit and evaluate each index expression
+            # Evaluate each array index expression
             for index_expr in array_indices:
-                index_value = self.visit(index_expr)
-                if isinstance(index_value, ir.LoadInstr):
-                    # If index is a variable, we need its value
-                    array_indices_values.append(index_value)
-                else:
-                    # For constant indices
-                    array_indices_values.append(ir.Constant(ir.IntType(32), index_expr.value))
+                index_val = self.visit(index_expr)
+                array_indices_values.append(index_val)
         else:
-            # Handle struct field access
             field_id_node = node.field_id_node
             field_name = field_id_node.value
 
-        struct_id_node = node.struct_id_node
+        struct_or_union_id_node = node.struct_id_node
+        struct_or_union_name = struct_or_union_id_node.value
+        info = self.variables.get(struct_or_union_name)
 
-        # Get the struct variable
-        struct_name = struct_id_node.value
-        struct_info = self.variables.get(struct_name)
-
-        if not struct_info:
-            print(f"Error: Struct variable '{struct_name}' is not declared.")
+        if not info or 'ptr' not in info or 'type' not in info:
+            print(f"Error: '{struct_or_union_name}' is not declared properly.")
             return None
 
-        # Get the struct type and verify it's a struct type
-        struct_type = struct_info['type']
-        if not isinstance(struct_type, ir.LiteralStructType) and not isinstance(struct_type, ir.IdentifiedStructType):
-            print(f"Error: Variable '{struct_name}' is not a struct.")
+        var_ptr = info['ptr']
+        var_type = info['type']
+        field_index = getattr(node, 'index', -1)
+        if field_index < 0:
+            print(f"Error: Field '{field_name}' index not provided in {struct_or_union_name}.")
             return None
 
-        # Find the field index in the struct
-        field_index = -1
-        if hasattr(node, 'index'):
-            field_index = node.index
+        member_type_str = self._get_member_type(struct_or_union_name, field_name)
+        member_type = self._get_llvm_type(member_type_str)
 
-        if field_index == -1:
-            print(f"Error: Field '{field_name}' not found in struct '{struct_name}'.")
+        try:
+            # Union handling (always index 0, then bitcast)
+            if 'union' in var_type.name:
+                # Unions don't have indices for fields. Always access the first member (index 0).
+                raw_ptr = self.builder.gep(var_ptr, [
+                    ir.Constant(ir.IntType(32), 0),
+                    ir.Constant(ir.IntType(32), 0)  # Always use index 0 for the union field.
+                ])
+                cast_ptr = self.builder.bitcast(raw_ptr, ir.PointerType(member_type))
+                final_ptr = cast_ptr
+
+            # Struct handling
+            else:
+                indices = [
+                    ir.Constant(ir.IntType(32), 0),
+                    ir.Constant(ir.IntType(32), field_index)
+                ]
+                final_ptr = self.builder.gep(var_ptr, indices, name=f"{struct_or_union_name}.{field_name}")
+
+            # Handle array access within struct/union field
+            if array_access:
+                additional_indices = [ir.Constant(ir.IntType(32), 0)] + array_indices_values
+                element_ptr = self.builder.gep(final_ptr, additional_indices,
+                                               name=f"{struct_or_union_name}.{field_name}.element")
+                return element_ptr
+
+            return final_ptr
+
+        except Exception as e:
+            print(f"Error accessing '{field_name}' in '{struct_or_union_name}': {e}")
             return None
 
-        # Create a GEP instruction to get the pointer to the field
-        indices = [
-            ir.Constant(ir.IntType(32), 0),  # First index for the struct
-            ir.Constant(ir.IntType(32), field_index)  # Field index
-        ]
-
-        field_ptr = self.builder.gep(struct_info['ptr'], indices, name=f"{struct_name}.{field_name}")
-
-        # If this is an array access, we need to create an additional GEP for the array elements
-        if array_access:
-            # Get the field type (should be an array type)
-            field_type = struct_type.elements[field_index]
-
-            if not isinstance(field_type, ir.ArrayType):
-                print(f"Error: Field '{field_name}' is not an array type.")
-                return None
-
-            # Process each array index expression
-            additional_indices = [ir.Constant(ir.IntType(32), 0)]
-
-            # Process each array index
-            for index_node in array_indices:
-                # Visit the index expression to get its LLVM value
-                index_val = self.visit(index_node)
-
-                # Make sure it's an integer type for indexing
-                if isinstance(index_val, ir.LoadInstr):
-                    # If it's a loaded value (variable), use it directly
-                    additional_indices.append(index_val)
-                elif isinstance(index_val, ir.Constant) and isinstance(index_val.type, ir.IntType):
-                    # If it's already a constant of integer type, use it directly
-                    additional_indices.append(index_val)
-                elif hasattr(index_node, 'value') and isinstance(index_node.value, int):
-                    # If it's an AST node with a value attribute that's an integer
-                    additional_indices.append(ir.Constant(ir.IntType(32), index_node.value))
-                else:
-                    # For other cases, try to convert to int constant
-                    try:
-                        int_val = int(index_val)
-                        additional_indices.append(ir.Constant(ir.IntType(32), int_val))
-                    except (ValueError, TypeError):
-                        print(f"Error: Array index must be an integer, got {index_val}")
-                        return None
-
-            # Create the GEP for the array element
-            element_ptr = self.builder.gep(field_ptr, additional_indices,
-                                           name=f"{struct_name}.{field_name}.element")
-            return element_ptr
-
-        # Load the value from the field
-        # self.builder.load(field_ptr, name=f"{struct_name}.{field_name}.load")
-        # Return the pointer to the field
-        return field_ptr
-
-    def visit_StructPointerAssignmentNode(self, node):
-        """Struct pointer assignment"""
+    def visit_StructAndUnionPointerAssignmentNode(self, node):
+        """Pointer assignment for Structs and Unions"""
         left = self.visit(node.child_nodes[0])
         right = self.visit(node.child_nodes[1])
 
+        # Check if left is a pointer
         if not left or not isinstance(left.type, ir.PointerType):
             print(f"Error: Left side of assignment is not a pointer.")
             return None
@@ -2127,116 +2157,87 @@ class LLVMCodeGenerator:
             print(f"Type mismatch: can't store {right.type} into {left.type}")
             return None
 
-        # Store the value in the struct pointer
-        self.builder.store(right, left)
+        # Handle struct or union pointer assignment
+        struct_or_union_info = self.variables.get(left.name)
+
+        if not struct_or_union_info:
+            print(f"Error: Variable '{left.name}' is not declared.")
+            return None
+
+        struct_or_union_type = struct_or_union_info['type']
+
+        if isinstance(struct_or_union_type, ir.LiteralStructType):
+            self.builder.store(right, left)
+        else:
+            print(f"Error: '{left.name}' is neither a struct nor a union.")
+            return None
+
         return None
 
-    def visit_StructPointerAccessNode(self, node):
-        """Access field through struct pointer (-> operator)"""
-        # Check if the field is an array access
+    def visit_StructAndUnionPointerAccessNode(self, node):
+        """Pointer field access for Structs and Unions"""
         array_access = False
         array_indices = []
 
         if isinstance(node.field_id_node, ArrayAccessNode):
-            # Handle array access
             field_id_node = node.field_id_node
             field_name = field_id_node.identifier.value
             array_indices = field_id_node.indices
             array_access = True
 
-            # Visit and evaluate each index expression
             array_indices_values = []
             for index_expr in array_indices:
                 array_indices_values.append(self.visit(index_expr))
         else:
-            # Regular field access
             field_name = node.field_id_node.value
 
-        # Get the struct pointer and field name
-        struct_ptr_var = node.struct_id_node.value
-        struct_ptr_info = self.variables.get(struct_ptr_var)
+        struct_or_union_ptr_var = node.struct_id_node.value
+        struct_or_union_ptr_info = self.variables.get(struct_or_union_ptr_var)
 
-        if not struct_ptr_info:
-            print(f"Error: Variable '{struct_ptr_var}' is not declared.")
+        if not struct_or_union_ptr_info:
+            print(f"Error: Variable '{struct_or_union_ptr_var}' is not declared.")
             return None
 
-        struct_ptr_ptr = struct_ptr_info['ptr']
+        struct_or_union_ptr_ptr = struct_or_union_ptr_info['ptr']
 
-        # Load to get the actual struct pointer (Point*)
-        struct_ptr = self.dereference_to_struct(struct_ptr_ptr)
-        # struct_ptr = struct_ptr_ptr
+        # Load to get the actual struct or union pointer (Pointer type)
+        struct_or_union_ptr = self.dereference_to_struct(struct_or_union_ptr_ptr)
 
-        # Check if it's a pointer to a struct type
-        if not isinstance(struct_ptr_info['type'], ir.PointerType):
-            print(f"Error: Variable '{struct_ptr_var}' is not a pointer.")
+        if not isinstance(struct_or_union_ptr_info['type'], ir.PointerType):
+            print(f"Error: Variable '{struct_or_union_ptr_var}' is not a pointer.")
             return None
 
-        # Get the struct type that this pointer points to
-        pointee_type = struct_ptr_info['type'].pointee
-        if not isinstance(pointee_type, ir.LiteralStructType) and not isinstance(pointee_type, ir.IdentifiedStructType):
-            print(f"Error: Variable '{struct_ptr_var}' does not point to a struct.")
+        pointee_type = struct_or_union_ptr_info['type'].pointee
+        if not isinstance(pointee_type, ir.LiteralStructType):
+            print(f"Error: Variable '{struct_or_union_ptr_var}' does not point to a struct or union.")
+            return None
 
-        # Find the field index
+        # Handle field access for both struct and union
         field_index = getattr(node, 'index', -1)
         if field_index == -1:
-            print(f"Error: Field '{field_name}' not found in struct pointed to by '{struct_ptr_var}'.")
+            print(f"Error: Field '{field_name}' not found in {struct_or_union_ptr_var}.")
             return None
 
-        # Create a GEP instruction to get pointer to the specific field
-        # For struct pointers: [0] dereferences the pointer, [field_index] selects the field
-        field_ptr = self.builder.gep(struct_ptr, [
+        field_ptr = self.builder.gep(struct_or_union_ptr, [
             ir.Constant(ir.IntType(32), 0),
             ir.Constant(ir.IntType(32), field_index)
-        ], name=f"{struct_ptr_var}->{field_name}")
+        ], name=f"{struct_or_union_ptr_var}->{field_name}")
 
-
-        # If this is an array access, we need to create an additional GEP for the array elements
         if array_access:
-            # Get the field type (should be an array type)
-            struct_type = struct_ptr.type.pointee
-            field_type = struct_type.elements[field_index]
+            field_type = pointee_type.elements[field_index]
 
-            if not isinstance(field_type, ir.ArrayType):
-                print(f"Error: Field '{field_name}' is not an array type.")
-                return None
-
-            # Process each array index expression
-            additional_indices = [ir.Constant(ir.IntType(32), 0)]
-
-            # Process each array index
-            for index_node in array_indices:
-                # Visit the index expression to get its LLVM value
-                index_val = self.visit(index_node)
-
-                # Make sure it's an integer type for indexing
-                if isinstance(index_val, ir.LoadInstr):
-                    # If it's a loaded value (variable), use it directly
+            if isinstance(field_type, ir.ArrayType):
+                additional_indices = [ir.Constant(ir.IntType(32), 0)]
+                for index_node in array_indices:
+                    index_val = self.visit(index_node)
                     additional_indices.append(index_val)
-                elif isinstance(index_val, ir.Constant) and isinstance(index_val.type, ir.IntType):
-                    # If it's already a constant of integer type, use it directly
-                    additional_indices.append(index_val)
-                elif hasattr(index_node, 'value') and isinstance(index_node.value, int):
-                    # If it's an AST node with a value attribute that's an integer
-                    additional_indices.append(ir.Constant(ir.IntType(32), index_node.value))
-                else:
-                    # For other cases, try to convert to int constant
-                    try:
-                        int_val = int(index_val)
-                        additional_indices.append(ir.Constant(ir.IntType(32), int_val))
-                    except (ValueError, TypeError):
-                        print(f"Error: Array index must be an integer, got {index_val}")
-                        return None
 
-            # Create the GEP for the array element
-            element_ptr = self.builder.gep(field_ptr, additional_indices,
-                                           name=f"{struct_ptr_var}.{field_name}.element")
-            return element_ptr
+                element_ptr = self.builder.gep(field_ptr, additional_indices,
+                                               name=f"{struct_or_union_ptr_var}.{field_name}.element")
+                return element_ptr
 
-        # Load the value from the field
-        self.builder.load(field_ptr, name=f"{struct_ptr_var}->{field_name}.load")
-        # Return the pointer to the field (caller will decide to load or store)
+        self.builder.load(field_ptr, name=f"{struct_or_union_ptr_var}->{field_name}.load")
         return field_ptr
-
 
     def dereference_to_struct(self, ptr_value):
         """
@@ -2247,6 +2248,99 @@ class LLVMCodeGenerator:
         while isinstance(current_ptr.type.pointee, ir.PointerType):
             current_ptr = self.builder.load(current_ptr)
         return current_ptr
+
+    def visit_UnionNode(self, node):
+        """Visit a Union node"""
+        # Validate that the node has members
+        if not hasattr(node, 'members') or not node.members:
+            print(f"Error: Union '{node.name}' has no members.")
+            return None
+
+        union_name = node.name
+        union_type = self.union_types.get(union_name)
+
+        self.define_union_type(union_name, union_type.elements)
+
+        if not union_type:
+            print(f"Error: Union '{union_name}' not found in pre-declared types.")
+            return None
+
+        # Create a global variable for the union
+        union_var = ir.GlobalVariable(self.module, union_type, name=f'union_{node.name}')
+        union_var.linkage = 'internal'  # Set linkage to internal for local use
+
+        # Create properly formatted initializer values
+        initializer_values = []
+        for element_type in union_type.elements:
+            if isinstance(element_type, ir.PointerType):
+                initializer_values.append(ir.Constant(element_type, None))
+            elif isinstance(element_type, ir.ArrayType):
+                # Initialize arrays with zeroes
+                array_size = element_type.count
+                array_element_type = element_type.element
+                initializer_values.append(ir.Constant(element_type, [ir.Constant(array_element_type, 0)] * array_size))
+            else:
+                initializer_values.append(ir.Constant(element_type, 0))
+
+        # Create a proper union constant with these values
+        union_initializer = ir.Constant(union_type, initializer_values)
+        union_var.initializer = union_initializer
+
+        # Store the union in the variables dictionary for later use
+        self.variables[node.name] = {'ptr': union_var, 'type': union_type}
+        return union_var
+
+    def define_union_type(self, union_name, field_types):
+        """Define a union type at the module level"""
+        union_type = ir.global_context.get_identified_type(f"union_{union_name}")
+
+        union_type.set_body(*field_types)
+
+        self.union_types[union_name] = union_type
+
+        return union_type
+
+    def visit_UnionMemberNode(self, node):
+        """Visit a UnionMember node (all members share the same address)"""
+        if not hasattr(node, 'parent_node') or not node.parent_node:
+            print("Error: Union member access requires a parent node.")
+            return None
+
+        union_name = node.parent_node.name
+        union_var = self.variables.get(union_name)
+
+        if not union_var or 'ptr' not in union_var:
+            print(f"Error: Union '{union_name}' is not properly declared.")
+            return None
+
+        union_ptr = union_var['ptr']
+
+        # Get the LLVM type for the requested member
+        union_decl = self.union_types.get(union_name)
+        union_ast_node = node.parent_node  # original UnionNode with members
+
+        if node.member_index >= len(union_ast_node.members):
+            print(f"Error: Member index {node.member_index} out of bounds for union '{union_name}'")
+            return None
+
+        member_type_str = union_ast_node.members[node.member_index].type_node.value
+        member_type = self._get_llvm_type(member_type_str)
+
+        try:
+            # GEP to access the union's storage (always [0, 0] — first field)
+            raw_ptr = self.builder.gep(union_ptr, [
+                ir.Constant(ir.IntType(32), 0),
+                ir.Constant(ir.IntType(32), 0)
+            ])
+
+            # Bitcast to the desired member type's pointer
+            cast_ptr = self.builder.bitcast(raw_ptr, ir.PointerType(member_type))
+
+            # Load the member
+            return self.builder.load(cast_ptr)
+        except Exception as e:
+            print(f"Error: Failed to access union member: {e}")
+            return None
 
     def visit_EnumNode(self, node):
         return None

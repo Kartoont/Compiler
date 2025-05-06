@@ -159,8 +159,8 @@ class GrammarVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
-    # Visit a parse tree produced by GrammarParser#StructFieldAccess.
-    def visitStructFieldAccess(self, ctx:GrammarParser.StructFieldAccessContext):
+    # Visit a parse tree produced by GrammarParser#StructAndUnionFieldAccess.
+    def visitStructAndUnionFieldAccess(self, ctx:GrammarParser.StructAndUnionFieldAccessContext):
         return self.visitChildren(ctx)
 
 
@@ -194,11 +194,6 @@ class GrammarVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
-    # Visit a parse tree produced by GrammarParser#StructPointerAccess.
-    def visitStructPointerAccess(self, ctx:GrammarParser.StructPointerAccessContext):
-        return self.visitChildren(ctx)
-
-
     # Visit a parse tree produced by GrammarParser#Unary.
     def visitUnary(self, ctx:GrammarParser.UnaryContext):
         return self.visitChildren(ctx)
@@ -221,6 +216,11 @@ class GrammarVisitor(ParseTreeVisitor):
 
     # Visit a parse tree produced by GrammarParser#Bitwise.
     def visitBitwise(self, ctx:GrammarParser.BitwiseContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#StructAndUnionPointerAccess.
+    def visitStructAndUnionPointerAccess(self, ctx:GrammarParser.StructAndUnionPointerAccessContext):
         return self.visitChildren(ctx)
 
 
@@ -304,13 +304,13 @@ class GrammarVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
-    # Visit a parse tree produced by GrammarParser#StructFieldAssignment.
-    def visitStructFieldAssignment(self, ctx:GrammarParser.StructFieldAssignmentContext):
+    # Visit a parse tree produced by GrammarParser#StructAndUnionFieldAssignment.
+    def visitStructAndUnionFieldAssignment(self, ctx:GrammarParser.StructAndUnionFieldAssignmentContext):
         return self.visitChildren(ctx)
 
 
-    # Visit a parse tree produced by GrammarParser#StructPointerAssignment.
-    def visitStructPointerAssignment(self, ctx:GrammarParser.StructPointerAssignmentContext):
+    # Visit a parse tree produced by GrammarParser#StructAndUnionPointerAssignment.
+    def visitStructAndUnionPointerAssignment(self, ctx:GrammarParser.StructAndUnionPointerAssignmentContext):
         return self.visitChildren(ctx)
 
 
@@ -381,6 +381,26 @@ class GrammarVisitor(ParseTreeVisitor):
 
     # Visit a parse tree produced by GrammarParser#structMemberType.
     def visitStructMemberType(self, ctx:GrammarParser.StructMemberTypeContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#unionDeclaration.
+    def visitUnionDeclaration(self, ctx:GrammarParser.UnionDeclarationContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#unionMemberList.
+    def visitUnionMemberList(self, ctx:GrammarParser.UnionMemberListContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#unionMember.
+    def visitUnionMember(self, ctx:GrammarParser.UnionMemberContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by GrammarParser#unionMemberType.
+    def visitUnionMemberType(self, ctx:GrammarParser.UnionMemberTypeContext):
         return self.visitChildren(ctx)
 
 

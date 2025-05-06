@@ -646,33 +646,33 @@ class StructMemberNode(TreeNode):
         self.value = f"{type_node.value} {identifier_node.value}"
 
 
-class StructFieldAssignmentNode(TreeNode):
+class StructAndUnionFieldAssignmentNode(TreeNode):
     def __init__(self, struct_id_node, field_id_node, value_node, struct_definition):
         super().__init__()
         self.struct_id_node = struct_id_node
         self.field_id_node = field_id_node
         self.value_node = value_node
 
-        self.child_nodes.append(StructFieldAccessNode(struct_id_node, field_id_node, struct_definition))
+        self.child_nodes.append(StructAndUnionFieldAccessNode(struct_id_node, field_id_node, struct_definition))
         self.child_nodes.append(value_node)
 
         self.value = '='
 
 
-class StructPointerAssignmentNode(TreeNode):
+class StructAndUnionPointerAssignmentNode(TreeNode):
     def __init__(self, struct_id_node, field_id_node, value_node, struct_definition):
         super().__init__()
         self.struct_id_node = struct_id_node
         self.field_id_node = field_id_node
         self.value_node = value_node
 
-        self.child_nodes.append(StructPointerAccessNode(struct_id_node, field_id_node, struct_definition))
+        self.child_nodes.append(StructAndUnionPointerAccessNode(struct_id_node, field_id_node, struct_definition))
         self.child_nodes.append(value_node)
 
         self.value = '='
 
 
-class StructFieldAccessNode(TreeNode):
+class StructAndUnionFieldAccessNode(TreeNode):
     def __init__(self, struct_id_node, field_id_node, struct_definition):
         super().__init__()
         self.struct_id_node = struct_id_node
@@ -701,7 +701,7 @@ class StructFieldAccessNode(TreeNode):
         self.append_child(self.field_id_node)
 
 
-class StructPointerAccessNode(TreeNode):
+class StructAndUnionPointerAccessNode(TreeNode):
     def __init__(self, struct_id_node, field_id_node, struct_definition):
         super().__init__()
         self.struct_id_node = struct_id_node
@@ -724,4 +724,34 @@ class StructPointerAccessNode(TreeNode):
         self.value = '->'
         self.append_child(self.struct_id_node)
         self.append_child(self.field_id_node)
+
+
+class UnionNode(TreeNode):
+    def __init__(self, name, fields):
+        super().__init__()
+        self.value = "union"
+        self.name = name
+
+        for field in fields:
+            self.append_child(field)
+
+        comment_nodes = []
+        for field in fields:
+            if isinstance(field, CommentNode):
+                comment_nodes.append(field)
+                fields.remove(field)
+
+        self.members = fields
+        self.source_text = f"union {name} {{}}"
+
+class UnionMemberNode(TreeNode):
+    def __init__(self, type_node, identifier_node):
+        super().__init__()
+        self.type_node = type_node
+        self.identifier_node = identifier_node
+        self.value = f"{type_node.value} {identifier_node.value}"
+
+
+
+
 

@@ -83,6 +83,9 @@ class CSTtoASTTransformer(GrammarVisitor):
         self.structs = {}
         self.struct_nodes = []
 
+        self.unions = {}
+        self.union_nodes = []
+
         # Let op: ranks voor char/int/float. Pointers must be handled separately.
         self.type_ranks = {
             'char': 0,
@@ -105,6 +108,7 @@ class CSTtoASTTransformer(GrammarVisitor):
                      *self.define_nodes,
                      *self.enum_nodes,
                      *self.struct_nodes,
+                     *self.union_nodes,
                      *self.function_nodes
                      ):
             program.append_child(node)
@@ -159,6 +163,9 @@ class CSTtoASTTransformer(GrammarVisitor):
             elif isinstance(first, GrammarParser.StructDeclarationContext):
                 struct_node = self.visitStructDeclaration(first)
                 self.structs[struct_node.name] = struct_node
+            elif isinstance(first, GrammarParser.UnionDeclarationContext):
+                union_node = self.visitUnionDeclaration(first)
+                self.unions[union_node.name] = union_node
 
             elif isinstance(first, GrammarParser.DefineContext):
                 macro_node = self.visitDefine(first)
@@ -1681,6 +1688,8 @@ class CSTtoASTTransformer(GrammarVisitor):
                 #     t = t.replace("const ", "")
                 if t.startswith("struct"):
                     t = t.replace("struct", "").strip()
+                elif t.startswith("union"):
+                    t = t.replace("union", "").strip()
 
                 return t
             current_st = getattr(current_st, 'parent', None)
@@ -2505,11 +2514,11 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         return struct_member_node
 
-    def visitStructFieldAssignment(self, ctx:GrammarParser.StructFieldAssignmentContext):
-        # Get the struct identifier
+    def visitStructAndUnionFieldAssignment(self, ctx: GrammarParser.StructAndUnionFieldAssignmentContext):
+        # Get the identifier (struct/union)
         struct_id_node = IdentifierNode(ctx.getChild(0).getText())
 
-        # Check if the struct is defined
+        # Check if the identifier is defined
         self.check_identifier_defined(struct_id_node, ctx.start.line, ctx.start.column)
 
         # Get the field identifier
@@ -2520,14 +2529,15 @@ class CSTtoASTTransformer(GrammarVisitor):
         # Check if the field is an array
         field_name = ctx.getChild(2).getText()
         struct_name = self.get_symbol_type_for_id(struct_id_node.value)
-        struct_node = self.structs[struct_name]
+
+        # Handle struct and union differently
         if struct_name in self.structs:
+            # Handle struct case
             struct_node = self.structs[struct_name]
             for member in struct_node.members:
                 if member.identifier_node.value == field_name:
-                    # Check if member type contains array notation
-                    if '[' in member.type_node.value:
-                        # Handle array access logic here
+                    # Check if field is an array
+                    if '[' in member.type_node.value:  # Handle array access
                         array_indices = []
                         i = 3  # Start checking for array indices after the field name
                         while i < ctx.getChildCount() and ctx.getChild(i).getText() == '[':
@@ -2537,42 +2547,64 @@ class CSTtoASTTransformer(GrammarVisitor):
                             i += 3  # Skip over '[', expr, and ']'
 
                         # Create array access node
-                        array_access = ArrayAccessNode(
-                            field_id_node,
-                            array_indices
-                        )
-                        struct_field_access = StructFieldAccessNode(struct_id_node, array_access, struct_node)
+                        array_access = ArrayAccessNode(field_id_node, array_indices)
+                        struct_field_access = StructAndUnionFieldAccessNode(struct_id_node, array_access, struct_node)
                         break
-        # Get the expression to assign to the field
-        if struct_field_access is None:
-            expr_list = ctx.expr()
-            expr_node = self.visit(expr_list[0])
-            struct_field_access = StructFieldAccessNode(struct_id_node, field_id_node, struct_node)
+                    else:
+                        struct_field_access = StructAndUnionFieldAccessNode(struct_id_node, field_id_node, struct_node)
+                        break
         else:
-            expr_list = ctx.expr()
-            expr_node = self.visit(expr_list[-1])
+            # Handle union case
+            struct_node = self.unions.get(struct_name)
+            if struct_node:
+                for member in struct_node.members:
+                    if member.identifier_node.value == field_name:
+                        # Handle array inside union
+                        if '[' in member.type_node.value:  # Handle array access in union
+                            array_indices = []
+                            i = 3  # Start checking for array indices after the field name
+                            while i < ctx.getChildCount() and ctx.getChild(i).getText() == '[':
+                                if ctx.getChild(i + 1).getText() != ']':
+                                    index_expr = self.visit(ctx.getChild(i + 1))
+                                    array_indices.append(index_expr)
+                                i += 3  # Skip over '[', expr, and ']'
 
-        # Find the struct Definition
-        struct_name = self.get_symbol_type_for_id(struct_id_node.value)
+                            # Create array access node
+                            array_access = ArrayAccessNode(field_id_node, array_indices)
+                            struct_field_access = StructAndUnionFieldAccessNode(struct_id_node, array_access,
+                                                                                struct_node)
+                            break
+                        else:
+                            struct_field_access = StructAndUnionFieldAccessNode(struct_id_node, field_id_node,
+                                                                                struct_node)
+                            break
+            else:
+                print(
+                    f"[ Error ] line {ctx.start.line}, position {ctx.start.column}: Union '{struct_name}' is not defined.")
+                raise Exception("Undefined union")
 
-        struct_name = struct_name.replace("struct", "")
+        # Get the expression to assign to the field
+        expr_list = ctx.expr()
+        expr_node = self.visit(expr_list[-1])  # Always take the last expression in case of multiple terms
 
-        if struct_name not in self.structs:
-            print(
-                f"[ Error ] line {ctx.start.line}, position {ctx.start.column}: struct '{struct_name}' is not defined")
-            raise Exception("Undefined struct")
-        struct_definition_node = self.structs[struct_name]
+        if struct_field_access is None:
+            struct_field_access = StructAndUnionFieldAccessNode(struct_id_node, field_id_node, struct_node)
 
         # Create the assignment node
-        assignment_node = StructFieldAssignmentNode(struct_id_node, struct_field_access.field_id_node, expr_node, struct_definition_node)
+        assignment_node = StructAndUnionFieldAssignmentNode(
+            struct_id_node,
+            struct_field_access.field_id_node,
+            expr_node,
+            struct_node
+        )
 
         return assignment_node
 
-    def visitStructPointerAssignment(self, ctx:GrammarParser.StructPointerAssignmentContext):
-        # Get the struct identifier
+    def visitStructAndUnionPointerAssignment(self, ctx: GrammarParser.StructAndUnionPointerAssignmentContext):
+        # Get the identifier (struct/union)
         struct_id_node = IdentifierNode(ctx.getChild(0).getText())
 
-        # Check if the struct is defined
+        # Check if the identifier is defined
         self.check_identifier_defined(struct_id_node, ctx.start.line, ctx.start.column)
 
         # Get the field identifier
@@ -2586,11 +2618,10 @@ class CSTtoASTTransformer(GrammarVisitor):
         struct_name = struct_name.replace("*", "")
         struct_definition_node = self.structs[struct_name]
         if struct_name in self.structs:
+            # Handle struct case
             for member in struct_definition_node.members:
                 if member.identifier_node.value == field_name:
-                    # Check if member type contains array notation
-                    if '[' in member.type_node.value:
-                        # Handle array access logic here
+                    if '[' in member.type_node.value:  # Handle array access
                         array_indices = []
                         i = 3  # Start checking for array indices after the field name
                         while i < ctx.getChildCount() and ctx.getChild(i).getText() == '[':
@@ -2600,89 +2631,136 @@ class CSTtoASTTransformer(GrammarVisitor):
                             i += 3  # Skip over '[', expr, and ']'
 
                         # Create array access node
-                        array_access = ArrayAccessNode(
-                            field_id_node,
-                            array_indices
-                        )
-                        struct_pointer_access = StructFieldAccessNode(struct_id_node, array_access, struct_definition_node)
+                        array_access = ArrayAccessNode(field_id_node, array_indices)
+                        struct_pointer_access = StructAndUnionPointerAccessNode(struct_id_node, array_access,
+                                                                                struct_definition_node)
                         break
+        else:
+            # Handle union case
+            struct_node = self.unions.get(struct_name)
+            if struct_node:
+                for member in struct_node.members:
+                    if member.identifier_node.value == field_name:
+                        if '[' in member.type_node.value:  # Handle array access in union
+                            array_indices = []
+                            i = 3  # Start checking for array indices after the field name
+                            while i < ctx.getChildCount() and ctx.getChild(i).getText() == '[':
+                                if ctx.getChild(i + 1).getText() != ']':
+                                    index_expr = self.visit(ctx.getChild(i + 1))
+                                    array_indices.append(index_expr)
+                                i += 3  # Skip over '[', expr, and ']'
+
+                            # Create array access node
+                            array_access = ArrayAccessNode(field_id_node, array_indices)
+                            struct_pointer_access = StructAndUnionPointerAccessNode(struct_id_node, array_access,
+                                                                                    struct_definition_node)
+                            break
+                        else:
+                            struct_pointer_access = StructAndUnionPointerAccessNode(struct_id_node, field_id_node,
+                                                                                    struct_definition_node)
+                            break
+            else:
+                print(
+                    f"[ Error ] line {ctx.start.line}, position {ctx.start.column}: Union '{struct_name}' is not defined.")
+                raise Exception("Undefined union")
 
         # Get the expression to assign to the field
-        if struct_pointer_access is None:
-            expr_list = ctx.expr()
-            expr_node = self.visit(expr_list[0])
-            struct_pointer_access = StructPointerAccessNode(struct_id_node, field_id_node, struct_definition_node)
-        else:
-            expr_list = ctx.expr()
-            expr_node = self.visit(expr_list[-1])
-
-        # Find the struct Definition
-        struct_name = self.get_symbol_type_for_id(struct_id_node.value)
-
-        struct_name = struct_name.replace("struct", "")
-        struct_name = struct_name.replace("*", "")
-
-        if struct_name not in self.structs:
-            print(
-                f"[ Error ] line {ctx.start.line}, position {ctx.start.column}: struct '{struct_name}' is not defined")
-            raise Exception("Undefined struct")
+        expr_list = ctx.expr()
+        expr_node = self.visit(expr_list[-1])  # Always take the last expression in case of multiple terms
 
         # Create the assignment node
-        assignment_node = StructPointerAssignmentNode(struct_id_node, struct_pointer_access.field_id_node, expr_node, struct_definition_node)
+        assignment_node = StructAndUnionPointerAssignmentNode(struct_id_node, struct_pointer_access.field_id_node,
+                                                              expr_node, struct_definition_node)
 
         return assignment_node
 
-
-    def visitStructFieldAccess(self, ctx: GrammarParser.StructFieldAccessContext):
-        # Get the struct identifier
+    def visitStructAndUnionFieldAccess(self, ctx: GrammarParser.StructAndUnionFieldAccessContext):
         struct_id_node = IdentifierNode(ctx.getChild(0).getText())
 
-        # Check if the struct is defined
+        self.check_identifier_defined(struct_id_node, ctx.start.line, ctx.start.column)
+
+        field_id_node = IdentifierNode(ctx.getChild(2).getText())
+
+        struct_name = self.get_symbol_type_for_id(struct_id_node.value)
+        struct_name = struct_name.replace("struct", "").replace("union", "")  # Remove struct/union
+
+        # Handle union/struct differently
+        if struct_name in self.structs:
+            struct_definition_node = self.structs[struct_name]
+        elif struct_name in self.unions:
+            struct_definition_node = self.unions[struct_name]
+        else:
+            print(f"[ Error ] line {ctx.start.line}, position {ctx.start.column}: '{struct_name}' is not defined.")
+            raise Exception("Undefined struct or union")
+
+        # Create the access node for union or struct
+        access_node = StructAndUnionFieldAccessNode(struct_id_node, field_id_node, struct_definition_node)
+
+        return access_node
+
+    def visitStructAndUnionPointerAccess(self, ctx: GrammarParser.StructAndUnionPointerAccessContext):
+        # Get the identifier (struct/union)
+        struct_id_node = IdentifierNode(ctx.getChild(0).getText())
+
+        # Check if the identifier is defined
         self.check_identifier_defined(struct_id_node, ctx.start.line, ctx.start.column)
 
         # Get the field identifier
         field_id_node = IdentifierNode(ctx.getChild(2).getText())
 
-        # Retrieve the struct definition
+        # Retrieve the struct or union definition
         struct_name = self.get_symbol_type_for_id(struct_id_node.value)
-        struct_name = struct_name.replace("struct", "")
 
-        if struct_name not in self.structs:
-            print(
-                f"[ Error ] line {ctx.start.line}, position {ctx.start.column}: struct '{struct_name}' is not defined")
-            raise Exception("Undefined struct")
+        struct_name = struct_name.replace("struct", "").replace("union", "")  # Remove "struct" or "union"
 
-        struct_definition = self.structs[struct_name]
+        # Check if it's defined in either structs or unions
+        if struct_name not in self.structs and struct_name not in self.unions:
+            print(f"[ Error ] line {ctx.start.line}, position {ctx.start.column}: '{struct_name}' is not defined")
+            raise Exception("Undefined struct or union")
 
-        # Create the struct field access node
-        access_node = StructFieldAccessNode(struct_id_node, field_id_node, struct_definition)
+        # Determine which definition to use: struct or union
+        if struct_name in self.structs:
+            struct_definition_node = self.structs[struct_name]
+        else:
+            struct_definition_node = self.unions[struct_name]
+
+        # Create the access node for pointer access
+        access_node = StructAndUnionPointerAccessNode(struct_id_node, field_id_node, struct_definition_node)
 
         return access_node
 
-    def visitStructPointerAccess(self, ctx:GrammarParser.StructPointerAccessContext):
-        # Get the struct identifier
-        struct_id_node = IdentifierNode(ctx.getChild(0).getText())
+    def visitUnionDeclaration(self, ctx: GrammarParser.UnionDeclarationContext):
+        union_name = ctx.ID().getText()
+        union_fields = []
 
-        # Check if the struct is defined
-        self.check_identifier_defined(struct_id_node, ctx.start.line, ctx.start.column)
+        unionMemberList = ctx.unionMemberList()
+        for field_ctx in unionMemberList.children:
+            node = self.visit(field_ctx)
+            union_fields.append(node)
 
-        # Get the field identifier
-        field_id_node = IdentifierNode(ctx.getChild(2).getText())
+        union_node = UnionNode(union_name, union_fields)
 
-        # Retrieve the struct definition
-        struct_name = self.get_symbol_type_for_id(struct_id_node.value)
-        struct_name = struct_name.replace("struct", "")
-        struct_name = struct_name.replace("*", "")
+        self.unions[union_name] = union_node
+        self.union_nodes.append(union_node)
 
-        if struct_name not in self.structs:
-            print(
-                f"[ Error ] line {ctx.start.line}, position {ctx.start.column}: struct '{struct_name}' is not defined")
-            raise Exception("Undefined struct")
+        return union_node
 
-        struct_definition = self.structs[struct_name]
 
-        # Create the struct pointer access node
-        access_node = StructPointerAccessNode(struct_id_node, field_id_node, struct_definition)
+    def visitUnionMember(self, ctx: GrammarParser.UnionMemberContext):
+        type_node = self.visit(ctx.unionMemberType().type_())
+        id_node = IdentifierNode(ctx.ID().getText())
 
-        return access_node
+        # Optional: check for arrays
+        array_dimensions = []
+        for i in range(1, ctx.getChildCount()):
+            if ctx.getChild(i).getText() == '[':
+                expr_node = self.visit(ctx.getChild(i + 1))
+                array_dimensions.append(expr_node)
 
+        if array_dimensions:
+            # Build the dimension string
+            dim_str = "".join("[" + (str(dim.value) if dim else "") + "]" for dim in array_dimensions)
+            type_node.value += dim_str
+
+        union_member_node = UnionMemberNode(type_node, id_node)
+        return union_member_node
