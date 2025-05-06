@@ -1,7 +1,7 @@
 grammar Grammar;
 
 start
-    : inlineComment* includeGuard* includes* inlineComment* define* inlineComment*
+    : inlineComment* includeGuard* includes* inlineComment*
       globalDeclarations*
       inlineComment *
       mainFunction
@@ -13,7 +13,7 @@ start
 
 
 includes
-    : INCLUDE ('<' 'stdio.h' '>' | SOME_FILE_PATH)
+    : INCLUDE ( STDIO_PATH | STRING_LITERAL )
     ;
 
 includeGuard
@@ -21,7 +21,7 @@ includeGuard
     ;
 
 define
-    : DEFINE ID (const | expr | literal)
+    : DEFINE ID (const | expr | literal | type)
     ;
 
 mainFunction
@@ -168,6 +168,7 @@ type
     | ('char' | 'int' | 'float') STAR*
     | 'struct' ID STAR *
     | 'enum' ID STAR *
+    | ID
     ;
 
 const : 'const';
@@ -222,6 +223,7 @@ globalDeclarations
     | functionDeclaration inlineComment*
     | functionDefinition inlineComment*
     | structDeclaration inlineComment*
+    | define inlineComment*
     ;
 
 // Struct Declaration
@@ -273,8 +275,9 @@ STRING_LITERAL
     : '"' ( ~["\\] | '\\' . )* '"'
     ;
 
-SOME_FILE_PATH
-    : '"' (~["\\] | '\\' .)* '"'
+
+STDIO_PATH
+    : '<' ('stdio.h') '>'
     ;
 
 SINGLE_LINE_COMMENT : '//' ~[\r\n]* ;

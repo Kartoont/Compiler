@@ -130,7 +130,7 @@ class CSTtoASTTransformer(GrammarVisitor):
         # ---------- 1. include-guards / includes / defines ----------------
         for ig in ctx.includeGuard():     self.visitIncludeGuard(ig)
         for inc in ctx.includes():        self.visitIncludes(inc)
-        for d in ctx.define():            self.define_nodes.add(self.visitDefine(d))
+        # for d in ctx.define():            self.define_nodes.add(self.visitDefine(d))
 
         # ---------- 2. alle globalDeclarations (voor én na main) ----------
         for gd in ctx.globalDeclarations():
@@ -159,6 +159,10 @@ class CSTtoASTTransformer(GrammarVisitor):
             elif isinstance(first, GrammarParser.StructDeclarationContext):
                 struct_node = self.visitStructDeclaration(first)
                 self.structs[struct_node.name] = struct_node
+
+            elif isinstance(first, GrammarParser.DefineContext):
+                macro_node = self.visitDefine(first)
+                self.define_nodes.add(macro_node)
 
         for name, info in self.functions.items():
             if info["declared"] and not info["defined"]:
@@ -255,12 +259,12 @@ class CSTtoASTTransformer(GrammarVisitor):
 
     def visitIncludes(self, ctx: GrammarParser.IncludesContext):
         if ctx:
-            if ctx.SOME_FILE_PATH():
-                header_name = ctx.SOME_FILE_PATH().getText()
+            if ctx.STRING_LITERAL():
+                header_name = ctx.STRING_LITERAL().getText()
                 header_name = header_name[2:-1]
                 is_quoted = True
             else:
-                header_name = ctx.getChild(2).getText()
+                header_name = ctx.getChild(1).getText()
                 is_quoted = False
 
             # Construct the include guard names based on the header name
@@ -272,6 +276,7 @@ class CSTtoASTTransformer(GrammarVisitor):
                 self.include_guards.add(header_name)
 
             if header_name not in self.includes:
+                header_name = header_name.replace("<", "").replace(">", "")
                 self.includes.add(header_name)
                 include_node = IncludeNode(header_name, is_quoted)
                 self.include_nodes.add(include_node)
@@ -295,55 +300,82 @@ class CSTtoASTTransformer(GrammarVisitor):
             raise Exception("Error: #include <stdio.h> is required for printf/scanf.")
 
     def visitPrintfCall(self, ctx: GrammarParser.PrintfCallContext):
-        self.check_stdio_included()
+        self.check_stdio_included()  # Bestaande stdio.h check
 
-        # Haal alle argumenten op via visitArgumentList
         arg_nodes = self.visitArgumentList(ctx.argumentList())
 
-        # De eerste is de format-string
-        format_string = arg_nodes[0]
-        processed_format = process_string_literal(format_string.value)
-        format_string.value = processed_format
+        if not arg_nodes:
+            line = ctx.start.line
+            pos = ctx.start.column
+            raise Exception(
+                f"[Error] line {line}, position {pos}: printf requires at least one argument (the format string).")
 
-        # Find format specifiers in the format string
+        format_string_node = arg_nodes[0]
+        printf_call_line = ctx.start.line
+        printf_call_pos = ctx.start.column
+
+        is_valid_format_arg = False
+        if isinstance(format_string_node, LiteralNode):
+            if isinstance(format_string_node.value, str):
+                is_valid_format_arg = True
+
+        if not is_valid_format_arg:
+            arg_text = ""
+            if hasattr(format_string_node, 'value'):
+                arg_text = str(format_string_node.value)
+            elif hasattr(format_string_node, 'name'):  # bv. IdentifierNode
+                arg_text = str(format_string_node.name)
+            else:
+                arg_text = type(format_string_node).__name__
+
+            raise Exception(
+                f"[Error] line {printf_call_line}, position {printf_call_pos}: "
+                f"the first argument to printf (the format string) must be a string literal. "
+                f"Found: '{arg_text}'."
+            )
+
+
+        processed_format = process_string_literal(format_string_node.value)
+        format_string_node.value = processed_format  # Update de node waarde met de verwerkte string
+
         format_specifiers = []
-        for i, char in enumerate(processed_format):
+
+        temp_processed_format_iter = iter(enumerate(processed_format))
+        for i, char in temp_processed_format_iter:
             if char == '%':
                 if i + 1 < len(processed_format):
                     next_char = processed_format[i + 1]
                     if next_char in 'diouxXfFeEgGaAcspn%':
                         format_specifiers.append(next_char)
-                        i += 1
 
-
-        # Als je wilt checken of die format_string eigenlijk wél een string is, kun je hier nog extra validaties doen.
-        # Voor nu nemen we aan dat de gebruiker "%d" of iets soortgelijks gebruikt.
-
-        # Vervang alleen als het een IdentifierNode is in constants (zoals je al deed)
-        # (idem voor de rest van de argumenten). Let op dat ArrayAccessNode nu gewoon
-        # géén `value`-attribut als string heeft, dus je vermijdt errors.
         final_args = []
-        for n in arg_nodes[1:]:
-            if isinstance(n, IdentifierNode):
-                var_name = n.value
-                if var_name in self.symbol_tables[self.current_function].constants:
-                    cval = self.symbol_tables[self.current_function].constants[var_name]
-                    final_args.append(LiteralNode(cval))
+        for n_idx, n_arg_node in enumerate(arg_nodes[1:]):
+            if isinstance(n_arg_node, IdentifierNode):
+                var_name = n_arg_node.value
+
+                st = self.symbol_tables[self.current_function]
+                constant_value = None
+                temp_st = st
+                while temp_st is not None:
+                    if var_name in temp_st.constants:
+                        constant_value = temp_st.constants[var_name]
+                        break
+                    temp_st = temp_st.parent
+
+                if constant_value is not None:
+                    final_args.append(LiteralNode(constant_value))
                 else:
-                    final_args.append(n)
+                    final_args.append(n_arg_node)
             else:
-                # ArrayAccessNode, LiteralNode, etc.
-                # Find i'th format specifier
-                index = arg_nodes.index(n)
-                format_specifier = format_specifiers[index - 1] if index - 1 < len(format_specifiers) else None
+                format_specifier = format_specifiers[n_idx] if n_idx < len(format_specifiers) else None
+
                 if format_specifier and format_specifier == 's':
-                    if isinstance(n, LiteralNode) and not isinstance(n.value, str):
-                        # Convert to string if needed
-                        n.value = str(n.value)
+                    if isinstance(n_arg_node, LiteralNode) and not isinstance(n_arg_node.value, str):
+                        n_arg_node.value = str(n_arg_node.value)
 
-                final_args.append(n)
+                final_args.append(n_arg_node)
 
-        return PrintfNode(format_string, final_args)
+        return PrintfNode(format_string_node, final_args)
 
     def visitScanfCall(self, ctx: GrammarParser.ScanfCallContext):
         self.check_stdio_included()
@@ -353,7 +385,6 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         final_args = []
         for n in arg_nodes[1:]:
-            # Als het een IdentifierNode is, checken we of deze een constant is
             if isinstance(n, IdentifierNode):
                 var_name = n.value
                 if var_name in self.symbol_tables[self.current_function].constants:
@@ -362,7 +393,6 @@ class CSTtoASTTransformer(GrammarVisitor):
                 else:
                     final_args.append(n)
             else:
-                # Dit geldt ook voor ArrayAccessNode, LiteralNode, etc.
                 final_args.append(n)
 
         return ScanfNode(format_string, final_args)
@@ -432,15 +462,21 @@ class CSTtoASTTransformer(GrammarVisitor):
     #-------------------------------------------------
     def visitDefine(self, ctx: GrammarParser.DefineContext):
         macro_name = ctx.ID().getText()
-        macro_node = MacroNode(macro_name)
+        macro_name_ast_node = MacroNode(macro_name)
+
+        value_node = None
 
         if ctx.const():
-            value_node = self.visit(ctx.const())  # eenvoudige literal
-        else: # we willen de volledige expressie‐AST, zonder direct te vouwen
+            value_node = self.visit(ctx.const())
+        elif ctx.expr():
             value_node = self.visit(ctx.expr())
+        elif ctx.type_():
+            value_node = self.visit(ctx.type_())
+
+        if value_node is not None:
             self.defines[macro_name] = value_node
 
-        return DefineNode(macro_node, value_node)
+        return DefineNode(macro_name_ast_node, value_node)
 
     # ------------------------------------------------
     # Block
@@ -637,7 +673,7 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         # Chech if it's a macro, if so replace it with the value
         if var_name in self.defines:
-            print(f"[ Info ] line {line}, position {pos}: macro '{var_name}' replaced with its valu")
+            print(f"[ Info ] line {line}, position {pos}: macro '{var_name}' replaced with its value")
             return copy.deepcopy(self.defines[var_name])
         if var_name in self.enum_values:
             return LiteralNode(self.enum_values[var_name])
@@ -1461,7 +1497,14 @@ class CSTtoASTTransformer(GrammarVisitor):
         return DeclarationNode(type_node, id_node)
 
     def visitType(self, ctx: GrammarParser.TypeContext):
-        return TypeNode(ctx.getText())
+        original_type_name = ctx.getText()
+
+        if original_type_name in self.defines:
+            defined_value_node = self.defines[original_type_name]
+            if isinstance(defined_value_node, TypeNode):
+                return TypeNode(defined_value_node.value) # Retourneert TypeNode("int")
+
+        return TypeNode(original_type_name) # Retourneert bv. TypeNode("bool") als niet gedefinieerd, of TypeNode("float")
 
     def visitConst(self, ctx: GrammarParser.ConstContext):
         return ConstNode(ctx.getText())
