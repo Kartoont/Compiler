@@ -57,6 +57,7 @@ class LLVMCodeGenerator:
         self.struct_types = {}
 
         self.union_types = {}
+        self.union_member_names = {}
 
         # stdio.h functions
         for child in self.ast.root.child_nodes:
@@ -295,42 +296,79 @@ class LLVMCodeGenerator:
                 struct_type.set_body(*member_types)
 
     def _pre_declare_unions(self):
-        """First pass to declare empty unions and second pass to define their max-sized member"""
+        """First pass to create empty union type declarations and later define them"""
 
-        # First pass: Forward declare all unions
+        # First pass: Create empty union type declarations
         for child in self.ast.root.child_nodes:
             if type(child).__name__ == "UnionNode":
                 union_name = child.name
                 if union_name not in self.union_types:
-                    self.union_types[union_name] = ir.IdentifiedStructType(self.module.context, f"union_{union_name}")
+                    # An identified union type (just the name, no body yet)
+                    self.union_types[union_name] = ir.IdentifiedStructType(self.module.context,
+                                                                           f"union_{union_name}")
 
-        # Second pass: Define each union as a struct with one member — the largest member type
+        # Second pass: Define the union with its members
         for child in self.ast.root.child_nodes:
             if type(child).__name__ == "UnionNode":
                 union_name = child.name
                 union_type = self.union_types.get(union_name)
-                max_type = None
-                max_size = -1
+                member_types = []
+                member_names = []  # List to store member names
 
                 for member in child.members:
+                    member_name = member.identifier_node.value  # Get member name
                     member_type_str = member.type_node.value
-                    member_type = self._get_llvm_type(member_type_str)
 
-                    # Try to get size in bits (fallback to int32 if unknown)
-                    try:
-                        size = self._get_type_size_in_bits(member_type)
-                    except Exception:
-                        size = 32  # Default size if unknown
+                    # Handle recursive reference to other unions or structs
+                    if member_type_str.startswith('union'):
+                        member_union_name = member_type_str.replace('union', '').strip()
 
-                    if size > max_size:
-                        max_size = size
-                        max_type = member_type
+                        if member_union_name.endswith('*'):
+                            member_union_name = member_union_name[:-1].strip()
+                            if member_union_name in self.union_types:
+                                referenced_union_type = self.union_types[member_union_name]
+                                member_type = ir.PointerType(referenced_union_type)
+                            else:
+                                print(f"Error: Unknown union type '{member_union_name}'")
+                                member_type = ir.PointerType(ir.IntType(8))
+                        else:
+                            if member_union_name in self.union_types:
+                                member_type = self.union_types[member_union_name]
+                            else:
+                                print(f"Error: Unknown union type '{member_union_name}'")
+                                member_type = ir.LiteralStructType([])
 
-                if max_type is None:
+                    elif member_type_str.startswith('struct'):
+                        member_struct_name = member_type_str.replace('struct', '').strip()
+                        if member_struct_name in self.struct_types:
+                            member_type = self.struct_types[member_struct_name]
+                        else:
+                            print(f"Error: Unknown struct type '{member_struct_name}'")
+                            member_type = ir.LiteralStructType([])
+
+                    else:
+                        # Handle regular types and arrays
+                        base_type_string, array_dims = parse_array_type(member_type_str)
+                        base_llvm_type = self._get_llvm_type(base_type_string)
+
+                        if array_dims:
+                            member_type = self._create_array_type(base_llvm_type, array_dims)
+                        else:
+                            member_type = base_llvm_type
+
+                    # Add member name and type to the list
+                    member_types.append(member_type)
+                    member_names.append(member_name)
+
+                # Now we have member names and types for the union
+                # Set the union body (with named members)
+                if member_types:
+                    union_type.set_body(*member_types)
+                    union_type.members_names = member_names  # Save member names for later access
+                else:
                     print(f"Warning: Union '{union_name}' has no valid members, using i32 fallback.")
-                    max_type = ir.IntType(32)
-
-                union_type.set_body(max_type)
+                    union_type.set_body(ir.IntType(32))
+                    union_type.members = []  # No members in fallback case
 
     def _get_type_size_in_bits(self, llvm_type):
         """Estimate size in bits for LLVM types (limited support)"""
@@ -1354,6 +1392,17 @@ class LLVMCodeGenerator:
         args = [format_ptr]
         for idx, arg_node in enumerate(node.args):
             arg_val = self.visit(arg_node)
+            if isinstance(arg_val, ir.instructions.CastInstr):
+                operands = arg_val.operands
+                if operands and isinstance(operands[0], ir.instructions.GEPInstr):
+                    gep = operands[0]
+                    gep_operands = gep.operands
+                    if gep_operands:
+                        base_ptr = gep_operands[0]
+                        base_type = base_ptr.type.pointee if isinstance(base_ptr.type, ir.PointerType) else None
+                        if base_type and hasattr(base_type, 'name') and "union" in base_type.name:
+                            arg_val = self.builder.load(arg_val)
+
             spec = specifiers[idx] if idx < len(specifiers) else None
 
             # Integer-specifiers: %d, %i, %o, %u, %x, %X -> zorg voor i32
@@ -2104,25 +2153,19 @@ class LLVMCodeGenerator:
         var_ptr = info['ptr']
         var_type = info['type']
         field_index = getattr(node, 'index', -1)
-        if field_index < 0:
-            print(f"Error: Field '{field_name}' index not provided in {struct_or_union_name}.")
-            return None
-
-        member_type_str = self._get_member_type(struct_or_union_name, field_name)
-        member_type = self._get_llvm_type(member_type_str)
 
         try:
-            # Union handling (always index 0, then bitcast)
+            # Union: always access first field (0, 0) then bitcast to the proper member type
             if 'union' in var_type.name:
-                # Unions don't have indices for fields. Always access the first member (index 0).
+                member_type_str = self._get_union_member_type(struct_or_union_name, field_name)
+
                 raw_ptr = self.builder.gep(var_ptr, [
                     ir.Constant(ir.IntType(32), 0),
-                    ir.Constant(ir.IntType(32), 0)  # Always use index 0 for the union field.
+                    ir.Constant(ir.IntType(32), 0)
                 ])
-                cast_ptr = self.builder.bitcast(raw_ptr, ir.PointerType(member_type))
-                final_ptr = cast_ptr
+                final_ptr = self.builder.bitcast(raw_ptr, member_type_str.as_pointer())
 
-            # Struct handling
+            # Struct: direct GEP to the correct field index
             else:
                 indices = [
                     ir.Constant(ir.IntType(32), 0),
@@ -2130,7 +2173,7 @@ class LLVMCodeGenerator:
                 ]
                 final_ptr = self.builder.gep(var_ptr, indices, name=f"{struct_or_union_name}.{field_name}")
 
-            # Handle array access within struct/union field
+            # Optional array access
             if array_access:
                 additional_indices = [ir.Constant(ir.IntType(32), 0)] + array_indices_values
                 element_ptr = self.builder.gep(final_ptr, additional_indices,
@@ -2259,15 +2302,19 @@ class LLVMCodeGenerator:
         union_name = node.name
         union_type = self.union_types.get(union_name)
 
-        self.define_union_type(union_name, union_type.elements)
-
         if not union_type:
             print(f"Error: Union '{union_name}' not found in pre-declared types.")
             return None
 
+        # Define the union type (this includes its members)
+        self.define_union_type(union_name, union_type.elements)
+
         # Create a global variable for the union
-        union_var = ir.GlobalVariable(self.module, union_type, name=f'union_{node.name}')
+        union_var = ir.GlobalVariable(self.module, union_type, name=f'union_{union_name}')
         union_var.linkage = 'internal'  # Set linkage to internal for local use
+
+        # Store the union member names
+        self.union_member_names[union_name] = [member.identifier_node.value for member in node.members]
 
         # Create properly formatted initializer values
         initializer_values = []
@@ -2309,38 +2356,61 @@ class LLVMCodeGenerator:
         union_name = node.parent_node.name
         union_var = self.variables.get(union_name)
 
-        if not union_var or 'ptr' not in union_var:
-            print(f"Error: Union '{union_name}' is not properly declared.")
+        if not union_var or 'ptr' not in union_var or 'type' not in union_var:
+            print(f"Error: Union variable '{union_name}' is not properly declared.")
             return None
 
         union_ptr = union_var['ptr']
+        union_type = union_var['type']
 
-        # Get the LLVM type for the requested member
-        union_decl = self.union_types.get(union_name)
-        union_ast_node = node.parent_node  # original UnionNode with members
+        # Member name (e.g., 'f' in d.f)
+        field_name = node.member_name
 
-        if node.member_index >= len(union_ast_node.members):
-            print(f"Error: Member index {node.member_index} out of bounds for union '{union_name}'")
+        # Lookup the member's LLVM type using the union type
+        member_type = self._get_union_member_type(union_type.name, field_name)
+        if member_type is None:
             return None
 
-        member_type_str = union_ast_node.members[node.member_index].type_node.value
-        member_type = self._get_llvm_type(member_type_str)
-
         try:
-            # GEP to access the union's storage (always [0, 0] — first field)
             raw_ptr = self.builder.gep(union_ptr, [
                 ir.Constant(ir.IntType(32), 0),
                 ir.Constant(ir.IntType(32), 0)
             ])
 
             # Bitcast to the desired member type's pointer
-            cast_ptr = self.builder.bitcast(raw_ptr, ir.PointerType(member_type))
+            cast_ptr = self.builder.bitcast(raw_ptr, ir.PointerType(member_type), name="union_cast")
+            cast_ptr._is_union_access = True
 
             # Load the member
             return self.builder.load(cast_ptr)
+
         except Exception as e:
             print(f"Error: Failed to access union member: {e}")
             return None
+
+    def _get_union_member_type(self, union_type_name, field_name):
+        """
+        Given a union type name and a member field name, return the LLVM type of the field.
+        This assumes self.union_types maps union names to a list of (field_name, type_str).
+        """
+        union_info = self.union_types.get(union_type_name)
+        clean_name = ""
+        if not union_info:
+            if self.variables.get(union_type_name):
+                union_type_name = self.variables[union_type_name]['type'].name
+                clean_name = union_type_name.removeprefix("union_")
+                union_info = self.union_types.get(clean_name)
+
+        if self.union_member_names[clean_name]:
+            counter = 0
+            for name in self.union_member_names[clean_name]:
+                if name == field_name:
+                    type_str = str(union_info.elements[counter])
+                    return self._get_llvm_type(type_str)
+                counter += 1
+
+        print(f"Error: Field '{field_name}' not found in union '{union_type_name}'.")
+        return None
 
     def visit_EnumNode(self, node):
         return None
