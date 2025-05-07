@@ -116,6 +116,7 @@ class CSTtoASTTransformer(GrammarVisitor):
         program = ProgramNode(value="Program")
 
         for node in (*self.include_nodes,
+                     *self.typedef_nodes,
                      *self.define_nodes,
                      *self.enum_nodes,
                      *self.struct_nodes,
@@ -1360,6 +1361,8 @@ class CSTtoASTTransformer(GrammarVisitor):
         if "const" in pointed_type:
             print(f"[ Error ] line {line}, position {pos}: assignment to read-only location '*{id_node.value}'")
             raise Exception("Assignment to read-only location")
+        if pointed_type in self.typedefs:
+            pointed_type = self.typedefs[pointed_type].type_node.value
 
         star_node = DereferenceOfNode(id_node, amount_of_dereferences)
         right_expr = self.visit(ctx.expr())
@@ -1990,6 +1993,12 @@ class CSTtoASTTransformer(GrammarVisitor):
                     new_val = float(new_val)
                 except ValueError:
                     new_val = 0.0
+            # check typedefs
+            elif new_type in self.typedefs:
+                new_new_type = self.typedefs[new_type].type_node.value
+                self.change_type(node, new_new_type)
+                return node
+
             node.value = new_val
         elif isinstance(node, CastNode):
             node.type.value = new_type

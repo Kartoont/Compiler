@@ -59,6 +59,8 @@ class LLVMCodeGenerator:
         self.union_types = {}
         self.union_member_names = {}
 
+        self.typedefs = {}
+
         # stdio.h functions
         for child in self.ast.root.child_nodes:
             if isinstance(child, IncludeNode):
@@ -519,7 +521,17 @@ class LLVMCodeGenerator:
 
         # Parse array type if it's an array
         base_type_str, array_dims = parse_array_type(var_type_str)
+        # Check for typedefs
+        if base_type_str.__contains__("*"):
+            base_type_str_temp = base_type_str.replace("*", "").strip()
+            if base_type_str_temp in self.typedefs:
+                new_type = self.typedefs[base_type_str_temp]
+                base_type_str = base_type_str.replace(base_type_str_temp, new_type)
+        elif base_type_str in self.typedefs:
+            base_type_str = self.typedefs[base_type_str]
+
         base_llvm_type = self._get_llvm_type(base_type_str)
+
 
         if array_dims:
             # Create the array type
@@ -2413,4 +2425,9 @@ class LLVMCodeGenerator:
         return None
 
     def visit_EnumNode(self, node):
+        return None
+
+    def visit_TypedefNode(self, node):
+        """Typedef declaration"""
+        self.typedefs[node.identifier_node.value] = node.type_node.value
         return None
