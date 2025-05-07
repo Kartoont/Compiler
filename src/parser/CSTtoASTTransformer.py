@@ -1591,6 +1591,9 @@ class CSTtoASTTransformer(GrammarVisitor):
         type_ctx = ctx.getChild(offset)
         type_node = self.visit(type_ctx)
         id_or_const_ctx = ctx.getChild(offset + 1)
+        # check if type exists
+        doesTypeExist(type_node.value, self)
+
         if is_const:
             type_node.value = 'const ' + type_node.value
             id_node = self.visitConst(id_or_const_ctx)

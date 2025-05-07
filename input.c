@@ -1,6 +1,6 @@
 #include <stdio.h>
 
-typedef int int32_t;
+typedef float float32_t;
 
 int main() {
     int32_t x = 6;

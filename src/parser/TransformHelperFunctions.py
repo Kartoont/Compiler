@@ -162,3 +162,17 @@ def process_string_literal(s):
             result += s[i]
             i += 1
     return result
+
+def doesTypeExist(type: str, transformer: "CSTtoASTTransformer") -> bool:
+    """
+    Check if a type exists in the type_ranks of the transformer.
+    """
+    # Check if the type is in the type_ranks of the transformer
+    if type in transformer.type_ranks or type in transformer.typedefs:
+        return True
+    # If the type is a pointer, check the base type
+    if type.endswith('*'):
+        base_type = type[:-1]
+        return base_type in transformer.type_ranks or type in transformer.typedefs
+    else:
+        raise Exception(f"Type '{type}' not found in type ranks or typedefs.")
