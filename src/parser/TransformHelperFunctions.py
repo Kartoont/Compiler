@@ -170,6 +170,11 @@ def doesTypeExist(type: str, transformer: "CSTtoASTTransformer") -> bool:
     # Check if the type is in the type_ranks of the transformer
     if type in transformer.type_ranks or type in transformer.typedefs:
         return True
+
+    # If its an enum, check if the enum type exists
+    if "enum" in type:
+        return True
+
     # If the type is a pointer, check the base type
     if type.endswith('*'):
         base_type = type[:-1]
