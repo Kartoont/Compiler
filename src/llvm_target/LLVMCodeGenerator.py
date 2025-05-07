@@ -498,20 +498,24 @@ class LLVMCodeGenerator:
 
         return value_expr
 
-    def visit_BlockNode(self, node):
-        """Visit a block of statements"""
+        # In LLVMCodeGenerator.py
+
+    def visit_BlockNode(self, node):  # node is een AST.BlockNode
         pushed_scope = False
         if node.isDifferentScope:
             self.enter_scope()
             pushed_scope = True
 
-        last_result = None
-        for child in node.child_nodes:
-            last_result = self.visit(child)
+        for child_ast_node in node.child_nodes:  # child_ast_node is een AST node
+            if not self.builder or self.builder.block.is_terminated:
+                break
+
+            self.visit(child_ast_node)
 
         if pushed_scope:
             self.exit_scope()
-        return last_result
+
+        return None
 
     def visit_DeclarationNode(self, node):
         """Visit a variable declaration with proper alignment"""
@@ -1866,34 +1870,57 @@ class LLVMCodeGenerator:
 
     def visit_BreakNode(self, node):
         if not self.break_targets:
-            print("Error: Break statement used outside of a loop.")
+            # Deze foutafhandeling is al goed, maar je zou kunnen overwegen
+            # een Exception te raisen i.p.v. None terug te geven als je dat elders ook doet.
+            print("Error: Break statement used outside of a loop or switch.")
+            # Afhankelijk van hoe je errors wilt propageren, kun je hier een Exception raisen.
+            # Voor nu laten we het None teruggeven, maar zorg dat de builder in een valide staat blijft.
+            # Als er geen break_target is, is er geen valide plek om naartoe te springen.
+            # Misschien is het beter om hier te stoppen of een duidelijke LLVM error te genereren.
+            # Voor nu, als er geen target is, doen we niets met de builder.
             return None
 
-        self.builder.branch(self.break_targets[-1])
+        # Alleen een branch toevoegen als het huidige blok nog niet is afgesloten
+        if self.builder and not self.builder.block.is_terminated:
+            self.builder.branch(self.break_targets[-1])
+        else:
+            # Als het blok al getermineerd is (bijv. door een return ervoor),
+            # hoeven we geen nieuwe branch te maken. De control flow is al weg.
+            pass
 
-        # Create an unreachable block for any code after the break
-        dead_block = self.builder.function.append_basic_block(self.get_next_name())
-        self.builder.position_at_end(dead_block)
-        self.builder.unreachable()
 
-        return None
+        # Maak een nieuw blok voor eventuele code die syntactisch na de break komt.
+        # Dit blok is onbereikbaar in de normale flow.
+        # Positioneer de builder naar dit nieuwe blok en sluit het af met 'unreachable'.
+        # Dit zorgt ervoor dat LLVM IR valide blijft.
+        if self.builder: # Zorg ervoor dat er een actieve builder is
+            dead_block_name = self.get_next_name() + ".dead_after_break"
+            dead_block = self.builder.function.append_basic_block(name=dead_block_name)
+            self.builder.position_at_end(dead_block)
+            self.builder.unreachable() # BELANGRIJK: Termineer dit onbereikbare blok
+
+        return None # Break statement genereert geen waarde
 
     def visit_ContinueNode(self, node):
-        """Generate LLVM IR for a continue statement."""
-        # Check if we're in a loop
         if not self.continue_targets:
-            raise Exception("'continue' statement not within a loop")
+            # Net als bij break, overweeg de error handling strategie.
+            print("Error: Continue statement used outside of a loop.")
+            return None
 
-        # Branch to the continue target
-        self.builder.branch(self.continue_targets[-1])
+        # Alleen een branch toevoegen als het huidige blok nog niet is afgesloten
+        if self.builder and not self.builder.block.is_terminated:
+            self.builder.branch(self.continue_targets[-1])
+        else:
+            pass
 
-        # Create a new unreachable block for any code that might follow
-        # This is necessary to maintain valid LLVM IR
-        function = self.builder.block.parent
-        unreachable_block = function.append_basic_block(self.get_next_name())
-        self.builder.position_at_end(unreachable_block)
+        # Maak een nieuw onbereikbaar blok en sluit het af.
+        if self.builder:
+            dead_block_name = self.get_next_name() + ".dead_after_continue"
+            dead_block = self.builder.function.append_basic_block(name=dead_block_name)
+            self.builder.position_at_end(dead_block)
+            self.builder.unreachable() # BELANGRIJK: Termineer dit onbereikbare blok
 
-        return None
+        return None # Continue statement genereert geen waarde
 
     def _llvm_fun_type(self, ret_type_node, param_decl_nodes):
         """Return llvmlite.ir.FunctionType bij gegeven AST-typen."""

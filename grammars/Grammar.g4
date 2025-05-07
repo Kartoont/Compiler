@@ -56,6 +56,8 @@ statement
     | enumDeclaration inlineComment?
     | unionDeclaration inlineComment?
     | switch inlineComment?
+    | break ';' inlineComment?
+    | continue ';' inlineComment?
     ;
 
 returnType
@@ -66,11 +68,11 @@ returnType
     ;
 
 functionDeclaration
-    : returnType ID '(' functionArgumentList ')' ';'
+    : (const)? returnType ID '(' functionArgumentList ')' ';'
     ;
 
 functionDefinition
-    : returnType ID '(' functionArgumentList ')' block
+    : (const)? returnType ID '(' functionArgumentList ')' block
     ;
 
 functionArgumentList
@@ -100,7 +102,7 @@ elseStatement
     ;
 
 block
-    : '{' statement* (break ';' | continue ';' )? '}'
+    : '{' statement* '}'
     ;
 
 ret : RETURN expr ';' inlineComment?;
