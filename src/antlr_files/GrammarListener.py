@@ -53,6 +53,15 @@ class GrammarListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by GrammarParser#typedefDeclaration.
+    def enterTypedefDeclaration(self, ctx:GrammarParser.TypedefDeclarationContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#typedefDeclaration.
+    def exitTypedefDeclaration(self, ctx:GrammarParser.TypedefDeclarationContext):
+        pass
+
+
     # Enter a parse tree produced by GrammarParser#mainFunction.
     def enterMainFunction(self, ctx:GrammarParser.MainFunctionContext):
         pass

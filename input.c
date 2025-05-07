@@ -1,43 +1,22 @@
 #include <stdio.h>
 
-struct ListNode {
-    int val;
-    struct ListNode *next;
-
-    char name[2];
-};
+typedef int int32_t;
 
 int main() {
-    struct ListNode actual_head;
-    struct ListNode *head;
-    head = &actual_head;
+    int32_t x = 6;
+    int32_t y = 7;
 
-    head->val = 1;
-    head->name[0] = 'A';
-    head->name[1] = 'B';
+    printf("Point p1: (%d, %d)\n", x, y);
 
-    struct ListNode actual_second;
-    struct ListNode *second;
-    second = &actual_second; // If we comment this line, the code shouldn't not compile, but it does and prints 4.
-    actual_second.val = 2;
-    head->next = second;
-    second->name[0] = 'C';
-    second->name[1] = 'D';
+    x = 10;
+    y = 20;
 
-    struct ListNode *third;
-    struct ListNode actual_third;
+    printf("Point p1: (%d, %d)\n", x, y);
 
-    third = &actual_third; // If we comment this line, the code shouldn't not compile, but it does and prints 4.
-    actual_third.val = 3;
-    second->next = third;
-    third->name[0] = 'E';
-    third->name[1] = 'F';
-
-
-    printf("First node value: %d\n", head->val);
-    printf("Second node value: %d\n", second->val);
-    printf("First node name: %s\n", head->name);
-    printf("Second node name: %s\n", second->name);
+    int32_t *p2;
+    p2 = &x;
+    *p2 = 6;
+    printf("Point p2: (%d, %d)\n", *p2, *(p2 + 1));
 
     return 0;
 }

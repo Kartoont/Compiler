@@ -34,6 +34,11 @@ class GrammarVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by GrammarParser#typedefDeclaration.
+    def visitTypedefDeclaration(self, ctx:GrammarParser.TypedefDeclarationContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by GrammarParser#mainFunction.
     def visitMainFunction(self, ctx:GrammarParser.MainFunctionContext):
         return self.visitChildren(ctx)

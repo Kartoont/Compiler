@@ -30,6 +30,12 @@ define
     : DEFINE ID (const | expr | literal | type)
     ;
 
+// TypeDef would come here
+typedefDeclaration
+    : TYPEDEF type newTypeName=ID ';'
+    ;
+
+
 mainFunction
     : 'int' 'main' '(' ')' '{' statement* (ret)* '}'
     ;
@@ -38,6 +44,7 @@ statement
     : definition ';' inlineComment?
     | expr ';' inlineComment?
     | declaration ';' inlineComment?
+    | typedefDeclaration ';' inlineComment?
     | assignment ';' inlineComment?
     | functionCall ';' inlineComment?
     | customFunctionCall ';' inlineComment?
@@ -169,7 +176,7 @@ initElement
     ;
 
 type
-    : 'void'
+    : 'void' STAR*
     | ('char' | 'int' | 'float') STAR*
     | 'struct' ID STAR *
     | 'enum' ID STAR *
@@ -230,6 +237,7 @@ globalDeclarations
     | functionDeclaration inlineComment*
     | functionDefinition inlineComment*
     | structDeclaration inlineComment*
+    | typedefDeclaration inlineComment*
     | define inlineComment*
     ;
 
@@ -273,6 +281,9 @@ unionMemberType
     ;
 
 // TOKENS / LEXER RULES
+
+TYPEDEF : 'typedef' ;
+
 // Keywords
 IF      : 'if' ;
 ELSE    : 'else' ;

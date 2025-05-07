@@ -754,6 +754,11 @@ class UnionMemberNode(TreeNode):
         self.value = f"{type_node.value} {identifier_node.value}"
 
 
-
+class TypedefNode(TreeNode):
+    def __init__(self, type_node, identifier_node):
+        super().__init__()
+        self.type_node = type_node
+        self.identifier_node = identifier_node
+        self.value = f"typedef {type_node.value} {identifier_node.value}"
 
 

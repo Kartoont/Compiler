@@ -94,6 +94,9 @@ class CSTtoASTTransformer(GrammarVisitor):
         self.unions = {}
         self.union_nodes = []
 
+        self.typedefs = {}
+        self.typedef_nodes = []
+
         # Let op: ranks voor char/int/float. Pointers must be handled separately.
         self.type_ranks = {
             'char': 0,
@@ -165,10 +168,6 @@ class CSTtoASTTransformer(GrammarVisitor):
             elif isinstance(first, GrammarParser.FunctionDeclarationContext):
                 self.function_nodes.append(self.visitFunctionDeclaration(first))
 
-            # enum op top-niveau
-            elif isinstance(first, GrammarParser.EnumDeclarationContext):
-                self.enum_nodes.append(self.visitEnumDeclaration(first))
-
             elif isinstance(first, GrammarParser.StructDeclarationContext):
                 struct_node = self.visitStructDeclaration(first)
                 self.structs[struct_node.name] = struct_node
@@ -200,6 +199,13 @@ class CSTtoASTTransformer(GrammarVisitor):
                 else:
                     print(f"[Warning] Unmatched include guard end: {guard_name}")
                 self.define_nodes.add(self.visitIncludeGuardEnd(first))
+
+            elif isinstance(first, GrammarParser.TypedefDeclarationContext):
+                typedef_node = self.visitTypedefDeclaration(first)
+                # Hier kan je de typedef_node toevoegen aan een lijst of dictionary als dat nodig is
+                self.typedef_nodes.append(typedef_node)
+                self.typedefs[typedef_node.identifier_node.value] = typedef_node
+
 
         for name, info in self.functions.items():
             if info["declared"] and not info["defined"]:
@@ -1036,6 +1042,18 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         if node is None:
             node = MulDivNode(op, left, right)
+
+        # Check for ambiguity for typedef pointers
+        if left.value in self.typedefs:
+            # return declaration of the typedef
+            typedef_declaration = self.typedefs[left.value]
+            type_node = TypeNode(left.value + "*")
+            id_node = right
+            st = self.symbol_tables[self.current_function]
+            st.define_symbol(id_node.value, type_node.value, ctx.start.line, ctx.start.column)
+            node = DeclarationNode(type_node, id_node)
+
+
         return node
 
     def visitParens(self, ctx: GrammarParser.ParensContext):
@@ -1355,6 +1373,10 @@ class CSTtoASTTransformer(GrammarVisitor):
             else:
                 base_expr, pl_expr = self.split_base_and_pointerlevel(expr_type)
                 base_pointed, pl_pointed = self.split_base_and_pointerlevel(pointed_type)
+                # Check if the base types are compatible via typedef
+                if base_pointed in self.typedefs:
+                    base_pointed = self.typedefs[base_pointed].type_node.value
+
                 if base_expr != base_pointed or pl_expr != pl_pointed:
                     print(f"[ Error ] line {line}, position {pos}: "
                           f"type mismatch in assignment to dereferenced pointer: "
@@ -2895,3 +2917,21 @@ class CSTtoASTTransformer(GrammarVisitor):
         ret_type, params = sig
         param_str = ", ".join(params) if params else "void"
         return f"{ret_type} {func_name}({param_str})"
+
+    def visitTypedefDeclaration(self, ctx:GrammarParser.TypedefDeclarationContext):
+        """
+        Verwerkt typedef declaraties.
+        """
+        typedef_name = ctx.ID().getText()
+        # Check if the typedef name is already defined
+        if typedef_name in self.symbol_tables[self.current_function].symbols or typedef_name in ('int', 'float', 'char'):
+            raise Exception(f"[Error] line {ctx.start.line}, pos {ctx.start.column}: Typedef '{typedef_name}' is already defined.")
+
+        identifier_node = IdentifierNode(typedef_name)
+
+        type_node = self.visit(ctx.type_())
+
+        # Voeg de typedef toe aan de symbol table
+        self.symbol_tables[self.current_function].define_symbol(typedef_name, type_node.value, ctx.start.line, ctx.start.column)
+
+        return TypedefNode(type_node, identifier_node)
