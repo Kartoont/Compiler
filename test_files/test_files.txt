@@ -114,4 +114,5 @@
 ../test_files/parser_tests/struct_tests/struct_test_3.c
 ../test_files/parser_tests/struct_tests/struct_test_4.c
 ../test_files/parser_tests/struct_tests/struct_test_5.c
+../test_files/parser_tests/Include_tests/Include_test_1.c
 

@@ -1,54 +1,56 @@
-; ModuleID = "input.c"
-target triple = "x86_64-unknown-linux-gnu"
+; ModuleID = "test_files/parser_tests/enum_tests/enum_test_7.c"
+target triple = "arm64-apple-darwin24.4.0"
 target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-f80:128-n8:16:32:64-S128"
 
-%"struct_ListNode" = type {i32, %"struct_ListNode"*, [2 x i8]}
 declare i32 @"printf"(i8* %".1", ...)
 
 declare i32 @"scanf"(i8* %".1", ...)
 
-@"struct_ListNode" = internal global %"struct_ListNode" {i32 0, %"struct_ListNode"* null, [2 x i8] [i8 0, i8 0]}
 define dso_local i32 @"main"()
 {
 entry:
-  %".2" = alloca %"struct_ListNode", align 4
-  %".3" = alloca %"struct_ListNode"*, align 8
-  store %"struct_ListNode"* %".2", %"struct_ListNode"** %".3"
-  %".5" = load %"struct_ListNode"*, %"struct_ListNode"** %".3"
-  %"head->val" = getelementptr %"struct_ListNode", %"struct_ListNode"* %".5", i32 0, i32 0
-  %"head->val.load" = load i32, i32* %"head->val"
-  store i32 1, i32* %"head->val"
-  %".7" = load %"struct_ListNode"*, %"struct_ListNode"** %".3"
-  %"head->name" = getelementptr %"struct_ListNode", %"struct_ListNode"* %".7", i32 0, i32 2
-  %"head.name.element" = getelementptr [2 x i8], [2 x i8]* %"head->name", i32 0, i32 0
-  store i8 65, i8* %"head.name.element"
-  %".9" = load %"struct_ListNode"*, %"struct_ListNode"** %".3"
-  %"head->name.1" = getelementptr %"struct_ListNode", %"struct_ListNode"* %".9", i32 0, i32 2
-  %"head.name.element.1" = getelementptr [2 x i8], [2 x i8]* %"head->name.1", i32 0, i32 1
-  store i8 66, i8* %"head.name.element.1"
-  ; //    struct ListNode *second;
-  ; //    second = &actual_second; // If we comment this line, the code shouldn't not compile, but it does and prints 4.
-  ; //    actual_second.val = 2;
-  ; //    head->next = second;
-  ; //    second->name[0] = 'C';
-  ; //    second->name[1] = 'D';
-  %".17" = bitcast [22 x i8]* @"printf_fmt_0" to i8*
-  %".18" = load %"struct_ListNode"*, %"struct_ListNode"** %".3"
-  %"head->val.1" = getelementptr %"struct_ListNode", %"struct_ListNode"* %".18", i32 0, i32 0
-  %"head->val.load.1" = load i32, i32* %"head->val.1"
-  %".19" = load i32, i32* %"head->val.1"
-  %".20" = call i32 (i8*, ...) @"printf"(i8* %".17", i32 %".19")
-  %".21" = bitcast [21 x i8]* @"printf_fmt_1" to i8*
-  %".22" = load %"struct_ListNode"*, %"struct_ListNode"** %".3"
-  %"head->name.2" = getelementptr %"struct_ListNode", %"struct_ListNode"* %".22", i32 0, i32 2
-  %"head->name.load" = load [2 x i8], [2 x i8]* %"head->name.2"
-  %".23" = bitcast [2 x i8]* %"head->name.2" to i8*
-  %".24" = call i32 (i8*, ...) @"printf"(i8* %".21", i8* %".23")
+  %".2" = alloca i32, align 4
+  store i32 1, i32* %".2", align 4
+  %".4" = alloca i32, align 4
+  %".5" = add i32 1, 5
+  %".6" = add i32 %".5", 2
+  store i32 %".6", i32* %".4", align 4
+  br label %"0_while_cond"
+"0_while_cond":
+  %".9" = load i32, i32* %".4"
+  %".10" = icmp slt i32 %".9", 10
+  %".11" = zext i1 %".10" to i32
+  %".12" = icmp ne i32 %".11", 0
+  br i1 %".12", label %"1_while_body", label %"2_while_end"
+"1_while_body":
+  %".14" = alloca i32, align 4
+  %".15" = load i32, i32* %".4"
+  %".16" = mul i32 %".15", 2
+  store i32 %".16", i32* %".14", align 4
+  %".18" = load i32, i32* %".4"
+  %".19" = icmp sgt i32 %".18", 5
+  %".20" = zext i1 %".19" to i32
+  %".21" = icmp ne i32 %".20", 0
+  br i1 %".21", label %"3", label %"4"
+"2_while_end":
   ret i32 0
+"3":
+  %".23" = load i32, i32* %".14"
+  %".24" = load i32, i32* %".4"
+  %".25" = mul i32 %".23", %".24"
+  store i32 %".25", i32* %".14"
+  br label %"4"
+"4":
+  %".28" = bitcast [4 x i8]* @"printf_fmt_5" to i8*
+  %".29" = load i32, i32* %".14"
+  %".30" = call i32 (i8*, ...) @"printf"(i8* %".28", i32 %".29")
+  %".31" = load i32, i32* %".4"
+  %".32" = add i32 %".31", 1
+  store i32 %".32", i32* %".4"
+  br label %"0_while_cond"
 }
 
-@"printf_fmt_0" = private constant [22 x i8] c"First node value: %d\0a\00"
-@"printf_fmt_1" = private constant [21 x i8] c"First node name: %s\0a\00"
+@"printf_fmt_5" = private constant [4 x i8] c"%d\0a\00"
 !llvm.module.flags = !{ !0, !1, !2, !3, !4 }
 !llvm.ident = !{ !5 }
 !0 = !{ i32 1, !"wchar_size", i32 4 }

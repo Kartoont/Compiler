@@ -1,13 +1,14 @@
 grammar Grammar;
 
 start
-    : inlineComment* includeGuard* includes* inlineComment*
+    : inlineComment* includeGuardStart* includes* inlineComment*
       globalDeclarations*
       inlineComment *
-      mainFunction
+      mainFunction?
       inlineComment *
       globalDeclarations*
       inlineComment?
+      includeGuardEnd*
       EOF
     ;
 
@@ -16,8 +17,13 @@ includes
     : INCLUDE ( STDIO_PATH | STRING_LITERAL )
     ;
 
-includeGuard
-    : IFNDEF ID inlineComment* DEFINE ID inlineComment* inlineComment* ENDIF
+
+includeGuardStart
+    : IFNDEF guardName=ID inlineComment* DEFINE ID inlineComment*
+    ;
+
+includeGuardEnd
+    : ENDIF inlineComment*
     ;
 
 define

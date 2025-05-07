@@ -1,11 +1,14 @@
 from antlr4.tree.Tree import TerminalNode
+
+from src.antlr_files.GrammarLexer import GrammarLexer
 from src.antlr_files.GrammarParser import GrammarParser
 from src.antlr_files.GrammarVisitor import GrammarVisitor
+from antlr4 import FileStream, CommonTokenStream
 from src.parser.TransformHelperFunctions import *
 from src.parser.TreeNode import *
 from src.parser.AST import AST
 import copy
-
+import os
 
 
 class SymbolTable:
@@ -52,7 +55,6 @@ class SymbolTable:
         return None, None
 
 
-
 class CSTtoASTTransformer(GrammarVisitor):
     def __init__(self):
 
@@ -70,6 +72,12 @@ class CSTtoASTTransformer(GrammarVisitor):
         # Track defined include guards
         self.include_guards = set()
         self.include_guard_nodes = set()
+
+        self.processed_files_via_guards = set()
+        self.currently_parsing_guards = []
+        self.include_paths = ['.']
+        self.current_file_path_stack = []
+
 
         self.enum_values = {}
         self.enum_nodes = []
@@ -115,7 +123,7 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         self.ast = AST(program)
 
-        #print de symbol tables
+        # print de symbol tables
         for name, table in self.symbol_tables.items():
             print(f"Symbol table for {name}: {table}")
 
@@ -132,7 +140,8 @@ class CSTtoASTTransformer(GrammarVisitor):
         self.current_function = "global"
 
         # ---------- 1. include-guards / includes / defines ----------------
-        for ig in ctx.includeGuard():     self.visitIncludeGuard(ig)
+        for ig in ctx.includeGuardStart():     self.visitIncludeGuardStart(ig)
+        for ig in ctx.includeGuardEnd():       self.visitIncludeGuardEnd(ig)
         for inc in ctx.includes():        self.visitIncludes(inc)
         # for d in ctx.define():            self.define_nodes.add(self.visitDefine(d))
 
@@ -171,12 +180,32 @@ class CSTtoASTTransformer(GrammarVisitor):
                 macro_node = self.visitDefine(first)
                 self.define_nodes.add(macro_node)
 
+            elif isinstance(first, GrammarParser.IncludeGuardStartContext):
+                guard_name = first.ID(0).getText()
+                is_skipping_this_guard = guard_name in self.include_guards # Is de guard al eerder gedefinieerd?
+
+                if not is_skipping_this_guard:
+                    self.include_guards.add(guard_name)
+                    for child_of_guard_content in first.children[4:-1]:
+                        if hasattr(child_of_guard_content, 'accept'):
+                            child_of_guard_content.accept(self)
+                else:
+                    print(f"[Info] Skipping content of already processed guard: {guard_name}")
+                self.define_nodes.add(self.visitIncludeGuardStart(first))
+
+            elif isinstance(first, GrammarParser.IncludeGuardEndContext):
+                guard_name = first.ID(0).getText()
+                if guard_name in self.include_guards:
+                    self.include_guards.remove(guard_name)
+                else:
+                    print(f"[Warning] Unmatched include guard end: {guard_name}")
+                self.define_nodes.add(self.visitIncludeGuardEnd(first))
+
         for name, info in self.functions.items():
             if info["declared"] and not info["defined"]:
-                l = info["line"]
-                raise Exception(f"[Error] line {l}: "
-                                f"no definition found for function '{name}'")
-
+                l = info["declarations"][0]["line"]
+                raise Exception(f"[Warning] line {l}: "
+                                f"no definition found for function '{name}' in current file")
 
         # ---------- 3. main() – staat altijd afzonderlijk -----------------
         main_ctx = ctx.mainFunction()  # precies één volgens de grammar
@@ -191,8 +220,8 @@ class CSTtoASTTransformer(GrammarVisitor):
                 raise Exception(f"[Error] line {l}: "
                                 f"no definition found for function '{name}'")
         # ---------- 4. klaar ---------------------------------------------
-        return []  # alle knopen zitten nu in de lijsten
 
+        return []  # alle knopen zitten nu in de lijsten
 
     # ---------------------------------------------------------------------
     # 1.  visitMainFunction  ->   zet main() als volwaardige FunctionDefinitionNode
@@ -252,58 +281,137 @@ class CSTtoASTTransformer(GrammarVisitor):
     def visitRet(self, ctx: GrammarParser.RetContext):
         return ReturnNode(self.visit(ctx.expr()))
 
-
-    def visitReturnType(self, ctx:GrammarParser.ReturnTypeContext):
+    def visitReturnType(self, ctx: GrammarParser.ReturnTypeContext):
         if ctx.getChild(0).getText() == 'void':
             return TypeNode('void')
         else:
             return self.visit(ctx.getChild(0))
 
+    # -------------------------------------------------
+    # Includes
+    # -------------------------------------------------
 
-    #-------------------------------------------------
-    #Includes
-    #-------------------------------------------------
-
-    def visitIncludes(self, ctx: GrammarParser.IncludesContext):
-        if ctx:
-            if ctx.STRING_LITERAL():
-                header_name = ctx.STRING_LITERAL().getText()
-                header_name = header_name[2:-1]
-                is_quoted = True
-            else:
-                header_name = ctx.getChild(1).getText()
-                is_quoted = False
-
-            # Construct the include guard names based on the header name
-            ifndef_directive = f"# ifndef {header_name}_H"
-            define_directive = f"#define {header_name}_H"
-
-            # Check if the include guard is present
-            if ifndef_directive in ctx.getText() and define_directive in ctx.getText():
-                self.include_guards.add(header_name)
-
-            if header_name not in self.includes:
-                header_name = header_name.replace("<", "").replace(">", "")
-                self.includes.add(header_name)
-                include_node = IncludeNode(header_name, is_quoted)
-                self.include_nodes.add(include_node)
-
-    def visitIncludeGuard(self, ctx: GrammarParser.IncludeGuardContext):
-        header_guard = ctx.ID(0).getText()
-
-        if header_guard not in self.include_guards:
-            self.include_guards.add(header_guard)
-            include_guard_node = IncludeGuardNode(header_guard)
-            self.include_guard_nodes.add(include_guard_node)
-        else:
+    def visitIncludeGuardStart(self, ctx:GrammarParser.IncludeGuardStartContext):
+        guard = ctx.guardName.text
+        if guard in self.include_guards:
+            self.currently_parsing_guards.append(guard)
             return None
 
-    #-------------------------------------------------
-    #Function Call
-    #-------------------------------------------------
+        self.include_guards.add(guard)
+        self.currently_parsing_guards.append(guard)
+        return IncludeGuardNode(guard, is_active_and_skipping=False)
+
+    def visitIncludeGuardEnd(self, ctx:GrammarParser.IncludeGuardEndContext):
+        if not self.currently_parsing_guards:
+            print(f"[Warning] stray #endif at line {ctx.start.line}")
+            return None
+        guard = self.currently_parsing_guards.pop()
+        self.processed_files_via_guards.add(guard)
+        return IncludeGuardNode(guard)
+
+    def visitIncludes(self, ctx: GrammarParser.IncludesContext):
+        if not ctx:
+            return None
+
+        header_name_text = ""
+        is_system_include = False
+        is_quoted_include = False  # For the IncludeNode AST
+
+        if ctx.STRING_LITERAL():  # Form: #include "file.h"
+            header_name_text = ctx.STRING_LITERAL().getText()[1:-1]  # Verwijder quotes
+            is_system_include = False
+            is_quoted_include = True
+        elif ctx.getChild(1):  # Form: #include <file.h> (aanname: path() is de regel voor de bestandsnaam)
+            # De extractie van header_name_text hangt sterk af van uw 'path' grammaticaregel.
+            header_name_text = ctx.getChild(1).getText()
+            is_system_include = True
+            is_quoted_include = False
+        else:
+            # Onbekende include-structuur volgens de grammatica
+            print(f"[Warning] line {ctx.start.line}: Could not parse include directive: {ctx.getText()}")
+            return None
+
+        if not header_name_text:
+            return None
+
+        if header_name_text not in self.includes:
+            self.includes.add(header_name_text)
+
+
+            include_ast_node = IncludeNode(header_name_text, is_quoted_include)
+            self.include_nodes.add(include_ast_node)
+
+            absolute_file_path = self._find_file(header_name_text, is_system_include)
+
+            if absolute_file_path:
+                print(f"[Info] Processing include: '{header_name_text}' (Path: {absolute_file_path})")
+
+                prev_len_enum_nodes = len(self.enum_nodes)
+                prev_len_struct_nodes = len(self.struct_nodes)
+                prev_len_function_nodes = len(self.function_nodes)
+                prev_define_nodes_snapshot = self.define_nodes.copy()
+
+
+                self._parse_included_file_content(absolute_file_path)
+
+                newly_added_defines_or_guards = self.define_nodes - prev_define_nodes_snapshot
+                for node in list(newly_added_defines_or_guards):
+                    if isinstance(node,
+                                  (DefineNode, IncludeGuardNode)):
+                        include_ast_node.append_child(node)
+                        self.define_nodes.remove(node)
+
+                # EnumNodes
+                new_enums_for_parenting = []
+                remaining_enums_in_global_list = []
+                for i in range(prev_len_enum_nodes, len(self.enum_nodes)):
+                    node = self.enum_nodes[i]
+                    if isinstance(node, EnumNode):
+                        new_enums_for_parenting.append(node)
+                    else:
+                        remaining_enums_in_global_list.append(node)
+                for node in new_enums_for_parenting:
+                    include_ast_node.append_child(node)
+                self.enum_nodes = self.enum_nodes[:prev_len_enum_nodes] + remaining_enums_in_global_list
+
+                # StructNodes
+                new_structs_for_parenting = []
+                remaining_structs_in_global_list = []
+                for i in range(prev_len_struct_nodes, len(self.struct_nodes)):
+                    node = self.struct_nodes[i]
+                    if isinstance(node, StructNode):
+                        new_structs_for_parenting.append(node)
+                    else:
+                        remaining_structs_in_global_list.append(node)
+                for node in new_structs_for_parenting:
+                    include_ast_node.append_child(node)
+                self.struct_nodes = self.struct_nodes[:prev_len_struct_nodes] + remaining_structs_in_global_list
+
+                # FunctionNodes (FunctionDefinitionNode, FunctionDeclarationNode)
+                new_functions_for_parenting = []
+                remaining_functions_in_global_list = []
+                for i in range(prev_len_function_nodes, len(self.function_nodes)):
+                    node = self.function_nodes[i]
+                    if isinstance(node, (FunctionDefinitionNode, FunctionDeclarationNode)):
+                        new_functions_for_parenting.append(node)
+                    else:
+                        remaining_functions_in_global_list.append(node)
+                for node in new_functions_for_parenting:
+                    include_ast_node.append_child(node)
+                self.function_nodes = self.function_nodes[:prev_len_function_nodes] + remaining_functions_in_global_list
+
+            else:
+                line, pos = ctx.start.line, ctx.start.column
+                if not is_system_include:
+                    print(f"[Warning] line {line}, position {pos}: Header file '{header_name_text}' not found.")
+        return None
+
+    # -------------------------------------------------
+    # Function Call
+    # -------------------------------------------------
 
     def check_stdio_included(self):
-        if "stdio.h" not in self.includes:
+        if "<stdio.h>" not in self.includes:
             raise Exception("Error: #include <stdio.h> is required for printf/scanf.")
 
     def visitPrintfCall(self, ctx: GrammarParser.PrintfCallContext):
@@ -340,7 +448,6 @@ class CSTtoASTTransformer(GrammarVisitor):
                 f"the first argument to printf (the format string) must be a string literal. "
                 f"Found: '{arg_text}'."
             )
-
 
         processed_format = process_string_literal(format_string_node.value)
         format_string_node.value = processed_format  # Update de node waarde met de verwerkte string
@@ -404,9 +511,9 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         return ScanfNode(format_string, final_args)
 
-    #-------------------------------------------------
+    # -------------------------------------------------
     # Loops
-    #-------------------------------------------------
+    # -------------------------------------------------
     def visitWhileLoop(self, ctx: GrammarParser.WhileLoopContext):
         condition = self.visit(ctx.expr())
         # Visit the block
@@ -464,9 +571,9 @@ class CSTtoASTTransformer(GrammarVisitor):
         condition = self.visit(ctx.expr())
         return DoWhileNode(condition, block_node)
 
-    #-------------------------------------------------
+    # -------------------------------------------------
     # define
-    #-------------------------------------------------
+    # -------------------------------------------------
     def visitDefine(self, ctx: GrammarParser.DefineContext):
         macro_name = ctx.ID().getText()
         macro_name_ast_node = MacroNode(macro_name)
@@ -497,7 +604,6 @@ class CSTtoASTTransformer(GrammarVisitor):
         block_symbol_table.parent = self.symbol_tables[self.current_function]
         self.symbol_tables[block_scope_name] = block_symbol_table
         self.current_function = block_scope_name
-
 
         for statement_ctx in ctx.statement():
             node = self.visit(statement_ctx)
@@ -761,7 +867,7 @@ class CSTtoASTTransformer(GrammarVisitor):
             return AddressOfNode(arr_node)
 
     def visitTerminal(self, node):
-        #maak er een identifier node van
+        # maak er een identifier node van
         node = IdentifierNode(node.getText())
         return node
 
@@ -793,8 +899,6 @@ class CSTtoASTTransformer(GrammarVisitor):
                 raise Exception("Dereferencing non-pointer expression")
 
         return DereferenceOfNode(expr_node, amount_of_dereferences)
-
-
 
     # ------------------------------------------------
     # Op-helper: check pointer compatibility
@@ -1234,7 +1338,6 @@ class CSTtoASTTransformer(GrammarVisitor):
         while ctx.getChild(amount_of_dereferences).getText() == '*':
             amount_of_dereferences += 1
 
-
         pointed_type = var_type[:-1].strip()
         if "const" in pointed_type:
             print(f"[ Error ] line {line}, position {pos}: assignment to read-only location '*{id_node.value}'")
@@ -1509,9 +1612,10 @@ class CSTtoASTTransformer(GrammarVisitor):
         if original_type_name in self.defines:
             defined_value_node = self.defines[original_type_name]
             if isinstance(defined_value_node, TypeNode):
-                return TypeNode(defined_value_node.value) # Retourneert TypeNode("int")
+                return TypeNode(defined_value_node.value)  # Retourneert TypeNode("int")
 
-        return TypeNode(original_type_name) # Retourneert bv. TypeNode("bool") als niet gedefinieerd, of TypeNode("float")
+        return TypeNode(
+            original_type_name)  # Retourneert bv. TypeNode("bool") als niet gedefinieerd, of TypeNode("float")
 
     def visitConst(self, ctx: GrammarParser.ConstContext):
         return ConstNode(ctx.getText())
@@ -1527,7 +1631,6 @@ class CSTtoASTTransformer(GrammarVisitor):
     # ------------------------------------------------
     # Helper-functies
     # ------------------------------------------------
-
 
     def _strip_qualifiers(self, t: str) -> str:
         """
@@ -1644,8 +1747,6 @@ class CSTtoASTTransformer(GrammarVisitor):
         # Variabele is gevonden, check op type-restricties
         var_type = symbol_info
 
-
-
         return True
 
     def check_constness_identifier(self, identifier_node, line, pos):
@@ -1712,6 +1813,7 @@ class CSTtoASTTransformer(GrammarVisitor):
         # ─────────────────────────────────────────────────────────────────────
         # CSTtoASTTransformer.py   (only the method below changed)
         # ─────────────────────────────────────────────────────────────────────
+
     def infer_type(self, node):
         """
         Best‑effort guess for C scalar / pointer types.
@@ -2093,7 +2195,7 @@ class CSTtoASTTransformer(GrammarVisitor):
         #     else_block.add_statement(stmt_node)
         else_block = self.visit(ctx.elseBranch)
 
-        return ElseNode(None, else_block,None)
+        return ElseNode(None, else_block, None)
 
     def visitEnumDeclaration(self, ctx: GrammarParser.EnumDeclarationContext):
         enum_name = ctx.ID().getText()
@@ -2148,7 +2250,7 @@ class CSTtoASTTransformer(GrammarVisitor):
 
             # Build the condition
             if isinstance(case_node, DefaultLabelNode):
-                condition = None # Default case
+                condition = None  # Default case
             else:
                 condition = RelationalNode('==', switch_expr, case_node.expr)
 
@@ -2273,23 +2375,13 @@ class CSTtoASTTransformer(GrammarVisitor):
     def visitContinue(self, ctx: GrammarParser.ContinueContext):
         return ContinueNode()
 
-
     def visitFunctionDeclaration(self, ctx: GrammarParser.FunctionDeclarationContext):
-        """
-        Behandelt een functiedeclaratie, bv.:
-            int foo(int a, float b);
-        """
         line = ctx.start.line
         pos = ctx.start.column
+        current_file = self.current_file_path_stack[-1] if self.current_file_path_stack else "unknown file"
 
         return_type_node = self.visit(ctx.returnType())
         function_name = ctx.ID().getText()
-        if "global" not in self.symbol_tables:
-            self.symbol_tables["global"] = SymbolTable("global")
-        global_table = self.symbol_tables["global"]
-        if not global_table.is_defined(function_name):
-            global_table.define_symbol(function_name, return_type_node.value, line, pos)
-
         function_name_node = IdentifierNode(function_name)
 
         args = []
@@ -2301,22 +2393,22 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         if entry is None:
             self.functions[function_name] = {
-                "signature": sig, "declared": True,
-                "defined": False, "line": line
+                "signature": sig, "declared": True, "defined": False,
+                "declarations": [{"file": current_file, "line": line, "pos": pos,
+                                  "signature_str": self._sig_to_str(sig, function_name)}],
+                "definition_loc": None
             }
         else:
-            # dubbel gedeclareerd?
-            if entry["declared"]:
-                raise Exception(f"[Error] line {line}, pos {pos}: "
-                                f"re-declaration of function '{function_name}'")
-            # signature mismatch?
             if entry["signature"] != sig:
-                raise Exception(f"[Error] line {line}, pos {pos}: "
-                                f"declaration of '{function_name}' "
-                                f"does not match previous signature")
+                prev_decl_info = entry["declarations"][0]  # Neem de eerste als representatief
+                raise Exception(f"[Error] File '{current_file}', line {line}, position {pos}: "
+                                f"Conflicting types for function '{function_name}'.\n"
+                                f"  Previous declaration: {prev_decl_info['signature_str']} (File '{prev_decl_info['file']}', line {prev_decl_info['line']})\n"
+                                f"  Current declaration:  {self._sig_to_str(sig, function_name)}")
             entry["declared"] = True
+            entry["declarations"].append(
+                {"file": current_file, "line": line, "pos": pos, "signature_str": self._sig_to_str(sig, function_name)})
 
-        # Return a FunctionDeclarationNode (if you have such a node), or handle as needed
         return FunctionDeclarationNode(return_type_node, function_name_node, args)
 
     def visitFunctionArgumentList(self, ctx: GrammarParser.FunctionArgumentListContext):
@@ -2388,76 +2480,72 @@ class CSTtoASTTransformer(GrammarVisitor):
     # --------------------------------------------------------------------
     def visitFunctionDefinition(self, ctx: GrammarParser.FunctionDefinitionContext):
         line, pos = ctx.start.line, ctx.start.column
+        if self.current_file_path_stack:
+            current_file = self.current_file_path_stack[-1]
+        else: current_file = "unknown file"
 
-        # ── 1. naam & return-type ────────────────────────────────────────
         return_type_node = self.visit(ctx.returnType())
         function_name = ctx.ID().getText()
         function_name_nd = IdentifierNode(function_name)
 
-        # ── 2. parameterlijst ophalen ───────────────────────────────────
         args = []
         if ctx.functionArgumentList():
             args = self.visitFunctionArgumentList(ctx.functionArgumentList())
 
-        global_table = self.symbol_tables["global"]
-        if not global_table.is_defined(function_name):
-            global_table.define_symbol(function_name,
-                                       return_type_node.value,
-                                       line, pos)
-
-        # ── 3. PRE-DECLARE (voordat we de body inlopen) ──────────────────
         sig = self._fun_signature(return_type_node, args)
         entry = self.functions.get(function_name)
+
         if entry is None:
             self.functions[function_name] = {
-                "signature": sig,
-                "declared": True,
-                "defined": False,
-                "line": line,
+                "signature": sig, "declared": True, "defined": True,
+                "declarations": [{"file": current_file, "line": line, "pos": pos,
+                                  "signature_str": self._sig_to_str(sig, function_name)}],
+                "definition_loc": {"file": current_file, "line": line, "pos": pos}
             }
         else:
-            if entry["defined"]:
-                raise Exception(f"[Error] line {line}, pos {pos}: "
-                                f"multiple definitions of function '{function_name}'")
             if entry["signature"] != sig:
-                raise Exception(f"[Error] line {line}, pos {pos}: "
-                                f"definition of '{function_name}' does not match earlier declaration")
-            entry["declared"] = True  # kan False zijn bij impliciete decl.
+                prev_decl_info = entry["declarations"][0]
+                raise Exception(f"[Error] File '{current_file}', line {line}, position {pos}: "
+                                f"Conflicting types for function '{function_name}' (in definition).\n"
+                                f"  Previous declaration: {prev_decl_info['signature_str']} (File '{prev_decl_info['file']}', line {prev_decl_info['line']})\n"
+                                f"  Current definition:  {self._sig_to_str(sig, function_name)}")
+            if entry["defined"]:
+                prev_def_info = entry["definition_loc"]
+                raise Exception(f"[Error] File '{current_file}', line {line}, position {pos}: "
+                                f"Redefinition of function '{function_name}'.\n"
+                                f"  Previous definition was at File '{prev_def_info['file']}', line {prev_def_info['line']}, position {prev_def_info['pos']}.")
+            entry["defined"] = True
+            entry["definition_loc"] = {"file": current_file, "line": line, "pos": pos}
+            # Een definitie is ook een declaratie
+            entry["declarations"].append(
+                {"file": current_file, "line": line, "pos": pos, "signature_str": self._sig_to_str(sig, function_name)})
 
-        # ── 4. symbol-table voor deze functie ────────────────────────────
-        self.symbol_tables[function_name] = SymbolTable(function_name)
-        self.symbol_tables[function_name].parent = self.symbol_tables.get("global")
-        old_function = self.current_function
+        # Symbol table voor functie-scope (parameters, lokale vars)
+        if function_name not in self.symbol_tables or self.symbol_tables[
+            function_name].function_name != function_name:  # Voorkom overschrijven als ST al bestaat en correct is
+            self.symbol_tables[function_name] = SymbolTable(function_name)
+            self.symbol_tables[function_name].parent = self.symbol_tables.get("global")
+
+        old_current_scope_name = self.current_function
         self.current_function = function_name
 
-        # parameters in symbol-table zetten
-        for p in args:
-            self.symbol_tables[function_name].define_symbol(
-                p.identifier.value, p.type.value, line, pos
-            )
+        for p_decl_node in args:
+            param_line = p_decl_node.identifier.line if hasattr(p_decl_node.identifier, 'line') else line
+            param_pos = p_decl_node.identifier.pos if hasattr(p_decl_node.identifier, 'pos') else pos
+            try:
+                self.symbol_tables[function_name].define_symbol(
+                    p_decl_node.identifier.value, p_decl_node.type.value,
+                    param_line, param_pos
+                )
+            except Exception as e:  # Herdefinitie van parameter
+                raise Exception(f"File '{current_file}', line {param_line}, pos {param_pos}: {e}")
 
-        # ── 5. body parsen ───────────────────────────────────────────────
-        body_block = BlockNode(isDifferentScope=True)
-        for stmt_ctx in ctx.block().statement():
-            stmt_node = self.visit(stmt_ctx)
-            stmt_node.source_text = stmt_ctx.getText()
-            body_block.add_statement(stmt_node)
+        body_block = self.visit(ctx.block())  # Roep visit aan op de block context
 
-        # for param in reversed(args):
-        #     decl = DeclarationNode(param.type, param.identifier)
-        #     body_block.child_nodes.insert(0, decl)
+        self.current_function = old_current_scope_name
 
-        self.current_function = old_function
-
-        # ── 6. definitie markeren ────────────────────────────────────────
-        self.functions[function_name]["defined"] = True
-
-        # ── 7. AST-node teruggeven ───────────────────────────────────────
         return FunctionDefinitionNode(
-            return_type_node,
-            function_name_nd,
-            args,
-            body_block,
+            return_type_node, function_name_nd, args, body_block,
         )
 
     def visitCustomFunction(self, ctx: GrammarParser.CustomFunctionContext):
@@ -2474,7 +2562,7 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         return FunctionCallNode(fname_node, args)
 
-    def visitStructDeclaration(self, ctx:GrammarParser.StructDeclarationContext):
+    def visitStructDeclaration(self, ctx: GrammarParser.StructDeclarationContext):
         struct_name = ctx.ID().getText()
         struct_fields = []
 
@@ -2492,7 +2580,7 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         return struct_node
 
-    def visitStructMember(self, ctx:GrammarParser.StructMemberContext):
+    def visitStructMember(self, ctx: GrammarParser.StructMemberContext):
         # Get the type and identifier
         type_node = self.visit(ctx.structMemberType().type_())
         id_node = IdentifierNode(ctx.ID().getText())
@@ -2764,3 +2852,46 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         union_member_node = UnionMemberNode(type_node, id_node)
         return union_member_node
+
+
+    def _find_file(self, header_name: str, is_system_include: bool) -> str | None:
+        search_paths = []
+        if not is_system_include and self.current_file_path_stack:
+            current_dir = os.path.dirname(self.current_file_path_stack[-1])
+            search_paths.append(current_dir)
+
+        search_paths.extend(self.include_paths)
+
+        for path_dir in search_paths:
+            full_path = os.path.abspath(os.path.join(path_dir, header_name))
+            if os.path.exists(full_path):
+                return full_path
+        return None
+
+    def _parse_included_file_content(self, file_path: str):
+        try:
+            self.current_file_path_stack.append(file_path)
+
+            input_stream = FileStream(file_path, encoding='utf-8')
+            lexer = GrammarLexer(input_stream)
+            stream = CommonTokenStream(lexer)
+            parser = GrammarParser(stream)
+            tree = parser.start()
+
+            self.visit(tree)
+
+        except FileNotFoundError:
+            includer = self.current_file_path_stack[-2] if len(self.current_file_path_stack) > 1 else "source file"
+            print(f"[Warning] In '{includer}': Header file not found: {file_path}")
+        except Exception as e:
+            includer = self.current_file_path_stack[-2] if len(self.current_file_path_stack) > 1 else "source file"
+            print(f"[Warning] In '{includer}': Failed to parse header file {file_path}: {e}")
+        finally:
+            if self.current_file_path_stack:
+                self.current_file_path_stack.pop()
+
+
+    def _sig_to_str(self, sig, func_name):
+        ret_type, params = sig
+        param_str = ", ".join(params) if params else "void"
+        return f"{ret_type} {func_name}({param_str})"

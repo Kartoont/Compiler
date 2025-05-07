@@ -26,12 +26,21 @@ class GrammarListener(ParseTreeListener):
         pass
 
 
-    # Enter a parse tree produced by GrammarParser#includeGuard.
-    def enterIncludeGuard(self, ctx:GrammarParser.IncludeGuardContext):
+    # Enter a parse tree produced by GrammarParser#includeGuardStart.
+    def enterIncludeGuardStart(self, ctx:GrammarParser.IncludeGuardStartContext):
         pass
 
-    # Exit a parse tree produced by GrammarParser#includeGuard.
-    def exitIncludeGuard(self, ctx:GrammarParser.IncludeGuardContext):
+    # Exit a parse tree produced by GrammarParser#includeGuardStart.
+    def exitIncludeGuardStart(self, ctx:GrammarParser.IncludeGuardStartContext):
+        pass
+
+
+    # Enter a parse tree produced by GrammarParser#includeGuardEnd.
+    def enterIncludeGuardEnd(self, ctx:GrammarParser.IncludeGuardEndContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#includeGuardEnd.
+    def exitIncludeGuardEnd(self, ctx:GrammarParser.IncludeGuardEndContext):
         pass
 
 

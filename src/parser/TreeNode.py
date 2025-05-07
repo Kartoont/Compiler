@@ -333,10 +333,11 @@ class IncludeNode(TreeNode):
 
 
 class IncludeGuardNode(TreeNode):
-    def __init__(self, header_guard: str):
+    def __init__(self, header_guard: str, is_active_and_skipping=False):
         super().__init__()
         self.value = "include_guard"
         self.header_guard = header_guard
+        self.is_active_and_skipping = is_active_and_skipping
 
         self.include_ifndef = TreeNode()
         self.include_ifndef.value = "#ifndef"
@@ -348,6 +349,7 @@ class IncludeGuardNode(TreeNode):
 
         self.include_endif = TreeNode()
         self.include_endif.value = "#endif"
+
 
 
 class PrintfNode(TreeNode):
