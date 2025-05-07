@@ -1161,9 +1161,9 @@ class CSTtoASTTransformer(GrammarVisitor):
             left, right = self.process_cast_and_fold(left, right)
             if isinstance(left, LiteralNode) and isinstance(right, LiteralNode):
                 if op == '&&':
-                    node = LiteralNode(True if left.value and right.value else False)
+                    node = LiteralNode(1 if left.value and right.value else 0)
                 else:
-                    node = LiteralNode(True if left.value or right.value else False)
+                    node = LiteralNode(1 if left.value or right.value else 0)
         if node is None:
             node = AndOrNode(op, left, right)
         return node
@@ -1985,7 +1985,12 @@ class CSTtoASTTransformer(GrammarVisitor):
                     pass
             elif new_type == 'int':
                 try:
-                    new_val = int(new_val)
+                    if isinstance(new_val, str):
+                        if len(new_val) != 1:
+                            raise Exception("Trying to cast string of len > 1 to int")
+                        new_val = ord(new_val)
+                    else:
+                        new_val = int(new_val)
                 except ValueError:
                     new_val = 0
             elif new_type == 'float':
@@ -2934,6 +2939,10 @@ class CSTtoASTTransformer(GrammarVisitor):
         """
         Verwerkt typedef declaraties.
         """
+        # make new ctx for typedef
+        child_count = ctx.getChildCount()
+        # self.visitType(new_ctx)
+
         typedef_name = ctx.ID().getText()
         # Check if the typedef name is already defined
         if typedef_name in self.symbol_tables[self.current_function].symbols or typedef_name in ('int', 'float', 'char'):
@@ -2946,4 +2955,9 @@ class CSTtoASTTransformer(GrammarVisitor):
         # Voeg de typedef toe aan de symbol table
         self.symbol_tables[self.current_function].define_symbol(typedef_name, type_node.value, ctx.start.line, ctx.start.column)
 
-        return TypedefNode(type_node, identifier_node)
+        typedefNode = TypedefNode(type_node, identifier_node)
+
+        # if ctx.const():
+        #     typedefNode.
+
+        return typedefNode

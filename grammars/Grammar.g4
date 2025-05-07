@@ -32,7 +32,7 @@ define
 
 // TypeDef would come here
 typedefDeclaration
-    : TYPEDEF type newTypeName=ID ';'
+    : TYPEDEF (const)? type newTypeName=ID ';'
     ;
 
 
