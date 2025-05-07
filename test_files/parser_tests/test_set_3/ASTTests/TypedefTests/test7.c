@@ -6,4 +6,4 @@ typedef int appel;
 
     appel x = 5;
     return 0;
-}
+};

@@ -12,4 +12,4 @@ int main(){
     (int) beer;
 
     return 0;
-}
+};

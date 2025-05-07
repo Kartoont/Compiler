@@ -617,12 +617,6 @@ class CSTtoASTTransformer(GrammarVisitor):
             node.source_text = statement_ctx.getText()
             block_node.add_statement(node)
 
-        if ctx.break_():
-            break_node = BreakNode()
-            block_node.add_statement(break_node)
-        if ctx.continue_():
-            continue_node = ContinueNode()
-            block_node.add_statement(continue_node)
 
         self.current_function = self.symbol_tables[self.current_function].parent.function_name
 
@@ -2176,19 +2170,7 @@ class CSTtoASTTransformer(GrammarVisitor):
     def visitIfStmt(self, ctx: GrammarParser.IfStmtContext):
         # 1. Evalueer de voorwaarde van 'if'
         condition_node = self.visit(ctx.condition())
-
-        # 2. Bouw een BlockNode voor de if-tak (then_block)
-        # then_block = BlockNode(isDifferentScope=True)
         then_block = self.visit(ctx.thenBranch)
-        # for stmt in ctx.thenBranch.statement():
-        #     stmt_node = self.visit(stmt)
-        #     then_block.add_statement(stmt_node)
-
-        # Eventuele break/continue als die in deze context bestaan
-        if ctx.thenBranch.break_():
-            then_block.add_statement(BreakNode())
-        if ctx.thenBranch.continue_():
-            then_block.add_statement(ContinueNode())
 
         # 3. Maak de IfNode
         if_node = IfNode(

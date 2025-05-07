@@ -17,4 +17,4 @@ int main(){
     //cry
     //cry2
     return 0;
-}
+};
