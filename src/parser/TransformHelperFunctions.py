@@ -1,5 +1,5 @@
 import src.parser.CSTtoASTTransformer
-from src.parser.TreeNode import ArrayNode, CastNode, TypeNode
+from src.parser.TreeNode import ArrayNode, CastNode, TypeNode, BreakNode, ReturnNode, ContinueNode
 
 
 def decode_char_literal(c_str: str) -> str:
@@ -184,3 +184,10 @@ def doesTypeExist(type: str, transformer: "CSTtoASTTransformer") -> bool:
         return base_type in transformer.type_ranks or type in transformer.typedefs
     else:
         raise Exception(f"Type '{type}' not found in type ranks or typedefs.")
+
+def contains_break(node):
+    if isinstance(node, (BreakNode, ReturnNode, ContinueNode)):
+        return True
+    if hasattr(node, "child_nodes"):
+        return any(contains_break(ch) for ch in node.child_nodes)
+    return False

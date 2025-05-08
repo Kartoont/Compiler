@@ -2332,12 +2332,11 @@ class CSTtoASTTransformer(GrammarVisitor):
                 current_case = case_nodes[current_idx]
                 for stmt in current_case.statements:
 
-                    if isinstance(stmt, (BreakNode, ReturnNode, ContinueNode)):
-                        all_statements.append(stmt)
-                        has_break = True
-                        break  # stop inner for‑loop
-
                     all_statements.append(stmt)
+
+                    if contains_break(stmt):
+                        has_break = True
+                        break
 
                 if has_break:
                     break  # stop outer while‑loop

@@ -186,55 +186,6 @@ class LLVMCodeGenerator:
     def visit_DefineNode(self, node):
         return None
 
-    # def _pre_declare_structs(self):
-    #     """First pass to create empty struct type declarations"""
-    #     for child in self.ast.root.child_nodes:
-    #         if type(child).__name__ == "StructNode":
-    #             # Create the identified struct type without setting its body yet
-    #             struct_name = child.name
-    #             # Create an identified struct type (without setting body yet)
-    #             if struct_name not in self.struct_types:
-    #                 self.struct_types[struct_name] = ir.IdentifiedStructType(self.module.context, f"struct_{struct_name}")
-    #
-    #     # Second pass to set body after all types are declared
-    #     for child in self.ast.root.child_nodes:
-    #         if type(child).__name__ == "StructNode":
-    #             struct_name = child.name
-    #             struct_type = self.struct_types.get(struct_name)
-    #
-    #             member_types = []
-    #             for member in child.members:
-    #                 member_type_str = member.type_node.value
-    #                 # Handle recursive reference
-    #                 original_member_type_str = member_type_str
-    #                 if member_type_str.startswith('struct'):
-    #                     # Remove 'struct' prefix
-    #                     member_type_str = member_type_str.replace('struct', '').strip()
-    #                 if member_type_str.endswith('*'):
-    #                     # Remove '*' suffix
-    #                     member_type_str = member_type_str[:-1].strip()
-    #
-    #                 if member_type_str == struct_name:
-    #                     # Insert a pointer to the same struct
-    #                     member_type = ir.PointerType(struct_type)
-    #                 else:
-    #                     base_type_string, array_dims = parse_array_type(member_type_str)
-    #                     base_llvm_type = self._get_llvm_type(base_type_string)
-    #                     if array_dims:
-    #                         # Create the array type
-    #                         for dim in reversed(array_dims):
-    #                             base_llvm_type = ir.ArrayType(base_llvm_type, dim)
-    #                         member_type = base_llvm_type
-    #                     else:
-    #                         # Create the base type
-    #                         member_type = base_llvm_type
-    #
-    #                 member_types.append(member_type)
-    #
-    #             struct_type.set_body(*member_types)
-
-    # LLVMCodeGenerator.py
-
     def _pre_declare_structs(self):
         """First pass to create empty struct type declarations"""
         # First pass: Create empty struct declarations
@@ -723,9 +674,8 @@ class LLVMCodeGenerator:
                 return ir.Constant(ir.IntType(8), ord(node.value))
             else:  # String
                 # Create a global string constant
-                str_const = ir.GlobalVariable(self.module,
-                                              ir.ArrayType(ir.IntType(8), len(node.value) + 1),
-                                              name=f".str.{self.function_counter}")
+                byte_len = len(node.value.encode("utf8")) + 1
+                str_const = ir.GlobalVariable(self.module,ir.ArrayType(ir.IntType(8), byte_len) , name=f"str_{self.function_counter}")
                 self.function_counter += 1
                 str_const.global_constant = True
                 str_const.linkage = 'private'
@@ -733,7 +683,12 @@ class LLVMCodeGenerator:
                     ir.ArrayType(ir.IntType(8), len(node.value) + 1),
                     bytearray(node.value.encode('utf8') + b'\0')
                 )
-                return str_const
+                i8_ptr = self.builder.bitcast(
+                    str_const,
+                    ir.IntType(8).as_pointer()
+                )
+
+                return i8_ptr
 
         # Default to integer 0
         return ir.Constant(ir.IntType(32), 0)
@@ -1421,7 +1376,7 @@ class LLVMCodeGenerator:
         format_name = f"printf_fmt_{self.name_counter}"
         self.name_counter += 1
 
-        str_len = len(format_str) + 1
+        str_len = len(format_str.encode("utf8")) + 1
         string_ty = ir.ArrayType(ir.IntType(8), str_len)
         format_const = ir.GlobalVariable(self.module, string_ty, name=format_name)
         format_const.global_constant = True
@@ -1931,34 +1886,21 @@ class LLVMCodeGenerator:
 
     def visit_BreakNode(self, node):
         if not self.break_targets:
-            # Deze foutafhandeling is al goed, maar je zou kunnen overwegen
-            # een Exception te raisen i.p.v. None terug te geven als je dat elders ook doet.
-            print("Error: Break statement used outside of a loop or switch.")
-            # Afhankelijk van hoe je errors wilt propageren, kun je hier een Exception raisen.
-            # Voor nu laten we het None teruggeven, maar zorg dat de builder in een valide staat blijft.
-            # Als er geen break_target is, is er geen valide plek om naartoe te springen.
-            # Misschien is het beter om hier te stoppen of een duidelijke LLVM error te genereren.
-            # Voor nu, als er geen target is, doen we niets met de builder.
+
             return None
 
         # Alleen een branch toevoegen als het huidige blok nog niet is afgesloten
         if self.builder and not self.builder.block.is_terminated:
             self.builder.branch(self.break_targets[-1])
         else:
-            # Als het blok al getermineerd is (bijv. door een return ervoor),
-            # hoeven we geen nieuwe branch te maken. De control flow is al weg.
+
             pass
 
-
-        # Maak een nieuw blok voor eventuele code die syntactisch na de break komt.
-        # Dit blok is onbereikbaar in de normale flow.
-        # Positioneer de builder naar dit nieuwe blok en sluit het af met 'unreachable'.
-        # Dit zorgt ervoor dat LLVM IR valide blijft.
         if self.builder: # Zorg ervoor dat er een actieve builder is
             dead_block_name = self.get_next_name() + ".dead_after_break"
             dead_block = self.builder.function.append_basic_block(name=dead_block_name)
             self.builder.position_at_end(dead_block)
-            self.builder.unreachable() # BELANGRIJK: Termineer dit onbereikbare blok
+            self.builder.unreachable()
 
         return None # Break statement genereert geen waarde
 

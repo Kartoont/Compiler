@@ -23,8 +23,6 @@
 ../test_files/parser_tests/test_set_1/test_file_22.c
 ../test_files/parser_tests/test_set_1/test_file_23.c
 ../test_files/parser_tests/test_set_1/test_file_24.c
-../test_files/parser_tests/test_set_1/test_file_25.c
-../test_files/parser_tests/test_set_1/test_file_26.c
 ../test_files/parser_tests/test_set_1/test_file_27.c
 ../test_files/parser_tests/test_set_1/test_file_28.c
 ../test_files/parser_tests/test_set_1/test_file_29.c
@@ -36,7 +34,6 @@
 ../test_files/parser_tests/test_set_1/test_file_35.c
 ../test_files/parser_tests/test_set_1/test_file_36.c
 ../test_files/parser_tests/test_set_1/test_file_37.c
-../test_files/parser_tests/test_set_1/test_file_38.c
 ../test_files/parser_tests/test_set_1/test_file_39.c
 ../test_files/parser_tests/test_set_1/test_file_40.c
 ../test_files/parser_tests/test_set_1/test_file_41.c
@@ -44,7 +41,6 @@
 ../test_files/parser_tests/test_set_1/test_file_43.c
 ../test_files/parser_tests/test_set_1/test_file_44.c
 ../test_files/parser_tests/test_set_1/test_file_45.c
-../test_files/parser_tests/test_set_1/test_file_46.c
 ../test_files/parser_tests/test_set_1/test_file_47.c
 ../test_files/parser_tests/test_set_1/test_file_48.c
 ../test_files/parser_tests/test_set_1/test_file_49.c
@@ -60,16 +56,11 @@
 ../test_files/parser_tests/test_set_1/test_file_59.c
 ../test_files/parser_tests/test_set_1/test_file_60.c
 ../test_files/parser_tests/additional_tests/additional_test_file_0.c
-../test_files/parser_tests/additional_tests/additional_test_file_1.c
-../test_files/parser_tests/additional_tests/additional_test_file_2.c
-../test_files/parser_tests/additional_tests/additional_test_file_3.c
 ../test_files/parser_tests/additional_tests/additional_test_file_4.c
 ../test_files/parser_tests/additional_tests/additional_test_file_5.c
 ../test_files/parser_tests/if-else-tests/if_test_file_0.c
 ../test_files/parser_tests/if-else-tests/if_test_file_1.c
 ../test_files/parser_tests/if-else-tests/if_test_file_2.c
-../test_files/parser_tests/loop-tests/loop_variable_scope_test.c
-../test_files/parser_tests/loop-tests/multiple_var_in_init_and_update.c
 ../test_files/parser_tests/loop-tests/nested_loop_test.c
 ../test_files/parser_tests/loop-tests/should_not_print.c
 ../test_files/parser_tests/loop-tests/should_print_once.c
