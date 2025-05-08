@@ -7,7 +7,7 @@ import re
 
 
 from src.parser.CSTtoASTTransformer import parse_array_type
-from src.parser.TreeNode import IncludeNode, CommentNode, LiteralNode, DefineNode, ArrayAccessNode
+from src.parser.TreeNode import IncludeNode, CommentNode, LiteralNode, DefineNode, ArrayAccessNode, CastNode
 
 
 class LLVMCodeGenerator:
@@ -689,7 +689,7 @@ class LLVMCodeGenerator:
             return var_info.type.pointee
 
         # Als het een array is, retourneer de pointer naar het eerste element.
-        if isinstance(var_info, ir.ArrayType) or isinstance(var_info.type.pointee, ir.ArrayType):
+        if isinstance(var_info, ir.ArrayType):
             var_info_type_element = self.variables.get(var_name)['type'].element
             return self.builder.bitcast(var_info, ir.PointerType(var_info_type_element))
         else:
@@ -700,7 +700,10 @@ class LLVMCodeGenerator:
         """Visit a literal node"""
         # Detect the type and create appropriate LLVM constant
         if isinstance(node.value, int):
-            return ir.Constant(ir.IntType(32), node.value)
+            if type(node.parent_node).__name__ == CastNode and node.parent_node.type == 'char':
+                return ir.Constant(ir.IntType(8), ord(str(node.value)))
+            else:
+                return ir.Constant(ir.IntType(32), node.value)
         elif isinstance(node.value, float):
             return ir.Constant(ir.FloatType(), node.value)
         elif isinstance(node.value, bool):
@@ -1080,7 +1083,10 @@ class LLVMCodeGenerator:
                     return ir.Constant(new_type, expr_value.constant)
                 # Narrowing
                 elif expr_value.type.width > new_type.width:
-                    return ir.Constant(new_type, expr_value.constant)
+                    if(node.type.value == 'char'):
+                        return ir.Constant(new_type, ord(str(expr_value.constant)))
+                    else:
+                        return ir.Constant(new_type, expr_value.constant)
                 else:
                     return expr_value
 
@@ -1178,7 +1184,6 @@ class LLVMCodeGenerator:
             base_type = first.type
             for c in element_constants:
                 if c.type != base_type:
-                    # Eenvoudige cast of error
                     print("[Error] Inconsistente typen in array-initializer.")
                     return None
 
