@@ -2591,12 +2591,16 @@ class LLVMCodeGenerator:
 
         if new_instrs:  # er is echt code gegenereerd
             first = new_instrs[0]
-            # tijdelijk na de eerste instr. positioneren
             self.builder.position_after(first)
-            # escape eventuele " in de bronregel
+
             escaped = self._pending_comment.replace('"', r'\"')
-            self.builder.comment(escaped)
-            # bouw verder weer aan het eind van het blok
+
+            # NEW: guarantee single‑line comments
+            for line in escaped.split('\n'):
+                line = line.strip()
+                if line:  # skip blank lines
+                    self.builder.comment(line)
+
             self.builder.position_at_end(block)
 
         self._pending_comment = None
