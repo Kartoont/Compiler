@@ -65,6 +65,8 @@ class CSTtoASTTransformer(GrammarVisitor):
         self.symbol_tables = {}
         self.current_function = None
 
+        self.global_var_nodes = []
+
         # Include headers tracking
         self.includes = set()
         self.include_nodes = set()
@@ -125,6 +127,7 @@ class CSTtoASTTransformer(GrammarVisitor):
                      *self.enum_nodes,
                      *self.struct_nodes,
                      *self.union_nodes,
+                     * self.global_var_nodes,
                      *self.function_nodes
                      ):
             program.append_child(node)
@@ -160,10 +163,24 @@ class CSTtoASTTransformer(GrammarVisitor):
         for gd in ctx.globalDeclarations():
             first = gd.getChild(0)
 
+            # ── 0.  plain variable definitions / declarations ──────────────
+
+
+
             # functies
             if isinstance(first, GrammarParser.FunctionDefinitionContext):
                 # main() zit nooit in globalDeclarations
                 self.function_nodes.append(self.visitFunctionDefinition(first))
+
+            elif isinstance(first, GrammarParser.DefinitionContext):
+                def_node = self.visitDefinition(first)  # builds symbol table entry
+                self.global_var_nodes.append(def_node)  # keep for the AST
+                continue
+
+            elif isinstance(first, GrammarParser.DeclarationContext):
+                decl_node = self.visitDeclaration(first)
+                self.global_var_nodes.append(decl_node)
+                continue
 
             elif isinstance(first, GrammarParser.FunctionDeclarationContext):
                 self.function_nodes.append(self.visitFunctionDeclaration(first))

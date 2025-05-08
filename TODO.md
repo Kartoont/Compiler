@@ -20,4 +20,4 @@
 6. [X] **Multiline comments**
    - Fix ondersteuning toe voor multiline comments in de codegenerator en AST.
 
-8. [] **Global variables verbeteren**
+8. [X] **Global variables verbeteren**

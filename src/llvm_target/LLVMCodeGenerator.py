@@ -498,6 +498,25 @@ class LLVMCodeGenerator:
 
         base_llvm_type = self._get_llvm_type(base_type_str)
 
+        if self.builder is None:  # <‑‑‑ add this guard
+            if array_dims:
+                llvm_ty = base_llvm_type
+                for d in reversed(array_dims):
+                    llvm_ty = ir.ArrayType(llvm_ty, d or 1)
+            else:
+                llvm_ty = base_llvm_type
+
+            gvar = ir.GlobalVariable(self.module, llvm_ty, name=var_name)
+            gvar.linkage = "internal"
+            self.variables[var_name] = {
+                "ptr": gvar,
+                "type": llvm_ty,
+                "is_const": is_const,
+                "align": llvm_ty.get_abi_alignment(self.target_data)
+            }
+            self.define_variable(var_name, gvar)  # keep scopes consistent
+            return gvar
+
         if array_dims:
             # Create the array type
             array_type = base_llvm_type
@@ -577,19 +596,24 @@ class LLVMCodeGenerator:
         return alloca
 
     def visit_DefinitionNode(self, node):
-        """Visit a Definition node"""
-        # Visit the declaration part to allocate the variable
-        alloca = self.visit(node.declaration)
+        # 1) storage already created here
+        self.visit(node.declaration)
 
-        # Get the variable name and type information
         var_name = node.declaration.identifier.value
-        var_info = self.variables.get(var_name)
+        var_info = self.variables[var_name]  # ← exists after the line above
+        gvar_or_alloca = var_info['ptr']
 
-        if not var_info:
-            print(f"Error: Variable '{var_name}' is not declared.")
-            return None
+        # ---- FILE‑SCOPE INITIALISER ----
+        if self.builder is None:
+            init_val = self.visit(node.literal)
+            # set the initializer only once
+            if isinstance(gvar_or_alloca, ir.GlobalVariable) and \
+                    gvar_or_alloca.initializer is None and \
+                    isinstance(init_val, ir.Constant):
+                gvar_or_alloca.initializer = init_val
+            return gvar_or_alloca  # <‑‑‑ early return, **no new GlobalVariable**
 
-        # Evaluate the expression
+        # ---- FUNCTION‑SCOPE INITIALISER (unchanged) ----
         expr_value = self.visit(node.literal)
 
         var_target_type = var_info['ptr'].type.pointee
@@ -1982,8 +2006,8 @@ class LLVMCodeGenerator:
 
         self.builder = ir.IRBuilder(entry_bb)
         self.current_function = func
-        self.scopes = [{}]
-        self.variables = {}
+
+        self.enter_scope()
 
         # -------- 3  parameters op de stack --------
         for idx, param_decl in enumerate(node.parameters):
