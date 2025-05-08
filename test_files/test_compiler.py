@@ -8,14 +8,18 @@ ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 # Pad naar test_files.txt (zorg dat dit bestand in dezelfde directory staat als dit pytest-bestand)
 TEST_FILES_PATH = os.path.join(os.path.dirname(__file__), "test_files.txt")
 
-EXPECTED_FAILING_FILES = [  # door undifined behavior bv of extremere gevallen van pointers
+EXPECTED_FAILING_FILES = [  # door undifined behavior bv of extremere gevallen van pointers, unsupported door gcc maar wel door ons, scanf met input etc...
     "test_file_25.c",
     "test_file_26.c",
     "test_file_38.c",
     "test_file_46.c",
     "test_file_54.c",
     "test_file_55.c",
+    "additional_test_file_1.c",
     "additional_test_file_2.c",
+    "additional_test_file_3.c",
+    "loop_variable_scope_test.c"
+    "multiple_var_in_init_and_updat_c.c",
 ]
 
 

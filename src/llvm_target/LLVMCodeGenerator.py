@@ -2558,44 +2558,32 @@ class LLVMCodeGenerator:
         return None
 
     def _begin_stmt(self, ast_node):
-        """
-        Call vlak vóór je een statement bezoekt.
-        We strippen inline‑comments zodat ze niet dubbel
-        worden toegevoegd (ze zitten al in CommentNodeʼs).
-        """
         raw = getattr(ast_node, "source_text", None)
         if raw is None:
             self._pending_comment = None
             self._instr_idx_before = len(self.builder.block.instructions)
             return
 
-        # alles na // … of /* … */ wegknippen
-        # 1) éénregelige  //‑comment
         raw = re.sub(r"//.*?$", "", raw)
-        # 2) inline  /* … */
         raw = re.sub(r"/\*.*?\*/", "", raw)
 
-        # als er nog wat code‑tekst overblijft, bewaren;
-        # anders zetten we _pending_comment op None
         stripped = raw.strip()
         self._pending_comment = stripped if stripped else None
         self._instr_idx_before = len(self.builder.block.instructions)
 
     def _end_stmt(self):
-        """Call vlak ná het statement.  Plakt comment na 1e nieuwe instr."""
         if not self._pending_comment:
             return
 
         block = self.builder.block
         new_instrs = block.instructions[self._instr_idx_before:]
 
-        if new_instrs:  # er is echt code gegenereerd
+        if new_instrs:
             first = new_instrs[0]
             self.builder.position_after(first)
 
             escaped = self._pending_comment.replace('"', r'\"')
 
-            # NEW: guarantee single‑line comments
             for line in escaped.split('\n'):
                 line = line.strip()
                 if line:  # skip blank lines
