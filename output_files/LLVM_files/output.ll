@@ -1,76 +1,39 @@
-; ModuleID = "input.c"
-target triple = "x86_64-unknown-linux-gnu"
+; /*
+; best
+; */
+; ModuleID = "./test_files/parser_tests/test.c"
+target triple = "arm64-apple-darwin24.4.0"
 target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-f80:128-n8:16:32:64-S128"
 
-%"struct_ListNode" = type {i32, %"struct_ListNode"*, [4 x i8]}
 declare i32 @"printf"(i8* %".1", ...)
 
 declare i32 @"scanf"(i8* %".1", ...)
 
-@"struct_ListNode" = internal global %"struct_ListNode" {i32 0, %"struct_ListNode"* null, [4 x i8] [i8 0, i8 0, i8 0, i8 0]}
 define dso_local i32 @"main"()
 {
 entry:
-  %".2" = alloca %"struct_ListNode", align 4
-  %"actual_head.name" = getelementptr %"struct_ListNode", %"struct_ListNode"* %".2", i32 0, i32 2
-  %"actual_head.name.element" = getelementptr [4 x i8], [4 x i8]* %"actual_head.name", i32 0, i32 0
-  store i8 104, i8* %"actual_head.name.element"
-  %"actual_head.name.1" = getelementptr %"struct_ListNode", %"struct_ListNode"* %".2", i32 0, i32 2
-  %"actual_head.name.element.1" = getelementptr [4 x i8], [4 x i8]* %"actual_head.name.1", i32 0, i32 1
-  store i8 101, i8* %"actual_head.name.element.1"
-  %"actual_head.name.2" = getelementptr %"struct_ListNode", %"struct_ListNode"* %".2", i32 0, i32 2
-  %"actual_head.name.element.2" = getelementptr [4 x i8], [4 x i8]* %"actual_head.name.2", i32 0, i32 2
-  store i8 97, i8* %"actual_head.name.element.2"
-  %"actual_head.name.3" = getelementptr %"struct_ListNode", %"struct_ListNode"* %".2", i32 0, i32 2
-  %"actual_head.name.element.3" = getelementptr [4 x i8], [4 x i8]* %"actual_head.name.3", i32 0, i32 3
-  store i8 100, i8* %"actual_head.name.element.3"
-  %".7" = alloca %"struct_ListNode"*, align 8
-  store %"struct_ListNode"* %".2", %"struct_ListNode"** %".7"
-  %".9" = load %"struct_ListNode"*, %"struct_ListNode"** %".7"
-  %"head->val" = getelementptr %"struct_ListNode", %"struct_ListNode"* %".9", i32 0, i32 0
-  store i32 1, i32* %"head->val"
-  %".11" = alloca %"struct_ListNode", align 4
-  %"actual_second.name" = getelementptr %"struct_ListNode", %"struct_ListNode"* %".11", i32 0, i32 2
-  %"actual_second.name.element" = getelementptr [4 x i8], [4 x i8]* %"actual_second.name", i32 0, i32 0
-  store i8 115, i8* %"actual_second.name.element"
-  %"actual_second.name.1" = getelementptr %"struct_ListNode", %"struct_ListNode"* %".11", i32 0, i32 2
-  %"actual_second.name.element.1" = getelementptr [4 x i8], [4 x i8]* %"actual_second.name.1", i32 0, i32 1
-  store i8 101, i8* %"actual_second.name.element.1"
-  %"actual_second.name.2" = getelementptr %"struct_ListNode", %"struct_ListNode"* %".11", i32 0, i32 2
-  %"actual_second.name.element.2" = getelementptr [4 x i8], [4 x i8]* %"actual_second.name.2", i32 0, i32 2
-  store i8 99, i8* %"actual_second.name.element.2"
-  %"actual_second.name.3" = getelementptr %"struct_ListNode", %"struct_ListNode"* %".11", i32 0, i32 2
-  %"actual_second.name.element.3" = getelementptr [4 x i8], [4 x i8]* %"actual_second.name.3", i32 0, i32 3
-  store i8 111, i8* %"actual_second.name.element.3"
-  %".16" = alloca %"struct_ListNode"*, align 8
-  store %"struct_ListNode"* %".11", %"struct_ListNode"** %".16"
-  %"actual_second.val" = getelementptr %"struct_ListNode", %"struct_ListNode"* %".11", i32 0, i32 0
-  store i32 2, i32* %"actual_second.val"
-  %".19" = load %"struct_ListNode"*, %"struct_ListNode"** %".7"
-  %"head->next" = getelementptr %"struct_ListNode", %"struct_ListNode"* %".19", i32 0, i32 1
-  %".20" = load %"struct_ListNode"*, %"struct_ListNode"** %".16"
-  store %"struct_ListNode"* %".20", %"struct_ListNode"** %"head->next"
-  %".22" = bitcast [22 x i8]* @"printf_fmt_0" to i8*
-  %".23" = load %"struct_ListNode"*, %"struct_ListNode"** %".16"
-  %"second->name" = getelementptr %"struct_ListNode", %"struct_ListNode"* %".23", i32 0, i32 2
-  %".24" = bitcast [4 x i8]* %"second->name" to i8*
-  %".25" = call i32 (i8*, ...) @"printf"(i8* %".22", i8* %".24")
-  %".26" = bitcast [22 x i8]* @"printf_fmt_1" to i8*
-  %".27" = load %"struct_ListNode"*, %"struct_ListNode"** %".7"
-  %"head->val.1" = getelementptr %"struct_ListNode", %"struct_ListNode"* %".27", i32 0, i32 0
-  %".28" = load i32, i32* %"head->val.1"
-  %".29" = call i32 (i8*, ...) @"printf"(i8* %".26", i32 %".28")
-  %".30" = bitcast [23 x i8]* @"printf_fmt_2" to i8*
-  %".31" = load %"struct_ListNode"*, %"struct_ListNode"** %".16"
-  %"second->val" = getelementptr %"struct_ListNode", %"struct_ListNode"* %".31", i32 0, i32 0
-  %".32" = load i32, i32* %"second->val"
-  %".33" = call i32 (i8*, ...) @"printf"(i8* %".30", i32 %".32")
+  %".2" = alloca i32, align 4
+  store i32 3, i32* %".2", align 4
+  ; //zest
+  %".5" = alloca [2 x i32], align 4
+  ; /*kest*/
+  %".7" = getelementptr [2 x i32], [2 x i32]* %".5", i32 0, i32 0
+  store i32 1, i32* %".7"
+  %".9" = getelementptr [2 x i32], [2 x i32]* %".5", i32 0, i32 1
+  store i32 2, i32* %".9"
+  ; //mest
+  %".12" = bitcast [12 x i8]* @"printf_fmt_0" to i8*
+  %".13" = getelementptr [2 x i32], [2 x i32]* %".5", i32 0, i32 0
+  %".14" = load i32, i32* %".13"
+  %".15" = getelementptr [2 x i32], [2 x i32]* %".5", i32 0, i32 1
+  %".16" = load i32, i32* %".15"
+  %".17" = load i32, i32* %".2"
+  %".18" = call i32 (i8*, ...) @"printf"(i8* %".12", i32 %".14", i32 %".16", i32 %".17")
+  ; /*test*/
   ret i32 0
 }
 
-@"printf_fmt_0" = private constant [22 x i8] c"Second node name: %s\0a\00"
-@"printf_fmt_1" = private constant [22 x i8] c"First node value: %d\0a\00"
-@"printf_fmt_2" = private constant [23 x i8] c"Second node value: %d\0a\00"
+@"printf_fmt_0" = private constant [12 x i8] c"%d; %d; %d;\00"
 !llvm.module.flags = !{ !0, !1, !2, !3, !4 }
 !llvm.ident = !{ !5 }
 !0 = !{ i32 1, !"wchar_size", i32 4 }

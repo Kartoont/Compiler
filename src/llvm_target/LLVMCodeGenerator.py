@@ -139,7 +139,10 @@ class LLVMCodeGenerator:
         llvm_code = str(self.module)
 
         # after processing for comments
-        # llvm_code = self.process_comments(llvm_code)
+        llvm_code = self.process_comments(llvm_code)
+
+        if self.comments:
+            llvm_code = "\n".join(self.comments) + "\n" + llvm_code
 
         self._apply_optimizations()
 
@@ -506,11 +509,16 @@ class LLVMCodeGenerator:
             self.enter_scope()
             pushed_scope = True
 
-        for child_ast_node in node.child_nodes:  # child_ast_node is een AST node
+        for child_ast_node in node.child_nodes:
             if not self.builder or self.builder.block.is_terminated:
                 break
 
+            for ch in getattr(child_ast_node, "child_nodes", []):
+                if isinstance(ch, CommentNode):
+                    self.visit(ch)
+
             self.visit(child_ast_node)
+
 
         if pushed_scope:
             self.exit_scope()
@@ -1300,13 +1308,20 @@ class LLVMCodeGenerator:
         return ir.PointerType(ir.IntType(8))
 
     def visit_CommentNode(self, node: CommentNode):
-        """Behandel een commentaar-node en plaats de commentaar als inline assembly."""
-        # Splits de commentaar op in regels
+        """Plaats commentaar in IR – in een functie via builder,
+           anders eerst in self.comments."""
         lines = node.text.split('\n')
         for line in lines:
             line = line.strip()
-            if line:
+            if not line:
+                continue
+
+            if self.builder is not None:
+                # binnen een functie → gewone inline‑asm comment
                 self.builder.comment(line)
+            else:
+                # buiten functies → later bovenaan module zetten
+                self.comments.append(f"; {line}")
 
     def get_array_element_ptr(self, array_ptr, index):
         """Helper method to get the pointer to an array element"""

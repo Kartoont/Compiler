@@ -119,6 +119,7 @@ class CSTtoASTTransformer(GrammarVisitor):
         program = ProgramNode(value="Program")
 
         for node in (*self.include_nodes,
+                     *self.comment_nodes,
                      *self.typedef_nodes,
                      *self.define_nodes,
                      *self.enum_nodes,
@@ -150,6 +151,9 @@ class CSTtoASTTransformer(GrammarVisitor):
         for ig in ctx.includeGuardStart():     self.visitIncludeGuardStart(ig)
         for ig in ctx.includeGuardEnd():       self.visitIncludeGuardEnd(ig)
         for inc in ctx.includes():        self.visitIncludes(inc)
+        for sc in ctx.standaloneComment():
+            cn = self.visit(sc)  # maakt een CommentNode
+            self.comment_nodes.append(cn)
         # for d in ctx.define():            self.define_nodes.add(self.visitDefine(d))
 
         # ---------- 2. alle globalDeclarations (voor én na main) ----------
@@ -212,9 +216,7 @@ class CSTtoASTTransformer(GrammarVisitor):
 
             elif isinstance(first, GrammarParser.StandaloneCommentContext):
                 comment_node = self.visit(first)  # Zal visitStandaloneComment aanroepen
-                # Voeg toe aan een lijst die program gebruikt, bv.:
                 self.comment_nodes.append(comment_node)  # Tijdelijk misbruik van function_nodes
-                # Idealiter een aparte lijst of ProgramNode direct vullen.
 
 
         for name, info in self.functions.items():
