@@ -20,7 +20,7 @@
 6. [] **Multiline comments**
    - Fix ondersteuning toe voor multiline comments in de codegenerator en AST.
 
-7. [] **Printen van char arrays**
+7. [x] **Printen van char arrays**
    - Zorg ervoor dat `print` correct werkt voor char arrays, zodat ze als strings worden weergegeven.
 
 8. [] **Global variables verbeteren**

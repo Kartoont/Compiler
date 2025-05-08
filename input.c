@@ -1,6 +1,9 @@
-enum Color { RED, GREEN, BLUE };
+#include <stdio.h>
 
 int main() {
-    enum Color c = GREEN;
-    return c;
+
+    char a = 'a';
+    char x[2] = {'a', 'b'};
+    printf("%s", x);
+    return 0;
 }

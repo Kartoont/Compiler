@@ -407,6 +407,8 @@ class ArrayNode(TreeNode):
         super().__init__()
         self.value = "ArrayInit "  # or "Initializer"
 
+    def size(self):
+        return len(self.child_nodes)
 
 class ArrayAccessNode(TreeNode):
     """

@@ -78,7 +78,6 @@ class CSTtoASTTransformer(GrammarVisitor):
         self.include_paths = ['.']
         self.current_file_path_stack = []
 
-
         self.enum_values = {}
         self.enum_nodes = []
 
@@ -96,6 +95,8 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         self.typedefs = {}
         self.typedef_nodes = []
+
+        self.pointer_to_array = {}
 
         # Let op: ranks voor char/int/float. Pointers must be handled separately.
         self.type_ranks = {
@@ -1270,8 +1271,10 @@ class CSTtoASTTransformer(GrammarVisitor):
             # e.g. matrix[0][0], so we have 2 indices
             final_type = get_array_element_type(full_type, len(array_indices))
             if final_type is None:
-                print(f"[ Error ] line {line}, position {pos}: invalid indexing for type '{full_type}'.")
-                raise Exception("Indexing mismatch")
+                # Check if the type is a pointer to an array
+                if not self.pointer_to_array[identifier_node.value]:
+                    print(f"[ Error ] line {line}, position {pos}: invalid indexing for type '{full_type}'.")
+                    raise Exception("Indexing mismatch")
 
             # unify final_type with right_expr
             right_type = self.infer_type(right_expr)
@@ -1284,6 +1287,11 @@ class CSTtoASTTransformer(GrammarVisitor):
             else:
                 # pointer or mismatch?
                 # do an error or fallback
+                array_name = self.pointer_to_array[identifier_node.value]
+                if array_name:
+                    pass
+
+
                 pass
 
             # Build array access node
@@ -1494,7 +1502,9 @@ class CSTtoASTTransformer(GrammarVisitor):
                         [LiteralNode(0)]  # Index 0 for the first element
                     )
                     expr_node = AddressOfNode(array_access)
-                    print("[ Warning ] line {line}, pos {pos}: implicit conversion from array to pointer.")
+                    print(f"[ Warning ] line {line}, pos {pos}: implicit conversion from array to pointer.")
+                    self.pointer_to_array[dec_node.identifier.value] = var_name
+
 
         declared_type = dec_node.type.value
         if declared_type.startswith("const "):
@@ -1534,6 +1544,7 @@ class CSTtoASTTransformer(GrammarVisitor):
                     print(
                         f"[ Error ] line {line}, pos {pos}: string initializer size mismatch: expected {dims[0]} but got {expected_size}")
                     raise Exception("Array initializer size mismatch")
+
             # Converteer de string literal naar een ArrayNode: elk karakter plus de null-terminator
             array_node = ArrayNode()
             for ch in expr_node.value:
@@ -1543,6 +1554,13 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         elif dims:
             # Indien er dimensies aanwezig zijn, en de initializer al een ArrayNode is, doe de reguliere checks
+            if isinstance(expr_node, ArrayNode) and 'char' in base_t:
+                expr_node.append_child(LiteralNode('\0'))
+                dims[0] += 1  # Voeg de null-terminator toe aan de dimensies
+                new_type_node = TypeNode(f"char{dims}")
+                dec_node.type = new_type_node
+                expr_node.value = f"ArrayInit char{dims}"
+
             if isinstance(expr_node, ArrayNode):
                 check_array_initializer(expr_node, base_t, dims, self, line, pos)
             else:
@@ -1805,6 +1823,15 @@ class CSTtoASTTransformer(GrammarVisitor):
         # Look for var_name in current scope, else go up
         current_st = self.symbol_tables.get(self.current_function)
         while current_st is not None:
+            # if var_name in self.pointer_to_array:
+            #     # If the variable is a pointer to an array, return the type of the array
+            #     # (e.g., int* p = nums; p[0] = 5)
+            #     array_var_name = self.pointer_to_array[var_name]
+            #     if array_var_name in current_st.symbols:
+            #         t = current_st.symbols[array_var_name]
+            #         if t.startswith("const "):
+            #             t = t.replace("const ", "")
+            #         return t
             if var_name in current_st.symbols:
                 t = current_st.symbols[var_name]
                 # if t.startswith("const "):
@@ -1907,6 +1934,13 @@ class CSTtoASTTransformer(GrammarVisitor):
                 base, pl = self.split_base_and_pointerlevel(child_t)
                 amt = getattr(node, 'amount_of_dereferences', 1)
                 return base + "*" * max(pl - amt, 0)
+
+        # if isinstance(node, ArrayAccessNode):
+        #     child_t = self.infer_type(node.child_nodes[0])
+        #     if child_t:
+        #         base, pl = self.split_base_and_pointerlevel(child_t)
+        #         return base + "*" * pl
+
 
         return None
 

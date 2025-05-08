@@ -1161,6 +1161,7 @@ class LLVMCodeGenerator:
                     # Eenvoudige cast of error
                     print("[Error] Inconsistente typen in array-initializer.")
                     return None
+
             arr_type = ir.ArrayType(base_type, len(element_constants))
             return ir.Constant(arr_type, element_constants)
 
@@ -1446,12 +1447,26 @@ class LLVMCodeGenerator:
             elif spec == 'c':
                 if isinstance(arg_val.type, ir.IntType) and arg_val.type.width < 32:
                     arg_val = self.builder.zext(arg_val, ir.IntType(32))
+                elif isinstance(arg_val.type, ir.PointerType):
+                    if isinstance(arg_val.type.pointee, ir.IntType) and arg_val.type.pointee.width == 8:
+                        arg_val = self.builder.load(arg_val)
 
             # %s -> pointer to i8
             elif spec == 's':
                 if isinstance(arg_val.type, ir.PointerType):
                     pointee = arg_val.type.pointee
                     if not (isinstance(pointee, ir.IntType) and pointee.width == 8):
+                        arg_val = self.builder.bitcast(arg_val, ir.IntType(8).as_pointer())
+
+                elif isinstance(arg_val, ir.instructions.LoadInstr) and isinstance(arg_val.type, ir.ArrayType):
+                    # This is a loaded array value, we need to get a pointer to its first element
+                    # First get the pointer that was loaded from
+                    array_ptr = arg_val.operands[0]
+                    # Create GEP to get pointer to first element (using [0,0] indices)
+                    zero = ir.Constant(ir.IntType(32), 0)
+                    arg_val = self.builder.gep(array_ptr, [zero, zero])
+                    # Ensure it's an i8* for string format specifier
+                    if arg_val.type.pointee != ir.IntType(8):
                         arg_val = self.builder.bitcast(arg_val, ir.IntType(8).as_pointer())
 
             elif spec in ('f', 'F', 'e', 'E', 'g', 'G', 'a', 'A'):
