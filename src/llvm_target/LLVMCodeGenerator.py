@@ -525,6 +525,7 @@ class LLVMCodeGenerator:
 
         # Parse array type if it's an array
         base_type_str, array_dims = parse_array_type(var_type_str)
+
         # Check for typedefs
         if base_type_str.__contains__("*"):
             base_type_str_temp = base_type_str.replace("*", "").strip()
@@ -535,7 +536,6 @@ class LLVMCodeGenerator:
             base_type_str = self.typedefs[base_type_str]
 
         base_llvm_type = self._get_llvm_type(base_type_str)
-
 
         if array_dims:
             # Create the array type
@@ -551,34 +551,36 @@ class LLVMCodeGenerator:
             else:
                 align = 4  # Default alignment
 
-            # Allocate space with alignment
             alloca = self.builder.alloca(array_type)
             alloca.align = align
 
             # Initialize the array if there is an initializer
             if hasattr(node.parent_node, "literal") and type(node.parent_node.literal).__name__ == "ArrayNode":
-                # Create a constant array with the initializer values
                 initializer = node.parent_node.literal
                 init_values = [self.visit(item) for item in initializer.child_nodes]
-                constant_array = ir.Constant(array_type, init_values)
 
-                # Create a temporary alloca for the constant array
-                temp_array = self.builder.alloca(array_type)
-                self.builder.store(constant_array, temp_array)
+                if all(isinstance(v, ir.Constant) for v in init_values):
+                    constant_array = ir.Constant(array_type, init_values)
 
-                # Bitcast both pointers to i8*
-                dest_ptr = self.builder.bitcast(alloca, ir.IntType(8).as_pointer())
-                src_ptr = self.builder.bitcast(temp_array, ir.IntType(8).as_pointer())
+                    temp_array = self.builder.alloca(array_type)
+                    self.builder.store(constant_array, temp_array)
 
-                # Calculate the size of the array
-                array_size = array_type.get_abi_size(self.target_data)
-                array_size_const = ir.Constant(ir.IntType(64), array_size)
+                    dest_ptr = self.builder.bitcast(alloca, ir.IntType(8).as_pointer())
+                    src_ptr = self.builder.bitcast(temp_array, ir.IntType(8).as_pointer())
 
-                # Call llvm.memcpy with explicit type parameters
-                i8_ptr_type = ir.IntType(8).as_pointer()
-                memcpy = self.module.declare_intrinsic('llvm.memcpy',
-                                                       [i8_ptr_type, i8_ptr_type, ir.IntType(64)])
-                self.builder.call(memcpy, [dest_ptr, src_ptr, array_size_const, ir.Constant(ir.IntType(1), 1)])
+                    array_size = array_type.get_abi_size(self.target_data)
+                    array_size_const = ir.Constant(ir.IntType(64), array_size)
+
+                    i8_ptr_type = ir.IntType(8).as_pointer()
+                    memcpy = self.module.declare_intrinsic('llvm.memcpy',
+                                                           [i8_ptr_type, i8_ptr_type, ir.IntType(64)])
+                    self.builder.call(memcpy, [dest_ptr, src_ptr, array_size_const, ir.Constant(ir.IntType(1), 1)])
+                else:
+                    # Fallback to runtime stores
+                    zero = ir.Constant(ir.IntType(32), 0)
+                    for idx, val in enumerate(init_values):
+                        gep = self.builder.gep(alloca, [zero, ir.Constant(ir.IntType(32), idx)])
+                        self.builder.store(val, gep)
 
             # Store the variable information including mapping to temp name
             self.variables[var_name] = {
@@ -593,7 +595,6 @@ class LLVMCodeGenerator:
             # It's a scalar variable
             var_type = base_llvm_type
 
-            # Get appropriate alignment based on type
             if isinstance(var_type, ir.IntType):
                 align = var_type.width // 8
             elif isinstance(var_type, ir.PointerType):
@@ -688,7 +689,7 @@ class LLVMCodeGenerator:
             return var_info.type.pointee
 
         # Als het een array is, retourneer de pointer naar het eerste element.
-        if isinstance(var_info, ir.ArrayType):
+        if isinstance(var_info, ir.ArrayType) or isinstance(var_info.type.pointee, ir.ArrayType):
             var_info_type_element = self.variables.get(var_name)['type'].element
             return self.builder.bitcast(var_info, ir.PointerType(var_info_type_element))
         else:
@@ -1068,11 +1069,30 @@ class LLVMCodeGenerator:
         """Visit a Cast node"""
         new_type_str = node.type.value
         new_type = self._get_llvm_type(new_type_str)
-
-        # Get the expression value
         expr_value = self.visit(node.child)
 
-        # If tupes are the same, return the value
+        # === Handle constant cast ===
+        if isinstance(expr_value, ir.Constant):
+            # Constant integer cast
+            if isinstance(expr_value.type, ir.IntType) and isinstance(new_type, ir.IntType):
+                # Widening
+                if expr_value.type.width < new_type.width:
+                    return ir.Constant(new_type, expr_value.constant)
+                # Narrowing
+                elif expr_value.type.width > new_type.width:
+                    return ir.Constant(new_type, expr_value.constant)
+                else:
+                    return expr_value
+
+            # Constant pointer cast (bitcast)
+            if isinstance(expr_value.type, ir.PointerType) and isinstance(new_type, ir.PointerType):
+                return ir.Constant(new_type, expr_value.constant)
+
+            # Ignore no-op casts
+            if expr_value.type == new_type:
+                return expr_value
+
+        # === Non-constant cast fallback ===
         if expr_value.type == new_type:
             return expr_value
 
