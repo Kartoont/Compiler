@@ -517,7 +517,9 @@ class LLVMCodeGenerator:
                 if isinstance(ch, CommentNode):
                     self.visit(ch)
 
+            self._begin_stmt(child_ast_node)
             self.visit(child_ast_node)
+            self._end_stmt()
 
 
         if pushed_scope:
@@ -2554,3 +2556,47 @@ class LLVMCodeGenerator:
         """Typedef declaration"""
         self.typedefs[node.identifier_node.value] = node.type_node.value
         return None
+
+    def _begin_stmt(self, ast_node):
+        """
+        Call vlak vóór je een statement bezoekt.
+        We strippen inline‑comments zodat ze niet dubbel
+        worden toegevoegd (ze zitten al in CommentNodeʼs).
+        """
+        raw = getattr(ast_node, "source_text", None)
+        if raw is None:
+            self._pending_comment = None
+            self._instr_idx_before = len(self.builder.block.instructions)
+            return
+
+        # alles na // … of /* … */ wegknippen
+        # 1) éénregelige  //‑comment
+        raw = re.sub(r"//.*?$", "", raw)
+        # 2) inline  /* … */
+        raw = re.sub(r"/\*.*?\*/", "", raw)
+
+        # als er nog wat code‑tekst overblijft, bewaren;
+        # anders zetten we _pending_comment op None
+        stripped = raw.strip()
+        self._pending_comment = stripped if stripped else None
+        self._instr_idx_before = len(self.builder.block.instructions)
+
+    def _end_stmt(self):
+        """Call vlak ná het statement.  Plakt comment na 1e nieuwe instr."""
+        if not self._pending_comment:
+            return
+
+        block = self.builder.block
+        new_instrs = block.instructions[self._instr_idx_before:]
+
+        if new_instrs:  # er is echt code gegenereerd
+            first = new_instrs[0]
+            # tijdelijk na de eerste instr. positioneren
+            self.builder.position_after(first)
+            # escape eventuele " in de bronregel
+            escaped = self._pending_comment.replace('"', r'\"')
+            self.builder.comment(escaped)
+            # bouw verder weer aan het eind van het blok
+            self.builder.position_at_end(block)
+
+        self._pending_comment = None
