@@ -684,6 +684,7 @@ class LLVMCodeGenerator:
     def visit_LiteralNode(self, node):
         """Visit a literal node"""
         # Detect the type and create appropriate LLVM constant
+
         if isinstance(node.value, int):
             if type(node.parent_node).__name__ == CastNode and node.parent_node.type == 'char':
                 return ir.Constant(ir.IntType(8), ord(str(node.value)))
@@ -694,25 +695,27 @@ class LLVMCodeGenerator:
         elif isinstance(node.value, bool):
             return ir.Constant(ir.IntType(1), int(node.value))
         elif isinstance(node.value, str):
-            if len(node.value) == 1:  # Char
+            if len(node.value) == 1:  #  character literal
                 return ir.Constant(ir.IntType(8), ord(node.value))
-            else:  # String
-                # Create a global string constant
-                byte_len = len(node.value.encode("utf8")) + 1
-                str_const = ir.GlobalVariable(self.module,ir.ArrayType(ir.IntType(8), byte_len) , name=f"str_{self.function_counter}")
-                self.function_counter += 1
-                str_const.global_constant = True
-                str_const.linkage = 'private'
-                str_const.initializer = ir.Constant(
-                    ir.ArrayType(ir.IntType(8), len(node.value) + 1),
-                    bytearray(node.value.encode('utf8') + b'\0')
-                )
-                i8_ptr = self.builder.bitcast(
-                    str_const,
-                    ir.IntType(8).as_pointer()
-                )
 
-                return i8_ptr
+            # -------- string literal --------
+            byte_buf = bytearray(node.value.encode('utf8') + b'\0')
+            arr_ty = ir.ArrayType(ir.IntType(8), len(byte_buf))
+
+            str_const = ir.GlobalVariable(self.module, arr_ty,
+                                          name=f"str_{self.function_counter}")
+            self.function_counter += 1
+            str_const.global_constant = True
+            str_const.linkage = 'private'
+            str_const.initializer = ir.Constant(arr_ty, byte_buf)
+
+            char_ptr_ty = ir.IntType(8).as_pointer()
+
+            # ---- use builder only when we have one ----
+            if self.builder is None:  # file‑scope
+                return str_const.bitcast(char_ptr_ty)  # constant expr
+            else:  # inside a function
+                return self.builder.bitcast(str_const, char_ptr_ty)
 
         # Default to integer 0
         return ir.Constant(ir.IntType(32), 0)
@@ -1301,15 +1304,12 @@ class LLVMCodeGenerator:
                 # buiten functies → later bovenaan module zetten
                 self.comments.append(f"; {line}")
 
-    def get_array_element_ptr(self, array_ptr, index):
-        """Helper method to get the pointer to an array element"""
-        # Create a GEP instruction to get the pointer to the element
-        zero = ir.Constant(ir.IntType(32), 0)
-        indices = [zero]
-        for i in range(len(index)):
-            indices.append(index[i])
-
-        return self.builder.gep(array_ptr, indices)
+    def get_array_element_ptr(self, array_ptr, indices):
+        if isinstance(array_ptr.type.pointee, ir.ArrayType):
+            idx_list = [ir.Constant(ir.IntType(32), 0)] + indices
+        else:
+            idx_list = indices
+        return self.builder.gep(array_ptr, idx_list)
 
     def _get_llvm_type(self, c_type):
         c_type = c_type.strip()
