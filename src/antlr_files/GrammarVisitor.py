@@ -29,6 +29,11 @@ class GrammarVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by GrammarParser#standaloneComment.
+    def visitStandaloneComment(self, ctx:GrammarParser.StandaloneCommentContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by GrammarParser#define.
     def visitDefine(self, ctx:GrammarParser.DefineContext):
         return self.visitChildren(ctx)
@@ -101,16 +106,6 @@ class GrammarVisitor(ParseTreeVisitor):
 
     # Visit a parse tree produced by GrammarParser#ret.
     def visitRet(self, ctx:GrammarParser.RetContext):
-        return self.visitChildren(ctx)
-
-
-    # Visit a parse tree produced by GrammarParser#standaloneComment.
-    def visitStandaloneComment(self, ctx:GrammarParser.StandaloneCommentContext):
-        return self.visitChildren(ctx)
-
-
-    # Visit a parse tree produced by GrammarParser#inlineComment.
-    def visitInlineComment(self, ctx:GrammarParser.InlineCommentContext):
         return self.visitChildren(ctx)
 
 

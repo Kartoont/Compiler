@@ -1,13 +1,13 @@
 grammar Grammar;
 
 start
-    : inlineComment* includeGuardStart* includes* inlineComment*
+    : standaloneComment* includeGuardStart* includes* standaloneComment*
       globalDeclarations*
-      inlineComment *
+      standaloneComment *
       mainFunction?
-      inlineComment *
+      standaloneComment *
       globalDeclarations*
-      inlineComment?
+      standaloneComment?
       includeGuardEnd*
       EOF
     ;
@@ -19,12 +19,15 @@ includes
 
 
 includeGuardStart
-    : IFNDEF guardName=ID inlineComment* DEFINE ID inlineComment*
+    : IFNDEF guardName=ID standaloneComment* DEFINE ID standaloneComment*
     ;
 
 includeGuardEnd
-    : ENDIF inlineComment*
+    : ENDIF standaloneComment*
     ;
+    
+standaloneComment : SINGLE_LINE_COMMENT | BLOCK_COMMENT;
+
 
 define
     : DEFINE ID (const | expr | literal | type)
@@ -41,23 +44,23 @@ mainFunction
     ;
 
 statement
-    : definition ';' inlineComment?
-    | expr ';' inlineComment?
-    | declaration ';' inlineComment?
-    | typedefDeclaration ';' inlineComment?
-    | assignment ';' inlineComment?
-    | functionCall ';' inlineComment?
-    | customFunctionCall ';' inlineComment?
-    | conditionalStatement inlineComment?
+    : definition ';' standaloneComment?
+    | expr ';' standaloneComment?
+    | declaration ';' standaloneComment?
+    | typedefDeclaration ';' standaloneComment?
+    | assignment ';' standaloneComment?
+    | functionCall ';' standaloneComment?
+    | customFunctionCall ';' standaloneComment?
+    | conditionalStatement standaloneComment?
     | standaloneComment
     | block
     | loop
-    | ret  inlineComment?
-    | enumDeclaration inlineComment?
-    | unionDeclaration inlineComment?
-    | switch inlineComment?
-    | break ';' inlineComment?
-    | continue ';' inlineComment?
+    | ret  standaloneComment?
+    | enumDeclaration standaloneComment?
+    | unionDeclaration standaloneComment?
+    | switch standaloneComment?
+    | break ';' standaloneComment?
+    | continue ';' standaloneComment?
     ;
 
 returnType
@@ -101,15 +104,11 @@ elseStatement
     : ELSE elseBranch=block           # ElseStmt
     ;
 
-block
-    : '{' statement* '}'
-    ;
+block: '{' standaloneComment* (statement standaloneComment*)* '}';
 
-ret : RETURN expr ';' inlineComment?;
 
-standaloneComment : SINGLE_LINE_COMMENT | BLOCK_COMMENT;
+ret : RETURN expr ';' standaloneComment?;
 
-inlineComment : SINGLE_LINE_COMMENT;
 
 functionCall
     : 'printf' '(' argumentList ')'               # PrintfCall
@@ -229,18 +228,18 @@ continue : CONTINUE;
 
 // Global Declarations
 globalDeclarations
-    : definition ';' inlineComment*
-    | expr ';' inlineComment*
-    | declaration ';' inlineComment*
-    | assignment ';' inlineComment*
-    | functionCall ';' inlineComment*
-    | enumDeclaration inlineComment*
-    | unionDeclaration inlineComment*
-    | functionDeclaration inlineComment*
-    | functionDefinition inlineComment*
-    | structDeclaration inlineComment*
-    | typedefDeclaration inlineComment*
-    | define inlineComment*
+    : definition ';' standaloneComment*
+    | expr ';' standaloneComment*
+    | declaration ';' standaloneComment*
+    | assignment ';' standaloneComment*
+    | functionCall ';' standaloneComment*
+    | enumDeclaration standaloneComment*
+    | unionDeclaration standaloneComment*
+    | functionDeclaration standaloneComment*
+    | functionDefinition standaloneComment*
+    | structDeclaration standaloneComment*
+    | typedefDeclaration standaloneComment*
+    | define standaloneComment*
     ;
 
 // Struct Declaration
@@ -249,7 +248,7 @@ structDeclaration
     ;
 
 structMemberList
-    : (structMember (inlineComment)? ) +
+    : (structMember (standaloneComment)? ) +
     ;
 
 structMember
@@ -268,7 +267,7 @@ unionDeclaration
     ;
 
 unionMemberList
-    : (unionMember (inlineComment)? )+
+    : (unionMember (standaloneComment)? )+
     ;
 
 unionMember

@@ -2176,30 +2176,43 @@ class LLVMCodeGenerator:
         self.builder.store(right, left)
         return None
 
+
     def visit_StructAndUnionFieldAccessNode(self, node):
-        """Field access for both Structs and Unions (with optional array access)"""
+        """Unified handler for field access in Structs and Unions (with optional array indexing)"""
         array_access = False
         array_indices_values = []
 
-        # Extract field name and possibly array indices
-        if isinstance(node.field_id_node, ArrayAccessNode):
-            field_id_node = node.field_id_node
+        # Extract struct/union and field identifiers
+        struct_or_union_id_node = node.struct_id_node
+        field_id_node = node.field_id_node
+        struct_or_union_name = struct_or_union_id_node.value
+        field_name = None
+
+        if isinstance(field_id_node, ArrayAccessNode):
             field_name = field_id_node.identifier.value
-            array_indices = field_id_node.indices
             array_access = True
 
-            # Evaluate each array index expression
-            for index_expr in array_indices:
+            for index_expr in field_id_node.indices:
                 index_val = self.visit(index_expr)
-                array_indices_values.append(index_val)
+                # Handle loaded values (from variables) and constants
+                if isinstance(index_val, ir.LoadInstr):
+                    array_indices_values.append(index_val)
+                elif isinstance(index_val, ir.Constant) and isinstance(index_val.type, ir.IntType):
+                    array_indices_values.append(index_val)
+                elif hasattr(index_expr, 'value') and isinstance(index_expr.value, int):
+                    array_indices_values.append(ir.Constant(ir.IntType(32), index_expr.value))
+                else:
+                    try:
+                        int_val = int(index_val)
+                        array_indices_values.append(ir.Constant(ir.IntType(32), int_val))
+                    except (ValueError, TypeError):
+                        print(f"Error: Array index must be an integer, got {index_val}")
+                        return None
         else:
-            field_id_node = node.field_id_node
             field_name = field_id_node.value
 
-        struct_or_union_id_node = node.struct_id_node
-        struct_or_union_name = struct_or_union_id_node.value
+        # Get struct/union info
         info = self.variables.get(struct_or_union_name)
-
         if not info or 'ptr' not in info or 'type' not in info:
             print(f"Error: '{struct_or_union_name}' is not declared properly.")
             return None
@@ -2209,25 +2222,28 @@ class LLVMCodeGenerator:
         field_index = getattr(node, 'index', -1)
 
         try:
-            # Union: always access first field (0, 0) then bitcast to the proper member type
+            # UNION: GEP [0,0] and bitcast to correct member pointer type
             if 'union' in var_type.name:
-                member_type_str = self._get_union_member_type(struct_or_union_name, field_name)
-
+                member_type = self._get_union_member_type(struct_or_union_name, field_name)
                 raw_ptr = self.builder.gep(var_ptr, [
                     ir.Constant(ir.IntType(32), 0),
                     ir.Constant(ir.IntType(32), 0)
                 ])
-                final_ptr = self.builder.bitcast(raw_ptr, member_type_str.as_pointer())
+                final_ptr = self.builder.bitcast(raw_ptr, member_type.as_pointer())
 
-            # Struct: direct GEP to the correct field index
+            # STRUCT: GEP to specific field index
             else:
+                if field_index == -1:
+                    print(f"Error: Field '{field_name}' not found in struct '{struct_or_union_name}'.")
+                    return None
+
                 indices = [
                     ir.Constant(ir.IntType(32), 0),
                     ir.Constant(ir.IntType(32), field_index)
                 ]
                 final_ptr = self.builder.gep(var_ptr, indices, name=f"{struct_or_union_name}.{field_name}")
 
-            # Optional array access
+            # Handle optional array access on the field
             if array_access:
                 additional_indices = [ir.Constant(ir.IntType(32), 0)] + array_indices_values
                 element_ptr = self.builder.gep(final_ptr, additional_indices,
@@ -2272,69 +2288,88 @@ class LLVMCodeGenerator:
         return None
 
     def visit_StructAndUnionPointerAccessNode(self, node):
-        """Pointer field access for Structs and Unions"""
+        """Unified pointer field access for Structs and Unions (supports arrays)"""
         array_access = False
-        array_indices = []
-
-        if isinstance(node.field_id_node, ArrayAccessNode):
-            field_id_node = node.field_id_node
-            field_name = field_id_node.identifier.value
-            array_indices = field_id_node.indices
-            array_access = True
-
-            array_indices_values = []
-            for index_expr in array_indices:
-                array_indices_values.append(self.visit(index_expr))
-        else:
-            field_name = node.field_id_node.value
+        array_indices_values = []
 
         struct_or_union_ptr_var = node.struct_id_node.value
-        struct_or_union_ptr_info = self.variables.get(struct_or_union_ptr_var)
+        field_id_node = node.field_id_node
 
-        if not struct_or_union_ptr_info:
-            print(f"Error: Variable '{struct_or_union_ptr_var}' is not declared.")
+        # Determine field name and array access
+        if isinstance(field_id_node, ArrayAccessNode):
+            field_name = field_id_node.identifier.value
+            array_access = True
+            for index_expr in field_id_node.indices:
+                index_val = self.visit(index_expr)
+                if isinstance(index_val, ir.LoadInstr):
+                    array_indices_values.append(index_val)
+                elif isinstance(index_val, ir.Constant) and isinstance(index_val.type, ir.IntType):
+                    array_indices_values.append(index_val)
+                elif hasattr(index_expr, 'value') and isinstance(index_expr.value, int):
+                    array_indices_values.append(ir.Constant(ir.IntType(32), index_expr.value))
+                else:
+                    try:
+                        int_val = int(index_val)
+                        array_indices_values.append(ir.Constant(ir.IntType(32), int_val))
+                    except (ValueError, TypeError):
+                        print(f"Error: Array index must be an integer, got {index_val}")
+                        return None
+        else:
+            field_name = field_id_node.value
+
+        # Get variable info
+        ptr_info = self.variables.get(struct_or_union_ptr_var)
+        if not ptr_info or 'ptr' not in ptr_info or 'type' not in ptr_info:
+            print(f"Error: Variable '{struct_or_union_ptr_var}' is not declared properly.")
             return None
 
-        struct_or_union_ptr_ptr = struct_or_union_ptr_info['ptr']
+        # Load the actual struct or union pointer
+        ptr_ptr = ptr_info['ptr']
+        actual_ptr = self.dereference_to_struct(ptr_ptr)
 
-        # Load to get the actual struct or union pointer (Pointer type)
-        struct_or_union_ptr = self.dereference_to_struct(struct_or_union_ptr_ptr)
-
-        if not isinstance(struct_or_union_ptr_info['type'], ir.PointerType):
+        if not isinstance(ptr_info['type'], ir.PointerType):
             print(f"Error: Variable '{struct_or_union_ptr_var}' is not a pointer.")
             return None
 
-        pointee_type = struct_or_union_ptr_info['type'].pointee
-        if not isinstance(pointee_type, ir.LiteralStructType):
+        pointee_type = ptr_info['type'].pointee
+        if not isinstance(pointee_type, (ir.LiteralStructType, ir.IdentifiedStructType)):
             print(f"Error: Variable '{struct_or_union_ptr_var}' does not point to a struct or union.")
             return None
 
-        # Handle field access for both struct and union
         field_index = getattr(node, 'index', -1)
         if field_index == -1:
-            print(f"Error: Field '{field_name}' not found in {struct_or_union_ptr_var}.")
+            print(f"Error: Field '{field_name}' not found in '{struct_or_union_ptr_var}'.")
             return None
 
-        field_ptr = self.builder.gep(struct_or_union_ptr, [
-            ir.Constant(ir.IntType(32), 0),
-            ir.Constant(ir.IntType(32), field_index)
-        ], name=f"{struct_or_union_ptr_var}->{field_name}")
+        try:
+            # UNION: always access [0, 0] and bitcast
+            if 'union' in pointee_type.name:
+                member_type = self._get_union_member_type(struct_or_union_ptr_var, field_name)
+                raw_ptr = self.builder.gep(actual_ptr, [
+                    ir.Constant(ir.IntType(32), 0),
+                    ir.Constant(ir.IntType(32), 0)
+                ])
+                final_ptr = self.builder.bitcast(raw_ptr, member_type.as_pointer())
 
-        if array_access:
-            field_type = pointee_type.elements[field_index]
+            # STRUCT: GEP directly to field index
+            else:
+                final_ptr = self.builder.gep(actual_ptr, [
+                    ir.Constant(ir.IntType(32), 0),
+                    ir.Constant(ir.IntType(32), field_index)
+                ], name=f"{struct_or_union_ptr_var}->{field_name}")
 
-            if isinstance(field_type, ir.ArrayType):
-                additional_indices = [ir.Constant(ir.IntType(32), 0)]
-                for index_node in array_indices:
-                    index_val = self.visit(index_node)
-                    additional_indices.append(index_val)
-
-                element_ptr = self.builder.gep(field_ptr, additional_indices,
+            # Optional array indexing
+            if array_access:
+                additional_indices = [ir.Constant(ir.IntType(32), 0)] + array_indices_values
+                element_ptr = self.builder.gep(final_ptr, additional_indices,
                                                name=f"{struct_or_union_ptr_var}.{field_name}.element")
                 return element_ptr
 
-        self.builder.load(field_ptr, name=f"{struct_or_union_ptr_var}->{field_name}.load")
-        return field_ptr
+            return final_ptr
+
+        except Exception as e:
+            print(f"Error accessing '{field_name}' via pointer in '{struct_or_union_ptr_var}': {e}")
+            return None
 
     def dereference_to_struct(self, ptr_value):
         """

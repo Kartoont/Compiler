@@ -44,6 +44,15 @@ class GrammarListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by GrammarParser#standaloneComment.
+    def enterStandaloneComment(self, ctx:GrammarParser.StandaloneCommentContext):
+        pass
+
+    # Exit a parse tree produced by GrammarParser#standaloneComment.
+    def exitStandaloneComment(self, ctx:GrammarParser.StandaloneCommentContext):
+        pass
+
+
     # Enter a parse tree produced by GrammarParser#define.
     def enterDefine(self, ctx:GrammarParser.DefineContext):
         pass
@@ -176,24 +185,6 @@ class GrammarListener(ParseTreeListener):
 
     # Exit a parse tree produced by GrammarParser#ret.
     def exitRet(self, ctx:GrammarParser.RetContext):
-        pass
-
-
-    # Enter a parse tree produced by GrammarParser#standaloneComment.
-    def enterStandaloneComment(self, ctx:GrammarParser.StandaloneCommentContext):
-        pass
-
-    # Exit a parse tree produced by GrammarParser#standaloneComment.
-    def exitStandaloneComment(self, ctx:GrammarParser.StandaloneCommentContext):
-        pass
-
-
-    # Enter a parse tree produced by GrammarParser#inlineComment.
-    def enterInlineComment(self, ctx:GrammarParser.InlineCommentContext):
-        pass
-
-    # Exit a parse tree produced by GrammarParser#inlineComment.
-    def exitInlineComment(self, ctx:GrammarParser.InlineCommentContext):
         pass
 
 
