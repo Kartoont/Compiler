@@ -98,6 +98,9 @@ def check_array_initializer(
             f"[ Error ] line {line}, position {pos}: too many elements in initializer for non-array type '{base_type}'.")
         raise Exception("Initializer shape mismatch")
 
+    if dims and dims[0] == 0:
+        dims[0] = len(arr_node.child_nodes)
+
     # The top dimension count must match the child_nodes length
     required_size = dims[0]
     actual_size = len(arr_node.child_nodes)

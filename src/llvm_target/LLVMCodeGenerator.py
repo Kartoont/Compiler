@@ -1180,29 +1180,26 @@ class LLVMCodeGenerator:
             return ir.Constant(arr_type, element_constants)
 
     def visit_ArrayAccessNode(self, node):
-        """
-        Bezoek een ArrayAccessNode, bv. a[0], a[i], of a[x][y].
-        node.identifier is de IdentifierNode met de naam van het array.
-        node.indices is een lijst met index-expressies (LiteralNode, IdentifierNode, etc.).
-        """
         array_name = node.identifier.value
-        array_info = self.variables.get(array_name)
-
-        if not array_info:
-            print(f"Error: Array '{array_name}' is niet gedeclareerd.")
+        info = self.variables.get(array_name)
+        if not info:
+            print(f"Error: Array '{array_name}' is not declared.")
             return None
 
-        # Verwerk alle indexnodes in een Python-lijst van LLVM-waarden
-        index_values = []
-        for idx_node in node.indices:
-            idx_val = self.visit(idx_node)  # Kan int-literal, variabele, etc. zijn
-            index_values.append(idx_val)
+        # evaluate every index expression once
+        idx_vals = [self.visit(i) for i in node.indices]
 
-        # Maak een pointer naar het specifieke element in het array
-        element_ptr = self.get_array_element_ptr(array_info['ptr'], index_values)
+        # ----- POINTER VARIABLE  (e.g.  int *p) -------------------------------
+        if isinstance(info['type'], ir.PointerType) and \
+                not isinstance(info['type'].pointee, ir.ArrayType):
+            # load the actual int* held in the stack‑slot
+            base_ptr = self.builder.load(info['ptr'])  # i32*
+            elem_ptr = self.builder.gep(base_ptr, idx_vals)  # no leading 0
+            return self.builder.load(elem_ptr)
 
-        # Laad de waarde uit dat element
-        return self.builder.load(element_ptr)
+        # ----- ARRAY OBJECT (e.g.  int arr[3]) -------------------------------
+        elem_ptr = self.get_array_element_ptr(info['ptr'], idx_vals)
+        return self.builder.load(elem_ptr)
 
     def generate_pointer_arithmetic(self, ptr_value, offset, operation):
         """Generate proper pointer arithmetic using GEP instructions"""

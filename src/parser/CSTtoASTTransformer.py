@@ -1301,6 +1301,14 @@ class CSTtoASTTransformer(GrammarVisitor):
         if array_indices:
             # e.g. matrix[0][0], so we have 2 indices
             final_type = get_array_element_type(full_type, len(array_indices))
+
+            if full_type.endswith('*'):
+                base_type, pointer_level = self.split_base_and_pointerlevel(full_type)
+                if len(array_indices) == 1 and pointer_level >= 1:
+                    final_type = base_type  # elementtype is bv. 'int'
+                    # bouw de ArrayAccessNode gewoon verder
+                    return ArrayAccessNode(identifier_node, array_indices)
+
             if final_type is None:
                 # Check if the type is a pointer to an array
                 if not self.pointer_to_array[identifier_node.value]:
@@ -1361,6 +1369,14 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         # Suppose 'matrix' is stored as 'int[2][3]'
         full_type = self.get_symbol_type_for_id(identifier_node.value)
+
+        if full_type.endswith('*'):
+            base_type, pointer_level = self.split_base_and_pointerlevel(full_type)
+            if len(array_indices) == 1 and pointer_level >= 1:
+                final_type = base_type  # elementtype is bv. 'int'
+                # bouw de ArrayAccessNode gewoon verder
+                return ArrayAccessNode(identifier_node, array_indices)
+
         if array_indices:
             final_type = get_array_element_type(full_type, len(array_indices))
             if final_type is None:
@@ -1549,6 +1565,12 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         # Parse de basistype + dimensies, bijvoorbeeld 'char[ ]'
         base_t, dims = parse_array_type(declared_type)
+
+        if dims and dims[0] == 0 and isinstance(expr_node, ArrayNode):
+            dims[0] = len(expr_node.child_nodes)
+            new_type = base_t + "".join(f"[{d}]" for d in dims)
+            dec_node.type.value = new_type
+            self.symbol_tables[self.current_function].symbols[dec_node.identifier.value] = new_type
 
         # Controleer of een string literal niet wordt toegekend aan een enkele char
         if (
