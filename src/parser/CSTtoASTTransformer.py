@@ -85,6 +85,8 @@ class CSTtoASTTransformer(GrammarVisitor):
         self.defines = {}
         self.define_nodes = set()
 
+        self.comment_nodes = []
+
         self.function_nodes = []
         self.functions = {}  # {name: {"signature": sig, "declared": False, "defined": False, "line": line}}
 
@@ -206,6 +208,12 @@ class CSTtoASTTransformer(GrammarVisitor):
                 # Hier kan je de typedef_node toevoegen aan een lijst of dictionary als dat nodig is
                 self.typedef_nodes.append(typedef_node)
                 self.typedefs[typedef_node.identifier_node.value] = typedef_node
+
+            elif isinstance(first, GrammarParser.StandaloneCommentContext):
+                comment_node = self.visit(first)  # Zal visitStandaloneComment aanroepen
+                # Voeg toe aan een lijst die program gebruikt, bv.:
+                self.comment_nodes.append(comment_node)  # Tijdelijk misbruik van function_nodes
+                # Idealiter een aparte lijst of ProgramNode direct vullen.
 
 
         for name, info in self.functions.items():
@@ -612,11 +620,15 @@ class CSTtoASTTransformer(GrammarVisitor):
         self.symbol_tables[block_scope_name] = block_symbol_table
         self.current_function = block_scope_name
 
-        for statement_ctx in ctx.statement():
-            node = self.visit(statement_ctx)
-            node.source_text = statement_ctx.getText()
-            block_node.add_statement(node)
+        for i in range(1, ctx.getChildCount() - 1):
+            child_ctx = ctx.getChild(i)
+            ast_node_for_child = self.visit(child_ctx)  # visit kan StatementNode of CommentNode teruggeven
 
+            if ast_node_for_child:
+                # Ervan uitgaande dat BlockNode.add_statement CommentNodes accepteert
+                # (bijv. als CommentNode een subklasse is van een algemene StatementCompatibleNode)
+                # of als BlockNode een aparte methode heeft zoals append_child_or_comment.
+                block_node.add_statement(ast_node_for_child)  # Of block_node.append_child(...)
 
         self.current_function = self.symbol_tables[self.current_function].parent.function_name
 
@@ -631,14 +643,14 @@ class CSTtoASTTransformer(GrammarVisitor):
     def visitStandaloneComment(self, ctx: GrammarParser.StandaloneCommentContext):
         return CommentNode(ctx.getText(), is_standalone=True)
 
-    def visitInlineComment(self, ctx: GrammarParser.InlineCommentContext):
+    def visitInlineComment(self, ctx: GrammarParser.StandaloneCommentContext):
         return CommentNode(ctx.getText(), is_standalone=False)
 
     def visitStatement(self, ctx: GrammarParser.StatementContext):
         statement_node = self.visit(ctx.getChild(0))
         # If there's an inline comment, attach it
         for i in range(1, ctx.getChildCount()):
-            if isinstance(ctx.getChild(i), GrammarParser.InlineCommentContext):
+            if isinstance(ctx.getChild(i), GrammarParser.StandaloneCommentContext):
                 statement_node.append_child(self.visit(ctx.getChild(i)))
         return statement_node
 
