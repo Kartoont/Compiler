@@ -1458,6 +1458,10 @@ class LLVMCodeGenerator:
                     if not (isinstance(pointee, ir.IntType) and pointee.width == 8):
                         arg_val = self.builder.bitcast(arg_val, ir.IntType(8).as_pointer())
 
+                    elif isinstance(arg_val.type, ir.ArrayType):
+                        pass
+
+
                 elif isinstance(arg_val, ir.instructions.LoadInstr) and isinstance(arg_val.type, ir.ArrayType):
                     # This is a loaded array value, we need to get a pointer to its first element
                     # First get the pointer that was loaded from
@@ -2270,20 +2274,22 @@ class LLVMCodeGenerator:
             print(f"Type mismatch: can't store {right.type} into {left.type}")
             return None
 
-        # Handle struct or union pointer assignment
-        struct_or_union_info = self.variables.get(left.name)
+        self.builder.store(right, left)
 
-        if not struct_or_union_info:
-            print(f"Error: Variable '{left.name}' is not declared.")
-            return None
-
-        struct_or_union_type = struct_or_union_info['type']
-
-        if isinstance(struct_or_union_type, ir.LiteralStructType):
-            self.builder.store(right, left)
-        else:
-            print(f"Error: '{left.name}' is neither a struct nor a union.")
-            return None
+        # # Handle struct or union pointer assignment
+        # struct_or_union_info = self.variables.get(left.name)
+        #
+        # if not struct_or_union_info:
+        #     print(f"Error: Variable '{left.name}' is not declared.")
+        #     # return None
+        #
+        # struct_or_union_type = struct_or_union_info['type']
+        #
+        # if isinstance(struct_or_union_type, ir.LiteralStructType):
+        #     self.builder.store(right, left)
+        # else:
+        #     print(f"Error: '{left.name}' is neither a struct nor a union.")
+        #     return None
 
         return None
 
@@ -2362,7 +2368,7 @@ class LLVMCodeGenerator:
             if array_access:
                 additional_indices = [ir.Constant(ir.IntType(32), 0)] + array_indices_values
                 element_ptr = self.builder.gep(final_ptr, additional_indices,
-                                               name=f"{struct_or_union_ptr_var}.{field_name}.element")
+                                               name=f"{struct_or_union_ptr_var}->{field_name}.element")
                 return element_ptr
 
             return final_ptr

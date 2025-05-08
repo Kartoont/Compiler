@@ -168,6 +168,9 @@ def doesTypeExist(type: str, transformer: "CSTtoASTTransformer") -> bool:
     Check if a type exists in the type_ranks of the transformer.
     """
     # Check if the type is in the type_ranks of the transformer
+    if type.startswith("struct") or type.startswith("union"):
+        return type in transformer.typedefs
+
     if type in transformer.type_ranks or type in transformer.typedefs:
         return True
 

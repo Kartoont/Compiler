@@ -2820,8 +2820,14 @@ class CSTtoASTTransformer(GrammarVisitor):
                 raise Exception("Undefined union")
 
         # Get the expression to assign to the field
-        expr_list = ctx.expr()
-        expr_node = self.visit(expr_list[-1])  # Always take the last expression in case of multiple terms
+        if struct_pointer_access is None:
+            expr_list = ctx.expr()
+            expr_node = self.visit(expr_list[0])
+            struct_pointer_access = StructAndUnionPointerAccessNode(struct_id_node, field_id_node,
+                                                            struct_definition_node)
+        else:
+            expr_list = ctx.expr()
+            expr_node = self.visit(expr_list[-1])
 
         # Create the assignment node
         assignment_node = StructAndUnionPointerAssignmentNode(struct_id_node, struct_pointer_access.field_id_node,
@@ -2867,6 +2873,7 @@ class CSTtoASTTransformer(GrammarVisitor):
         struct_name = self.get_symbol_type_for_id(struct_id_node.value)
 
         struct_name = struct_name.replace("struct", "").replace("union", "")  # Remove "struct" or "union"
+        struct_name = struct_name.replace("*", "")  # Remove pointer indication
 
         # Check if it's defined in either structs or unions
         if struct_name not in self.structs and struct_name not in self.unions:
