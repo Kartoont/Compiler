@@ -33,6 +33,21 @@ python -m venv venv && venv\Scripts\activate && pip install -r requirements.txt
 
 ### Gebruik
 
+* Test Eigen input files:
+	1.	Zet je .c testbestanden in de map test_files/ (zie dat ze los staan van elkaar niet in een folder)
+
+    2. Maak het script uitvoerbaar (eenmalig):
+    ```bash
+    chmod +x run_tests.sh
+    ```
+
+    3. Voer het script uit:
+    ```bash
+    ./run_tests.sh
+    ```
+    4. De output van de tests komt in de map output_files/ ... terecht (AST | LLVM_files | Symbol_table)
+
+
 * AST genereren:
 
 ```bash

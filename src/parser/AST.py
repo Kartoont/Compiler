@@ -1,4 +1,5 @@
 from src.parser.TreeNode import *
+from pathlib import Path
 import os
 
 
@@ -33,16 +34,19 @@ class ASTVisitor:
         self.nodeCounter = 0
 
     def ASTtoDot(self, filename: str) -> None:
-        self.AstFile = f"output_files/dot_files/{filename}"
-        with open(self.AstFile, 'w') as f:
-            file_size = os.path.getsize(self.AstFile)
-            if file_size == 0:
-                f.write("digraph G {\n")
-                f.write('"root" [label="Program"];\n')
+        target = Path(filename)
 
+        target.parent.mkdir(parents=True, exist_ok=True)
+
+        self.AstFile = str(target)
+
+        # Schrijf het .dot‑bestand
+        with open(self.AstFile, "w", encoding="utf-8") as f:
+            f.write("digraph G {\n")
+            f.write('"root" [label="Program"];\n')
             for node in self.ast.root.child_nodes:
-                current_node_id = self._traverse(node, f)
-                f.write(f'"root" -> "{current_node_id}";\n')
+                current = self._traverse(node, f)
+                f.write(f'"root" -> "{current}";\n')
             f.write("}\n")
 
 
