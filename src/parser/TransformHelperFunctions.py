@@ -92,60 +92,62 @@ def check_array_initializer(
         line: int,
         pos: int
 ):
-    """
-    Recursively verify that arr_node has the correct number of elements
-    and shape for dims[0], and if dims > 1, each child must be another
-    ArrayNode of shape dims[1..].
-    Also cast leaf elements if needed (e.g. if base_type is 'int', cast them).
-    """
     if not dims:
-        # If for some reason we have no dims, it's an error in the definition
-        print(
-            f"[ Error ] line {line}, position {pos}: too many elements in initializer for non-array type '{base_type}'.")
+        print(f"[ Error ] line {line}, position {pos}: "
+              f"too many elements in initializer for non‑array type '{base_type}'.")
         raise Exception("Initializer shape mismatch")
 
-    if dims and dims[0] == 0:
+    # ——— dim‑grootte 0 ⇒ afleiden uit initializer ————————————————
+    if dims[0] == 0:
         dims[0] = len(arr_node.child_nodes)
 
-    # The top dimension count must match the child_nodes length
-    required_size = dims[0]
-    actual_size = len(arr_node.child_nodes)
-    if actual_size != required_size:
-        print(
-            f"[ Error ] line {line}, position {pos}: array dimension mismatch, expected {required_size} but got {actual_size}.")
+    required = dims[0]
+    actual   = len(arr_node.child_nodes)
+    if actual != required:
+        print(f"[ Error ] line {line}, position {pos}: "
+              f"array dimension mismatch, expected {required} but got {actual}.")
         raise Exception("Array dimension mismatch")
 
-    # If dims == 1, then each child is a leaf that should unify with base_type
+    # ——— laatste dimensie: bladeren zijn scalars / pointers ———————————
     if len(dims) == 1:
-        # cast each child to base_type if needed
         for i, child in enumerate(arr_node.child_nodes):
-            # child might be an expression node, literal, etc.
-            # unify or cast it to base_type
             child_type = transformer.infer_type(child)
-            if child_type is not None and (
-                    base_type not in transformer.type_ranks or child_type not in transformer.type_ranks):
-                # e.g. pointer mismatch => error
-                # or other type. We'll do a simple approach: if 'int', we cast numeric, else error
-                if base_type in ("int", "float", "char"):
-                    # We'll forcibly cast
-                    arr_node.child_nodes[i] = CastNode(TypeNode(base_type), child)
-                else:
-                    print(f"[ Error ] line {line}, position {pos}: cannot cast initializer element to '{base_type}'.")
-                    raise Exception("Initializer type mismatch")
-            else:
-                # If it's e.g. a float or int, let's do normal unify
-                new_child = transformer.unify_scalar(child, base_type)
-                arr_node.child_nodes[i] = new_child
+
+            # 1. exact hetzelfde type  →  in orde
+            if child_type == base_type:
+                continue
+
+            # 2. beide types zitten in type_ranks (scalars)  →  cast / unify
+            if (base_type in transformer.type_ranks and
+                    child_type in transformer.type_ranks):
+                arr_node.child_nodes[i] = transformer.unify_scalar(child, base_type)
+                continue
+
+            # 3. beide zijn pointertypes en identiek na spaties strippen
+            if base_type.endswith('*') and child_type.endswith('*'):
+                if base_type.replace(' ', '') == child_type.replace(' ', ''):
+                    continue
+
+            # 4. numerieke literal naar int/float/char forceren
+            if base_type in ("int", "float", "char"):
+                arr_node.child_nodes[i] = CastNode(TypeNode(base_type), child)
+                continue
+
+            # 5. geen enkele regel past → fout
+            print(f"[ Error ] line {line}, position {pos}: "
+                  f"cannot cast initializer element of type '{child_type}' "
+                  f"to '{base_type}'.")
+            raise Exception("Initializer type mismatch")
     else:
-        # We have multiple dims, so each child must be an ArrayNode
+        # ——— meerdere dimensies: elk kind moet een ArrayNode zijn ——————
         sub_dims = dims[1:]
         for child in arr_node.child_nodes:
             if not isinstance(child, ArrayNode):
-                print(
-                    f"[ Error ] line {line}, position {pos}: initializer expects nested braces but got a scalar expression.")
+                print(f"[ Error ] line {line}, position {pos}: "
+                      f"initializer expects nested braces but got a scalar expression.")
                 raise Exception("Array dimension mismatch")
-
-            check_array_initializer(child, base_type, sub_dims, transformer, line, pos)
+            check_array_initializer(child, base_type, sub_dims,
+                                    transformer, line, pos)
 
 
 def process_string_literal(s):

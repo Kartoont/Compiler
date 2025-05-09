@@ -3,6 +3,7 @@
 int main(){
     int a = 1;
     int* c[1] = {&a};
-    printf("%d", *c[0]);
+    int** t = c;
+    printf("%d", **t);
     return 0;
 }

@@ -421,25 +421,24 @@ class LLVMCodeGenerator:
 
     def visit_DereferenceOfNode(self, node):
         """
-        Geef altijd de pointer zelf terug, dus géén self.builder.load().
-        De caller (de parent in de AST) beslist of hij wil loaden of storen.
+        *expr   ⇒  l‑value pointer, maar in r‑value context de geladen waarde.
+        We detecteren de uitzonderingen (store / scanf‑adress‑list) via
+        het parent‑node‑type.
         """
-        # Zoek de child (waarschijnlijk een IdentifierNode of nog een DereferenceOfNode)
-        pointer = self.visit(node.child_nodes[0])
-
-        if pointer is None:
-            print(f"Error: Cannot dereference null pointer")
-            return None
-
-        # Als pointer zelf een 'load'-result is, is het al een float of int.
-        # Dan moeten we de oorspronkelijke pointervariabele terugvinden.
-        # Eenvoudigste aanpak: controleer of pointer.type pointee is.
-        if not isinstance(pointer.type, ir.PointerType):
+        ptr = self.visit(node.child_nodes[0])
+        if ptr is None or not isinstance(ptr.type, ir.PointerType):
             print("Error: Trying to dereference something that is not a pointer.")
             return None
 
-        # Géén load -> we geven de pointer zélf terug
-        return pointer
+        # ── r‑value of l‑value? ────────────────────────────────────────────
+        parent = getattr(node, "parent_node", None)
+        lvalue_context = (
+                parent and (
+                parent.__class__.__name__ == "DereferenceAssignmentNode" and
+                parent.identifier is node  # *p =  …
+        )
+        )
+        return ptr if lvalue_context else self.builder.load(ptr)
 
     def visit_DereferenceAssignmentNode(self, node):
         pointer_expr = self.visit(node.identifier)
@@ -618,66 +617,73 @@ class LLVMCodeGenerator:
         return val
 
     def visit_DefinitionNode(self, node):
-        # 1) storage already created here
+        """
+        Definieert (declareert + initialiseert) een variabele.
+
+        ‣ Voor scalars blijft alles zoals vroeger.
+
+        ‣ Voor **array‑objecten** in functie‑scope maken we nu géén
+          pseudo‑`ir.Constant` meer als de initializer niet werkelijk
+          constant is (zoals `{ &a }`).  We schrijven elk element
+          runtime weg met een GEP + store; zo komt er nooit meer
+          `[1 x i32*] [i32* %tmp]` in het IR.
+        """
+        # 1) opslag al aangemaakt door de Declaration‑pass hierboven
         self.visit(node.declaration)
 
         var_name = node.declaration.identifier.value
-        var_info = self.variables[var_name]  # ← exists after the line above
-        gvar_or_alloca = var_info['ptr']
+        var_info = self.variables[var_name]
+        target_ptr = var_info['ptr']
+        target_ty = target_ptr.type.pointee  # bv. [1 x i32*] of i32
 
-        # ---- FILE‑SCOPE INITIALISER ----
+        # ───────────────────── file‑scope: ongewijzigd ─────────────────────
         if self.builder is None:
             init_val = self.visit(node.literal)
-            # set the initializer only once
-            if isinstance(gvar_or_alloca, ir.GlobalVariable) and \
-                    gvar_or_alloca.initializer is None and \
-                    isinstance(init_val, ir.Constant):
-                gvar_or_alloca.initializer = init_val
-            return gvar_or_alloca  # <‑‑‑ early return, **no new GlobalVariable**
+            if (isinstance(target_ptr, ir.GlobalVariable)
+                    and target_ptr.initializer is None
+                    and isinstance(init_val, ir.Constant)):
+                target_ptr.initializer = init_val
+            return target_ptr
 
-        # ---- FUNCTION‑SCOPE INITIALISER (unchanged) ----
+        # ───────────────────── array‑object in functie ─────────────────────
+        if isinstance(target_ty, ir.ArrayType) and node.literal.__class__.__name__ == "ArrayNode":
+            # alleen 1‑dimensionale init‑lijst is nodig voor dit bug‑fix
+            zero = ir.Constant(ir.IntType(32), 0)
+            for idx, elem_node in enumerate(node.literal.child_nodes):
+                elem_val = self.visit(elem_node)  # bv. &a
+                elem_ptr = self.builder.gep(target_ptr,
+                                            [zero,
+                                             ir.Constant(ir.IntType(32), idx)])
+                self.builder.store(elem_val, elem_ptr)
+            return target_ptr  # klaar, niets meer te doen
+
+        # ───────────────────── scalars / andere gevallen ───────────────────
         expr_value = self.visit(node.literal)
 
-        var_target_type = var_info['ptr'].type.pointee
-
-        # Bepaal de pointerdiepte van de doelwaarde (het type dat in de variabele moet komen)
-        target_depth = self.pointer_depth(var_info['ptr'].type.pointee)
-        # Bepaal de pointerdiepte van de uitdrukking
-        expr_depth = self.pointer_depth(expr_value.type)
-
-        # Zolang de expressie te "diep" is, voeren we load uit om pointerlagen te verwijderen
-        while expr_depth > target_depth:
+        # pointer‑diepte normaliseren (ongewijzigde logica)
+        tgt_depth = self.pointer_depth(target_ty)
+        val_depth = self.pointer_depth(expr_value.type)
+        while val_depth > tgt_depth:
             expr_value = self.builder.load(expr_value)
-            expr_depth = self.pointer_depth(expr_value.type)
+            val_depth = self.pointer_depth(expr_value.type)
 
-        # Check if we need type conversion (e.g., 0 to nullptr)
-        if var_info['ptr'].type.pointee != expr_value.type:
-            # Handle null pointer initialization (int 0 to pointer null)
-            if (isinstance(var_info['ptr'].type.pointee, ir.PointerType) and
-                    isinstance(expr_value.type, ir.IntType) and
-                    isinstance(expr_value, ir.Constant) and
-                    expr_value.constant == 0):
-                # Convert 0 to nullptr
-                expr_value = ir.Constant(var_info['ptr'].type.pointee, None)
-            # Handle boolean to integer conversion
-            elif (isinstance(var_info['ptr'].type.pointee, ir.IntType) and var_info['ptr'].type.pointee.width == 32 and
-                  isinstance(expr_value.type, ir.IntType) and expr_value.type.width == 1):
-                # Convert boolean to integer
-                expr_value = self.builder.zext(expr_value, ir.IntType(32))
-            # Handle integer to pointer conversion
-            elif isinstance(var_info['ptr'].type.pointee, ir.PointerType) and isinstance(expr_value.type, ir.IntType):
-                # Convert integer to pointer
-                expr_value = self.builder.inttoptr(expr_value, var_info['ptr'].type.pointee)
-            # Handle i8 to i32 conversion
-            elif (isinstance(var_info['ptr'].type.pointee, ir.IntType) and var_info['ptr'].type.pointee.width == 32 and
-                  isinstance(expr_value.type, ir.IntType) and expr_value.type.width == 8):
-                # Convert i8 to i32
-                expr_value = self.builder.zext(expr_value, ir.IntType(32))
+        # zo nodig casts
+        if target_ty != expr_value.type:
+            if (isinstance(target_ty, ir.PointerType)
+                    and isinstance(expr_value.type, ir.IntType)
+                    and isinstance(expr_value, ir.Constant)
+                    and expr_value.constant == 0):
+                expr_value = ir.Constant(target_ty, None)
+            elif (isinstance(target_ty, ir.IntType) and isinstance(expr_value.type, ir.IntType)):
+                expr_value = (self.builder.zext if expr_value.type.width < target_ty.width
+                              else self.builder.trunc)(expr_value, target_ty)
+            elif isinstance(target_ty, ir.PointerType) and isinstance(expr_value.type, ir.IntType):
+                expr_value = self.builder.inttoptr(expr_value, target_ty)
+            elif isinstance(target_ty, ir.IntType) and isinstance(expr_value.type, ir.PointerType):
+                expr_value = self.builder.ptrtoint(expr_value, target_ty)
 
-        # Store the value in the variable
-        store_instr = self.builder.store(expr_value, var_info['ptr'])
-        store_instr.align = var_info['align']
-
+        store = self.builder.store(expr_value, target_ptr)
+        store.align = var_info['align']
         return expr_value
 
     def visit_IdentifierNode(self, node):
@@ -2582,3 +2588,13 @@ class LLVMCodeGenerator:
             self.builder.position_at_end(block)
 
         self._pending_comment = None
+
+    def _load_to_int(self, val):
+        """Laad telkens door zolang we nog een pointer naar i32 zijn."""
+        while isinstance(val.type, ir.PointerType):
+            if isinstance(val.type.pointee, ir.IntType):
+                val = self.builder.load(val)
+            else:
+                # pointer naar pointer → eerst één keer load en verder kijken
+                val = self.builder.load(val)
+        return val

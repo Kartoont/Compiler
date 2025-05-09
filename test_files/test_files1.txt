@@ -13,6 +13,7 @@
 ../test_files/parser_tests/test_set_3/LLVMTests/ArrayTests/test17.c
 ../test_files/parser_tests/test_set_3/LLVMTests/ArrayTests/test18.c
 ../test_files/parser_tests/test_set_3/LLVMTests/ArrayTests/test21.c
+../test_files/parser_tests/test_set_3/LLVMTests/ArrayTests/test22.c
 ../test_files/parser_tests/test_set_3/LLVMTests/ArrayTests/test23.c
 ../test_files/parser_tests/test_set_3/LLVMTests/ArrayTests/test24.c
 ../test_files/parser_tests/test_set_3/LLVMTests/ArrayTests/test25.c
