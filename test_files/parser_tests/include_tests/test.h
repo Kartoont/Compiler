@@ -3,6 +3,8 @@
 
 void print_test();
 
+void pri_test();
+
 
 //double Definition
 

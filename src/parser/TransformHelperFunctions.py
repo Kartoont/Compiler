@@ -16,42 +16,48 @@ def decode_char_literal(c_str: str) -> str:
     return decoded
 
 
+
 def parse_array_type(type_str: str):
     """
     Given a type string like 'int[2][3]', return (base_type='int', dimensions=[2,3]).
     If there are no brackets, return (type_str, []).
+    Dimensions can be integers or strings (for variable length arrays like 'int[j]').
     """
     base = []
     dims = []
     i = 0
     while i < len(type_str):
         if type_str[i] == '[':
-            # collect digits up to ']'
+            # collect dimension string up to ']'
             i += 1
             size_str = []
             while i < len(type_str) and type_str[i] != ']':
                 size_str.append(type_str[i])
                 i += 1
-            # skip ']'
-            # parse integer if possible
+            # i is now at ']' or end of string
+            if i < len(type_str) and type_str[i] == ']': # Ensure we found a closing bracket
+                pass # Continue to dimension parsing
+            # else: malformed string, or end of string reached prematurely
+
             dim_val_str = "".join(size_str).strip()
-            if dim_val_str:  # e.g. '2'
-                dim_val = int(dim_val_str)  # if not int, might raise ValueError
+            if dim_val_str:  # e.g. '2' or 'j'
+                try:
+                    dim_val = int(dim_val_str)  # Try to convert to int
+                except ValueError:
+                    dim_val = dim_val_str  # If it fails, store as string (e.g., 'j')
             else:
-                dim_val = 0  # or treat as unknown
+                dim_val = 0  # Represents an empty dimension, e.g., int arr[]
             dims.append(dim_val)
         else:
             base.append(type_str[i])
         i += 1
 
     base_type = "".join(base).strip()
-    if base_type.endswith('*'):
-        # If pointer star is possible, handle that if needed
-        # but we'll assume none here. Or parse them carefully.
-        pass
+    # Handle potential pointer stars in the base type if necessary, though current logic seems to place them correctly.
+    # Example: if type_str was "int*[5]", base_type would be "int*", dims [5]
+    # This seems fine as is.
 
     return base_type, dims
-
 
 def get_array_element_type(full_type: str, index_count: int) -> str:
     """

@@ -479,121 +479,143 @@ class LLVMCodeGenerator:
         return None
 
     def visit_DeclarationNode(self, node):
-        """Visit a variable declaration with proper alignment"""
-        var_name = node.identifier.value
+        """
+        Maak opslag voor een declaratie.
+
+        ★  Constante arrays       →  `ir.ArrayType`.
+        ★  Variable‑length arrays →  pointer + runtime `alloca` (alleen in functies).
+        ★  File‑scope VLA         →  fout.
+
+            int x[j];        → i32*              (alloca i32, i32 %j)
+            int y[i][4];     → [4 x i32]*        (alloca [4 x i32], i32 %i)
+        """
+        var_name     = node.identifier.value
         var_type_str = node.type.value
-        is_const = node.type.value.startswith("const")
+        is_const     = var_type_str.startswith("const")
 
-        # Parse array type if it's an array
-        base_type_str, array_dims = parse_array_type(var_type_str)
+        # ─── basis‑type + dimensies uit type‑string halen ────────────────────
+        base_str, dims = parse_array_type(var_type_str)
 
-        # Check for typedefs
-        if base_type_str.__contains__("*"):
-            base_type_str_temp = base_type_str.replace("*", "").strip()
-            if base_type_str_temp in self.typedefs:
-                new_type = self.typedefs[base_type_str_temp]
-                base_type_str = base_type_str.replace(base_type_str_temp, new_type)
-        elif base_type_str in self.typedefs:
-            base_type_str = self.typedefs[base_type_str]
+        # typedef‑oplossing (ook binnen pointer‑strings)
+        key = base_str.replace('*', '').strip()
+        if key in self.typedefs:
+            base_str = base_str.replace(key, self.typedefs[key])
 
-        base_llvm_type = self._get_llvm_type(base_type_str)
+        base_ty = self._get_llvm_type(base_str)
 
-        if self.builder is None:  # <‑‑‑ add this guard
-            if array_dims:
-                llvm_ty = base_llvm_type
-                for d in reversed(array_dims):
-                    llvm_ty = ir.ArrayType(llvm_ty, d or 1)
-            else:
-                llvm_ty = base_llvm_type
+        # dimensies classificeren
+        static_dims, dyn_expr = [], None
+        for d in dims:
+            if isinstance(d, int):
+                static_dims.append(d)
+            else:                  # niet‑literal  ⇒ VLA
+                dyn_expr = d
+                static_dims.append(None)
 
-            gvar = ir.GlobalVariable(self.module, llvm_ty, name=var_name)
-            gvar.linkage = "internal"
+        is_vla = dyn_expr is not None
+
+        # ─── FILE‑SCOPE (builder == None) ────────────────────────────────────
+        if self.builder is None:
+            if is_vla:
+                raise NotImplementedError(
+                    f"bestands‑scope variable‑length array '{var_name}' is niet toegestaan"
+                )
+
+            ty = base_ty
+            for sz in reversed(static_dims):
+                ty = ir.ArrayType(ty, sz)
+
+            g = ir.GlobalVariable(self.module, ty, name=var_name)
+            g.linkage = "internal"
             self.variables[var_name] = {
-                "ptr": gvar,
-                "type": llvm_ty,
+                "ptr": g,
+                "type": ty,
                 "is_const": is_const,
-                "align": llvm_ty.get_abi_alignment(self.target_data)
+                "align": ty.get_abi_alignment(self.target_data),
             }
-            self.define_variable(var_name, gvar)  # keep scopes consistent
-            return gvar
+            self.define_variable(var_name, g)
+            return g
 
-        if array_dims:
-            # Create the array type
-            array_type = base_llvm_type
-            for dim in reversed(array_dims):
-                array_type = ir.ArrayType(array_type, dim)
+        # ─── FUNCTIE‑SCOPE ───────────────────────────────────────────────────
+        if is_vla:
+            # 1. element‑type opbouwen uit alle *statische* trailing dimensies
+            elem_ty = base_ty
+            trailing = list(reversed(static_dims))
+            while trailing and trailing[0] is None:
+                trailing.pop(0)               # eerste None = dynamische dim
+                break
+            for sz in trailing:
+                elem_ty = ir.ArrayType(elem_ty, sz)
 
-            # Get appropriate alignment based on type
-            if isinstance(base_llvm_type, ir.IntType):
-                align = base_llvm_type.width // 8
-            elif isinstance(base_llvm_type, ir.PointerType):
-                align = 8  # Pointers are typically 8-byte aligned on x86_64
-            else:
-                align = 4  # Default alignment
+            # 2. run‑time lengte evalueren (Int32)
+            dyn_len_val = self._eval_vla_size(dyn_expr)
+            if dyn_len_val.type != ir.IntType(32):
+                dyn_len_val = (self.builder.trunc if isinstance(dyn_len_val.type, ir.IntType)
+                               else self.builder.ptrtoint)(dyn_len_val, ir.IntType(32))
 
-            alloca = self.builder.alloca(array_type)
-            alloca.align = align
+            # 3. alloca met length‑operand
+            alloca = self.builder.alloca(elem_ty, size=dyn_len_val)
+            alloca.align = max(elem_ty.get_abi_alignment(self.target_data), 1)
 
-            # Initialize the array if there is an initializer
-            if hasattr(node.parent_node, "literal") and type(node.parent_node.literal).__name__ == "ArrayNode":
-                initializer = node.parent_node.literal
-                init_values = [self.visit(item) for item in initializer.child_nodes]
-
-                if all(isinstance(v, ir.Constant) for v in init_values):
-                    constant_array = ir.Constant(array_type, init_values)
-
-                    temp_array = self.builder.alloca(array_type)
-                    self.builder.store(constant_array, temp_array)
-
-                    dest_ptr = self.builder.bitcast(alloca, ir.IntType(8).as_pointer())
-                    src_ptr = self.builder.bitcast(temp_array, ir.IntType(8).as_pointer())
-
-                    array_size = array_type.get_abi_size(self.target_data)
-                    array_size_const = ir.Constant(ir.IntType(64), array_size)
-
-                    i8_ptr_type = ir.IntType(8).as_pointer()
-                    memcpy = self.module.declare_intrinsic('llvm.memcpy',
-                                                           [i8_ptr_type, i8_ptr_type, ir.IntType(64)])
-                    self.builder.call(memcpy, [dest_ptr, src_ptr, array_size_const, ir.Constant(ir.IntType(1), 1)])
-                else:
-                    # Fallback to runtime stores
-                    zero = ir.Constant(ir.IntType(32), 0)
-                    for idx, val in enumerate(init_values):
-                        gep = self.builder.gep(alloca, [zero, ir.Constant(ir.IntType(32), idx)])
-                        self.builder.store(val, gep)
-
-            # Store the variable information including mapping to temp name
-            self.variables[var_name] = {
-                'ptr': alloca,
-                'type': array_type,
-                'base_type': base_llvm_type,
-                'dims': array_dims,
-                'is_const': is_const,
-                'align': align
-            }
+            visible_ty = ir.PointerType(elem_ty)       # x heeft type T*
         else:
-            # It's a scalar variable
-            var_type = base_llvm_type
+            # volledig statisch
+            ty = base_ty
+            for sz in reversed(static_dims):
+                ty = ir.ArrayType(ty, sz)
+            visible_ty = ty
 
-            if isinstance(var_type, ir.IntType):
-                align = var_type.width // 8
-            elif isinstance(var_type, ir.PointerType):
-                align = 8  # Pointers are typically 8-byte aligned on x86_64
+            alloca = self.builder.alloca(visible_ty)
+            if isinstance(base_ty, ir.IntType):
+                alloca.align = base_ty.width // 8
+            elif isinstance(base_ty, ir.PointerType):
+                alloca.align = 8
             else:
-                align = 4  # Default alignment
+                alloca.align = 4
 
-            alloca = self.builder.alloca(var_type)
-            alloca.align = align
-
-            self.variables[var_name] = {
-                'ptr': alloca,
-                'type': var_type,
-                'is_const': is_const,
-                'align': align
-            }
-
+        # ─── symbool registreren ─────────────────────────────────────────────
+        self.variables[var_name] = {
+            "ptr"     : alloca,
+            "type"    : visible_ty,
+            "is_const": is_const,
+            "align"   : getattr(alloca, 'align', 4),
+        }
         self.define_variable(var_name, alloca)
         return alloca
+
+    # helper ──────────────────────────────────────────────────────────────────
+    # helper ──────────────────────────────────────────────────────────────────
+    def _eval_vla_size(self, expr):
+        """
+        Zet een VLA‑lengte‑expressie om in een i32‑waarde.
+
+        expr kan zijn
+        •   een int‑literal,
+        •   een identifier‑string ('j'),
+        •   een echte AST‑node (IdentifierNode, AddSubNode, …).
+        """
+        # 1. gewoon getal → constante
+        if isinstance(expr, int):
+            return ir.Constant(ir.IntType(32), expr)
+
+        # 2. simpele identifier als string
+        if isinstance(expr, str):
+            # eerst snelle lookup in self.variables (dict met 'ptr')
+            if expr in self.variables and isinstance(self.variables[expr], dict):
+                ptr = self.variables[expr]['ptr']
+            else:
+                # fallback: get_variable() geeft direct de alloca/gep
+                ptr = self.get_variable(expr)
+                if ptr is None:
+                    raise RuntimeError(f"onbekende VLA‑lengtevariabele '{expr}'")
+
+            return self.builder.load(ptr)
+
+        # 3. complexere expressie‑node: gewoon evalueren via visitor
+        val = self.visit(expr)
+        if val is None:
+            raise RuntimeError("kon VLA‑lengte niet evalueren")
+        return val
 
     def visit_DefinitionNode(self, node):
         # 1) storage already created here
@@ -1190,18 +1212,22 @@ class LLVMCodeGenerator:
             print(f"Error: Array '{array_name}' is not declared.")
             return None
 
-        # evaluate every index expression once
         idx_vals = [self.visit(i) for i in node.indices]
 
-        # ----- POINTER VARIABLE  (e.g.  int *p) -------------------------------
+        # ── (1) pointer‑variabele: int *p  of ons VLA‑pointer‑model ──────────
         if isinstance(info['type'], ir.PointerType) and \
                 not isinstance(info['type'].pointee, ir.ArrayType):
-            # load the actual int* held in the stack‑slot
-            base_ptr = self.builder.load(info['ptr'])  # i32*
+
+            # ← *Nieuw*: kijk of de alloca al hetzelfde type heeft
+            if info['ptr'].type == info['type']:
+                base_ptr = info['ptr']  # VLA‑geval
+            else:
+                base_ptr = self.builder.load(info['ptr'])  # klassiek int*
+
             elem_ptr = self.builder.gep(base_ptr, idx_vals)  # no leading 0
             return self.builder.load(elem_ptr)
 
-        # ----- ARRAY OBJECT (e.g.  int arr[3]) -------------------------------
+        # ── (2) echt array‑object  int arr[3] … ──────────────────────────────
         elem_ptr = self.get_array_element_ptr(info['ptr'], idx_vals)
         return self.builder.load(elem_ptr)
 

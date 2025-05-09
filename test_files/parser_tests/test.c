@@ -1,13 +1,8 @@
 #include <stdio.h>
 
-int x = 5;   // initialize x
-
-int y[4] = {1, 2, 3, 4}; // initialize y
-
-int main() {
-    int arr[] = {10, 20, 30};
-    int *p = arr;
-
-    printf("Eerste element: %d\n", p[0]);
+int main(){
+    int a = 1;
+    int* c[1] = {&a};
+    printf("%d", *c[0]);
     return 0;
 }

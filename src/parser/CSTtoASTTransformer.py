@@ -1316,6 +1316,12 @@ class CSTtoASTTransformer(GrammarVisitor):
                     raise Exception("Indexing mismatch")
 
             # unify final_type with right_expr
+
+            #als rightexpr een een expression is (met array acces) perform dit dan
+            # e.g. matrix[0][0] = x[0] + y[0]
+
+
+
             right_type = self.infer_type(right_expr)
             # e.g. if final_type='int' and right_type='float', we cast
             if final_type in self.type_ranks and right_type in self.type_ranks:
@@ -1329,7 +1335,6 @@ class CSTtoASTTransformer(GrammarVisitor):
                 array_name = self.pointer_to_array[identifier_node.value]
                 if array_name:
                     pass
-
 
                 pass
 
@@ -1512,128 +1517,199 @@ class CSTtoASTTransformer(GrammarVisitor):
     # ------------------------------------------------
 
     def visitDefinition(self, ctx: GrammarParser.DefinitionContext):
-        dec_node = self.visit(ctx.getChild(0))  # The DeclarationNode
-        expr_node = self.visit(ctx.getChild(2))  # The expression or initializer
-
-        self.current_expr_node = expr_node
+        dec_node = self.visit(ctx.getChild(0))  # DeclarationNode (e.g. type_node, id_node)
+        expr_node = self.visit(ctx.getChild(2))  # Original expression or initializer from CST
 
         line = ctx.start.line
         pos = ctx.start.column
+        declared_type_str = dec_node.type.value  # e.g., "char*", "int[5]"
 
-        # Check if assigning a non-address value to a pointer
-        declared_type = dec_node.type.value
-        if '*' in declared_type:  # If we're declaring a pointer
-            # Check if right side is an array access (which produces a value, not an address)
-            if isinstance(expr_node, ArrayAccessNode):
-                print(f"[ Warning ] line {line}, pos {pos}: cannot initialize pointer with array access. "
-                      f"Using automatic fallback, adding & operator.")
-                # Could also modify the AST to add & operator automatically as a fallback
-                expr_node = AddressOfNode(expr_node)
+        # Get the original text of the RHS from the CST for more accurate messages
+        original_rhs_cst_node = ctx.getChild(2)
+        original_rhs_text_for_messages = original_rhs_cst_node.getText()
 
-        # Als de expr_node een IdentifierNode is, zorg dan dat deze gedefinieerd is
+        # --- AST Transformation Logic ---
+
+        # Case 1: RHS is an array identifier, and LHS is a pointer (e.g., int* p = arr;)
+        # This implicitly converts 'arr' to '&arr[0]'
         if isinstance(expr_node, IdentifierNode):
-            self.check_identifier_defined(expr_node, line, pos)
+            rhs_var_name = expr_node.value
+            # Ensure identifier is defined before trying to get its type
+            self.check_identifier_defined(expr_node, line, pos)  # Check if rhs_var_name is defined
+            rhs_var_type = self.get_symbol_type_for_id(rhs_var_name)
 
-            # Check for array-to-pointer conversion
-            declared_type = dec_node.type.value
-            var_name = expr_node.value
-            var_type = self.get_symbol_type_for_id(var_name)
-
-            # If we're assigning an array to a pointer (e.g., int* p = nums)
-            if var_type and '*' in declared_type and '[' in var_type:
-                # Create an implicit array to pointer conversion (nums -> &nums[0])
-                base_type, dims = parse_array_type(var_type)
-                if dims:  # If it's actually an array
+            if rhs_var_type and '*' in declared_type_str and '[' in rhs_var_type:
+                # LHS is pointer, RHS is array. Convert RHS from 'arr' to '&arr[0]'
+                base_type_rhs, dims_rhs = parse_array_type(rhs_var_type)
+                if dims_rhs:  # It is indeed an array
                     array_access = ArrayAccessNode(
-                        IdentifierNode(var_name),
-                        [LiteralNode(0)]  # Index 0 for the first element
+                        IdentifierNode(rhs_var_name),  # AST node for array name
+                        [LiteralNode(0)]  # AST node for index 0
                     )
-                    expr_node = AddressOfNode(array_access)
-                    print(f"[ Warning ] line {line}, pos {pos}: implicit conversion from array to pointer.")
-                    self.pointer_to_array[dec_node.identifier.value] = var_name
+                    expr_node = AddressOfNode(array_access)  # expr_node is now &arr[0]
+                    print(f"[ Info ] line {line}, pos {pos}: Implicitly converting array '{rhs_var_name}' to pointer "
+                          f"('&{rhs_var_name}[0]') for assignment to '{declared_type_str}'.")
+                    # self.pointer_to_array is for other tracking, keep if needed for other logic
+                    self.pointer_to_array[dec_node.identifier.value] = rhs_var_name
 
 
-        declared_type = dec_node.type.value
-        if declared_type.startswith("const "):
-            declared_type = declared_type.replace("const ", "")
-            if self.current_function is not None:
-                constant_value = expr_node.value
-                st = self.symbol_tables[self.current_function]
-                st.define_constant(dec_node.identifier.value, constant_value)
+        # Case 2: RHS is &array_identifier, and LHS is a pointer to array's base type (e.g. char* c = &x_array;)
+        # This transforms '&x_array' to '&x_array[0]'
+        elif isinstance(expr_node, AddressOfNode) and \
+                len(expr_node.child_nodes) == 1 and \
+                isinstance(expr_node.child_nodes[0], IdentifierNode):
 
+            addressed_identifier_node = expr_node.child_nodes[0]
+            addressed_var_name = addressed_identifier_node.value
+            # Ensure identifier is defined
+            self.check_identifier_defined(addressed_identifier_node, line, pos)
+            addressed_var_type = self.get_symbol_type_for_id(addressed_var_name)  # Type of x in &x
+
+            if addressed_var_type and '[' in addressed_var_type:  # If x is an array (e.g., "char[2]")
+                # LHS is declared_type_str (e.g., "char*")
+                # RHS is &x where x is an array (addressed_var_type, e.g., "char[2]")
+
+                base_decl, pl_decl = self.split_base_and_pointerlevel(declared_type_str)
+                ultimate_base_of_array, dims_of_array = parse_array_type(addressed_var_type)
+
+                # If LHS is T* (pl_decl=1) and array x is of type T[N...] (ultimate_base_of_array = T)
+                if pl_decl == 1 and base_decl == ultimate_base_of_array:
+                    array_access = ArrayAccessNode(
+                        IdentifierNode(addressed_var_name),  # AST node for array name
+                        [LiteralNode(0)]  # AST node for index 0
+                    )
+                    expr_node = AddressOfNode(array_access)  # expr_node is now &x_array[0]
+                    print(f"[ Info ] line {line}, pos {pos}: Transforming RHS '{original_rhs_text_for_messages}' "
+                          f"to '&{addressed_var_name}[0]' for assignment to '{declared_type_str}'.")
+
+        # --- End of AST Transformation Logic ---
+
+        # Set self.current_expr_node to the (potentially transformed) expr_node.
+        # This is used by check_pointer_compatibility for the NULL pointer check (0 assigned to pointer).
+        self.current_expr_node = expr_node
+
+        declared_type_is_const = False
+        if declared_type_str.startswith("const "):
+            declared_type_is_const = True
+            # declared_type_str_no_const = declared_type_str.replace("const ", "", 1) # Use this for type rank if needed
+            if self.current_function is not None:  # Should always be true here unless global
+                # Ensure expr_node can be evaluated to a constant value if LHS is const
+                # This part is for `const int c = 10;`
+                # If expr_node is a LiteralNode or can be folded to one.
+                constant_value = None
+                if isinstance(expr_node, LiteralNode):
+                    constant_value = expr_node.value
+                # Add more complex constant folding if necessary here to determine constant_value
+                # For now, we assume direct literal or already folded.
+
+                if constant_value is not None:
+                    st = self.symbol_tables[self.current_function]
+                    st.define_constant(dec_node.identifier.value, constant_value)
+                # else: if const is declared but not init with compile-time const, it's an error or non-const for symbol table logic
+
+        # Infer the type of the (potentially transformed) right-hand side expression
         expr_type = self.infer_type(expr_node)
 
-        # Parse de basistype + dimensies, bijvoorbeeld 'char[ ]'
-        base_t, dims = parse_array_type(declared_type)
+        # Array initialization logic (e.g. char x[] = "abc"; int arr[] = {1,2,3}; )
+        # This needs to use the potentially transformed expr_node.
+        base_t_decl, dims_decl = parse_array_type(declared_type_str)
 
-        if dims and dims[0] == 0 and isinstance(expr_node, ArrayNode):
-            dims[0] = len(expr_node.child_nodes)
-            new_type = base_t + "".join(f"[{d}]" for d in dims)
-            dec_node.type.value = new_type
-            self.symbol_tables[self.current_function].symbols[dec_node.identifier.value] = new_type
+        if dims_decl and dims_decl[0] == 0 and isinstance(expr_node, ArrayNode):  # e.g. int arr[] = {1,2,3}
+            dims_decl[0] = len(expr_node.child_nodes)  # Update inferred dimension
+            # Reconstruct type string for symbol table and TypeNode
+            new_type_str_for_array = base_t_decl + "".join(f"[{d if d != 0 else ''}]" for d in dims_decl)
+            dec_node.type.value = new_type_str_for_array
+            if self.current_function is not None:
+                self.symbol_tables[self.current_function].symbols[dec_node.identifier.value] = new_type_str_for_array
 
-        # Controleer of een string literal niet wordt toegekend aan een enkele char
-        if (
-                base_t == 'char'
-                and len(dims) == 0  # enkel char
-                and isinstance(expr_node, LiteralNode)
-                and isinstance(expr_node.value, str)
-                and len(expr_node.value) > 1  # bv. "Hello, World!"
-        ):
-            print(f"[ Error ] line {line}, pos {pos}: cannot assign string literal to a single 'char'")
-            raise Exception("Invalid initialization")
+        # Check for assigning string literal to a single char (e.g. char c = "too long";)
+        if (base_t_decl == 'char' and not dims_decl and  # LHS is single 'char'
+                isinstance(expr_node, LiteralNode) and isinstance(expr_node.value, str) and
+                len(expr_node.value) != 1 and not (len(expr_node.value) == 2 and expr_node.value.startswith('\\'))
+        # allow 'a', not "a" or "ab"
+        ):  # Also check for character literals like '\n' which are length 1 after processing
+            processed_literal = process_string_literal(expr_node.value)  # Handles escape sequences
+            if len(processed_literal) > 1:
+                print(
+                    f"[ Error ] line {line}, pos {pos}: cannot assign string literal or multi-character constant to a single 'char'")
+                raise Exception("Invalid initialization: string/multi-char to char")
 
-        # Speciale case: toekenning van een string literal aan een char-array
-        if base_t == 'char' and isinstance(expr_node, LiteralNode) and isinstance(expr_node.value, str) and dims:
-            expected_size = len(expr_node.value) + 1  # +1 voor de null-terminator
-            if len(dims) == 1 and dims[0] == 0:
-                new_type_str = f"char[{expected_size}]"
+        # Special case: assignment of a string literal to a char array (e.g., char s[] = "hello";)
+        if base_t_decl == 'char' and isinstance(expr_node, LiteralNode) and isinstance(expr_node.value,
+                                                                                       str) and dims_decl:
+            str_val = expr_node.value  # Original string literal "hello"
+            expected_size_with_null = len(str_val) + 1
+
+            if len(dims_decl) == 1 and dims_decl[0] == 0:  # char s[] = "hello";
+                # Infer size from string literal
+                new_type_str = f"char[{expected_size_with_null}]"
                 dec_node.type.value = new_type_str
                 if self.current_function is not None:
                     st = self.symbol_tables[self.current_function]
                     st.symbols[dec_node.identifier.value] = new_type_str
-            else:
-                if dims[0] != expected_size:
+                dims_decl[0] = expected_size_with_null  # Update local dims_decl for consistency
+            else:  # char s[N] = "hello";
+                declared_size = dims_decl[0]
+                if declared_size < len(str_val):  # Not enough space for string without null
                     print(
-                        f"[ Error ] line {line}, pos {pos}: string initializer size mismatch: expected {dims[0]} but got {expected_size}")
-                    raise Exception("Array initializer size mismatch")
+                        f"[ Error ] line {line}, pos {pos}: string initializer too long for char array '{dec_node.identifier.value}'. "
+                        f"Declared size {declared_size}, string length {len(str_val)} (excluding null).")
+                    raise Exception("Array initializer (string) too long")
+                if declared_size == len(str_val):  # char s[3] = "abc"; no space for null
+                    print(
+                        f"[ Warning ] line {line}, pos {pos}: string initializer for char array '{dec_node.identifier.value}' "
+                        f"does not leave space for the null terminator.")
+                # If declared_size > len(str_val), it's fine, rest is 0-initialized by C standard (here, just means string fits)
 
-            # Converteer de string literal naar een ArrayNode: elk karakter plus de null-terminator
-            array_node = ArrayNode()
-            for ch in expr_node.value:
-                array_node.append_child(LiteralNode(ch))
-            array_node.append_child(LiteralNode('\0'))
-            expr_node = array_node
+            # Convert the string literal into an ArrayNode for AST consistency if other arrays use ArrayNode
+            array_node_for_string = ArrayNode()
+            for ch_char_val in str_val:  # Iterate over characters of the string
+                array_node_for_string.append_child(LiteralNode(ch_char_val))  # Store as char, not int
+            if dims_decl[0] > len(str_val):  # Add null terminator if space or if implicitly sized
+                array_node_for_string.append_child(LiteralNode('\0'))  # Store as char
+            expr_node = array_node_for_string
+            # Update expr_type if it was 'char*' before, now it's more like an array initializer
+            expr_type = self.infer_type(expr_node)  # Re-infer after changing expr_node
 
-        elif dims:
-            # Indien er dimensies aanwezig zijn, en de initializer al een ArrayNode is, doe de reguliere checks
-            if isinstance(expr_node, ArrayNode) and 'char' in base_t:
-                expr_node.append_child(LiteralNode('\0'))
-                dims[0] += 1  # Voeg de null-terminator toe aan de dimensies
-                new_type_node = TypeNode(f"char{dims}")
-                dec_node.type = new_type_node
-                expr_node.value = f"ArrayInit char{dims}"
-
+        elif dims_decl:  # LHS is an array, and RHS is an initializer list (e.g. int arr[] = {1,2,3};)
             if isinstance(expr_node, ArrayNode):
-                check_array_initializer(expr_node, base_t, dims, self, line, pos)
-            else:
-                print(f"[ Error ] line {line}, pos {pos}: array definition requires brace initializer.")
-                raise Exception("Array definition mismatch")
+                # check_array_initializer might need self as an argument if it uses self.type_ranks etc.
+                check_array_initializer(expr_node, base_t_decl, dims_decl, self, line, pos)
+            elif not declared_type_is_const:  # Allow const int x; but not int x[]; without initializer
+                # If it's an array declaration, it needs an initializer unless it's extern or a function parameter
+                # For local/global definitions, an initializer is generally expected or it's uninitialized.
+                # For this context (DefinitionNode), an initializer is present by grammar rule `declaration '=' expr`.
+                # This `else` might be for cases where expr_node is not an ArrayNode but should be.
+                # e.g. int x[2] = y; (where y is not an array initializer) - this should be a type error
+                # This part is complex and depends on how flexible you want assignments to arrays to be.
+                # Standard C doesn't allow direct assignment to array identifiers post-initialization.
+                # During initialization, an initializer list or compatible type (like string for char array) is needed.
+                if not (base_t_decl == 'char' and isinstance(expr_node, LiteralNode) and isinstance(expr_node.value,
+                                                                                                    str)):  # already handled
+                    print(f"[ Error ] line {line}, pos {pos}: array definition for '{dec_node.identifier.value}' "
+                          f"requires a brace-enclosed initializer list or compatible string literal for char arrays.")
+                    raise Exception("Array definition mismatch: requires initializer list")
 
-        if ('*' in declared_type and isinstance(expr_node, LiteralNode) and expr_node.value == 0):
-            expr_type = declared_type
-            expr_node.value = 0
+        # Final pointer compatibility check and type unification for non-pointers
+        self.check_pointer_compatibility(declared_type_str, expr_type, line, pos)
 
-        # Voer daarna pointer checks, type-unificatie, etc. uit
-        self.check_pointer_compatibility(dec_node.type.value, expr_type, line, pos)
+        if declared_type_str and expr_type and not dims_decl and \
+                not ('*' in declared_type_str or '*' in expr_type):  # If both are non-pointer, non-array scalar types
+            declared_rank = self.type_ranks.get(base_t_decl, -1)  # Use base_t_decl from parse_array_type
+            expr_base_t, expr_dims = parse_array_type(expr_type)
+            expr_rank = self.type_ranks.get(expr_base_t, -1)
 
-        if declared_type and expr_type and not dims and not ('*' in declared_type or '*' in expr_type):
-            declared_rank = self.type_ranks.get(declared_type, -1)
-            expr_rank = self.type_ranks.get(expr_type, -1)
-            if expr_rank < declared_rank:
-                expr_node = CastNode(TypeNode(declared_type), expr_node)
-            elif expr_rank > declared_rank:
-                expr_node = CastNode(TypeNode(declared_type), expr_node)
+            if declared_rank != -1 and expr_rank != -1:  # Both are known scalar types
+                # Perform type casting if ranks differ
+                # Note: C standard performs "usual arithmetic conversions". This is a simplified rank-based cast.
+                # If declared_type is float and expr_type is int, expr_node is cast to float.
+                # If declared_type is int and expr_type is float, expr_node is cast to int (truncation).
+                if expr_rank < declared_rank:  # Promote expr_node to declared_type
+                    if not isinstance(expr_node, CastNode) or expr_node.type.value != declared_type_str:
+                        expr_node = CastNode(TypeNode(declared_type_str), expr_node)
+                elif expr_rank > declared_rank:  # Demote/Cast expr_node to declared_type
+                    if not isinstance(expr_node, CastNode) or expr_node.type.value != declared_type_str:
+                        expr_node = CastNode(TypeNode(declared_type_str), expr_node)
 
         if self.folding and isinstance(expr_node, CastNode):
             expr_node = self.cast_to_literal(expr_node)
@@ -1865,30 +1941,11 @@ class CSTtoASTTransformer(GrammarVisitor):
                 raise Exception("Assignment to constant variable")
 
     def get_symbol_type_for_id(self, var_name):
-        # if self.current_function in self.symbol_tables:
-        #     st = self.symbol_tables[self.current_function]
-        #     if var_name in st.symbols:
-        #         t = st.symbols[var_name]
-        #         # if t.startswith("const "):
-        #         #     t = t.replace("const ", "")
-        #         return t
-
         # Look for var_name in current scope, else go up
         current_st = self.symbol_tables.get(self.current_function)
         while current_st is not None:
-            # if var_name in self.pointer_to_array:
-            #     # If the variable is a pointer to an array, return the type of the array
-            #     # (e.g., int* p = nums; p[0] = 5)
-            #     array_var_name = self.pointer_to_array[var_name]
-            #     if array_var_name in current_st.symbols:
-            #         t = current_st.symbols[array_var_name]
-            #         if t.startswith("const "):
-            #             t = t.replace("const ", "")
-            #         return t
             if var_name in current_st.symbols:
                 t = current_st.symbols[var_name]
-                # if t.startswith("const "):
-                #     t = t.replace("const ", "")
                 if t.startswith("struct"):
                     t = t.replace("struct", "").strip()
                 elif t.startswith("union"):
@@ -1952,6 +2009,42 @@ class CSTtoASTTransformer(GrammarVisitor):
         if isinstance(node, ConstNode):
             return self.get_symbol_type_for_id(node.value)
 
+        if isinstance(node, ArrayAccessNode):
+            if not (node.child_nodes and len(node.child_nodes) > 1):
+                return None  # Ongeldige ArrayAccessNode structuur
+
+            array_variable_node = node.child_nodes[0]
+
+            if not isinstance(array_variable_node, (IdentifierNode, ArrayAccessNode,
+                                                    DereferenceOfNode)):  # Kan ook een andere ArrayAccess zijn etc.
+                full_array_type = self.infer_type(array_variable_node)
+            else:  # Als het een IdentifierNode is
+                full_array_type = self.get_symbol_type_for_id(array_variable_node.value)
+
+            if full_array_type:
+                #voeg alle literalodes kinderen to aan indices _list node
+                indices_list_node = []
+                for i in range(1, len(node.child_nodes)):
+                    child = node.child_nodes[i]
+                    if isinstance(child, LiteralNode):
+                        indices_list_node.append(child)
+                    elif isinstance(child, ArrayAccessNode):
+                        indices_list_node.append(child)
+                    elif isinstance(child, DereferenceOfNode):
+                        indices_list_node.append(child)
+                    else:
+                        return None
+
+                if not isinstance(indices_list_node, list):  # Zorg ervoor dat dit een lijst is
+                    return None  # Structuur klopt niet
+
+                num_indices_accessed = len(indices_list_node)
+
+                element_type = get_array_element_type(full_array_type, num_indices_accessed)
+                return element_type
+
+            return None
+
         # ── 3. casts, unary, binary, address‑of, dereference, etc. ─────
         #     (unchanged, left here for context)
         if isinstance(node, CastNode):
@@ -1962,6 +2055,7 @@ class CSTtoASTTransformer(GrammarVisitor):
                              AndOrNode, ShiftNode, BitwiseNode)):
             lt = self.infer_type(node.leftChild)
             rt = self.infer_type(node.rightChild)
+
             return self.richer_type(lt, rt)
 
         if isinstance(node, RelationalNode):
@@ -1987,13 +2081,6 @@ class CSTtoASTTransformer(GrammarVisitor):
                 base, pl = self.split_base_and_pointerlevel(child_t)
                 amt = getattr(node, 'amount_of_dereferences', 1)
                 return base + "*" * max(pl - amt, 0)
-
-        # if isinstance(node, ArrayAccessNode):
-        #     child_t = self.infer_type(node.child_nodes[0])
-        #     if child_t:
-        #         base, pl = self.split_base_and_pointerlevel(child_t)
-        #         return base + "*" * pl
-
 
         return None
 
@@ -2113,7 +2200,6 @@ class CSTtoASTTransformer(GrammarVisitor):
             return
 
         # Special case: NULL pointer assignment (integer 0 to pointer)
-        # Check if declared type is a pointer and expression is an integer literal with value 0
         if ('*' in declared_type and expr_type == 'int' and
                 hasattr(self, 'current_expr_node') and
                 isinstance(self.current_expr_node, LiteralNode) and
@@ -2121,17 +2207,44 @@ class CSTtoASTTransformer(GrammarVisitor):
             return
 
         base_decl, pl_decl = self.split_base_and_pointerlevel(declared_type)
-        base_expr, pl_expr = self.split_base_and_pointerlevel(expr_type)
+        base_expr_orig, pl_expr = self.split_base_and_pointerlevel(expr_type)
 
-        # no pointer => no check
-        if pl_decl == 0 and pl_expr == 0:
+        if pl_decl == 0 and pl_expr == 0:  # Neither are pointers
+            # This function primarily deals with pointer compatibility.
+            # Non-pointer type mismatches are handled elsewhere or assumed compatible if this function is reached.
             return
 
-        if base_decl != base_expr:
+        # Relaxation for cases like: T* ptr = &array_of_T;
+        # Example: char* c = &x; (where x is char[2])
+        # declared_type: char* (base_decl="char", pl_decl=1)
+        # expr_type: char[2]* (base_expr_orig="char[2]", pl_expr=1) which represents char (*)[2]
+        if pl_decl > 0 and pl_expr == pl_decl:  # Both are pointers of the same level
+            # parse_array_type is assumed to be available from TransformHelperFunctions
+            # It should take a type string like "char[2]" and return ("char", [dims])
+            # or "char" and return ("char", [])
+            ultimate_base_of_expr, dims_of_expr_base = parse_array_type(base_expr_orig)
+
+            if dims_of_expr_base:  # True if base_expr_orig was an array type itself (e.g., "T[N]")
+                if ultimate_base_of_expr == base_decl:
+                    # This means declared type is T* and expression type is (Array of T)*.
+                    # e.g., declared_type = "char*", expr_type = "char[2]*"
+                    # base_decl = "char"
+                    # base_expr_orig = "char[2]", from which ultimate_base_of_expr="char"
+                    # This allows char* = &(char_array_variable);
+                    print(f"[ Info ] line {line}, position {pos}: "
+                          f"Allowing assignment of pointer-to-array '{expr_type}' to pointer '{declared_type}'. "
+                          "This is a common C relaxation (e.g., char* p = &char_array_var; is often treated as p = char_array_var;).")
+                    return  # Relaxed rule: allow assignment
+
+        # Default checks if the above relaxation didn't apply
+        if base_decl != base_expr_orig:
             print(f"[ Error ] line {line}, position {pos}: "
                   f"pointer base mismatch: '{declared_type}' vs '{expr_type}'")
             raise Exception("Pointer base mismatch")
+
         if pl_decl != pl_expr:
+            # This check is important if bases are same but pointer levels differ,
+            # e.g. char* vs char** or char vs char* (if pl_expr was 0 but pl_decl > 0)
             print(f"[ Error ] line {line}, position {pos}: "
                   f"pointer level mismatch: '{declared_type}' vs '{expr_type}'")
             raise Exception("Pointer level mismatch")

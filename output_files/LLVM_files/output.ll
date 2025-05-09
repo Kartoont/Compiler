@@ -1,4 +1,4 @@
-; ModuleID = "./test_files/parser_tests/test.c"
+; ModuleID = "test_files/parser_tests/test_set_3/LLVMTests/WhileTests/test24.c"
 target triple = "arm64-apple-darwin24.4.0"
 target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-f80:128-n8:16:32:64-S128"
 
@@ -6,35 +6,73 @@ declare i32 @"printf"(i8* %".1", ...)
 
 declare i32 @"scanf"(i8* %".1", ...)
 
-@"x" = internal global i32 5
-@"y" = internal global [4 x i32] [i32 1, i32 2, i32 3, i32 4]
 define dso_local i32 @"main"()
 {
 entry:
-  %".2" = alloca [3 x i32], align 4
-  ; intarr[]={10,20,30};
-  %".3" = alloca [3 x i32]
-  store [3 x i32] [i32 10, i32 20, i32 30], [3 x i32]* %".3"
-  %".5" = bitcast [3 x i32]* %".2" to i8*
-  %".6" = bitcast [3 x i32]* %".3" to i8*
-  call void @"llvm.memcpy.p0i8.p0i8.i64"(i8* %".5", i8* %".6", i64 12, i1 1)
-  store [3 x i32] [i32 10, i32 20, i32 30], [3 x i32]* %".2", align 4
-  %".10" = alloca i32*, align 8
-  ; int*p=arr[1];
-  %".11" = getelementptr [3 x i32], [3 x i32]* %".2", i32 0, i32 1
-  store i32* %".11", i32** %".10", align 8
-  %".14" = bitcast [20 x i8]* @"printf_fmt_0" to i8*
-  ; printf(\"Eerste element: %d\n\",p);
-  %".15" = load i32*, i32** %".10"
-  %".16" = load i32, i32* %".15"
-  %".17" = call i32 (i8*, ...) @"printf"(i8* %".14", i32 %".16")
+  %".2" = alloca i32, align 4
+  ; inta=0;
+  store i32 0, i32* %".2", align 4
+  %".5" = alloca i32, align 4
+  ; inti;
+  store i32 0, i32* %".5"
+  br label %"0_while_cond"
+"0_while_cond":
+  %".9" = load i32, i32* %".5"
+  %".10" = icmp slt i32 %".9", 5
+  %".11" = zext i1 %".10" to i32
+  %".12" = icmp ne i32 %".11", 0
+  br i1 %".12", label %"1_while_body", label %"2_while_end"
+"1_while_body":
+  %".14" = alloca i32, align 4
+  %".15" = load i32, i32* %".5"
+  store i32 %".15", i32* %".14", align 4
+  %".17" = bitcast [3 x i8]* @"printf_fmt_4" to i8*
+  %".18" = load i32, i32* %".14"
+  %".19" = call i32 (i8*, ...) @"printf"(i8* %".17", i32 %".18")
+  br label %"3_for_inc"
+"2_while_end":
+  br label %"5_while_cond"
+"3_for_inc":
+  %".21" = load i32, i32* %".5"
+  %".22" = add i32 %".21", 1
+  store i32 %".22", i32* %".5"
+  br label %"0_while_cond"
+"5_while_cond":
+  %".26" = load i32, i32* %".2"
+  %".27" = icmp slt i32 %".26", 2
+  %".28" = zext i1 %".27" to i32
+  %".29" = icmp ne i32 %".28", 0
+  br i1 %".29", label %"6_while_body", label %"7_while_end"
+"6_while_body":
+  %".31" = load i32, i32* %".2"
+  %".32" = add i32 %".31", 1
+  store i32 %".32", i32* %".2"
+  %".34" = bitcast [8 x i8]* @"printf_fmt_8" to i8*
+  %".35" = load i32, i32* %".2"
+  %".36" = call i32 (i8*, ...) @"printf"(i8* %".34", i32 %".35")
+  br label %"5_while_cond"
+"7_while_end":
+  br label %"10_while_cond"
+"9.dead_after_continue":
+  unreachable
+"10_while_cond":
+  %".40" = icmp ne i32 1, 0
+  br i1 %".40", label %"11_while_body", label %"12_while_end"
+"11_while_body":
+  br label %"12_while_end"
+"12_while_end":
+  %".44" = bitcast [7 x i8]* @"printf_fmt_14" to i8*
+  ; printf(\"b %d b\",5);
+  %".45" = call i32 (i8*, ...) @"printf"(i8* %".44", i32 5)
   ret i32 0
   ; return0;
+"13.dead_after_break":
+  unreachable
 }
 
-declare void @"llvm.memcpy.p0i8.p0i8.i64"(i8* %".1", i8* %".2", i64 %".3", i1 %".4")
-
-@"printf_fmt_0" = private constant [20 x i8] c"Eerste element: %d\0a\00"
+@"printf_fmt_4" = private constant [3 x i8] c"%d\00"
+@"printf_fmt_8" = private constant [8 x i8] c"a %d a\09\00"
+@"printf_fmt_14" = private constant [7 x i8] c"b %d b\00"
 !llvm.module.flags = !{ !0, !1, !2, !3, !4 }
 !llvm.ident = !{ !5 }
 !0 = !{ i32 1, !"wchar_size", i32 4 }
