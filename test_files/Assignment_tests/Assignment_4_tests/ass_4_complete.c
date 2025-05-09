@@ -2,9 +2,9 @@
 
 // --- Enum-definitie en gebruik van enum-constanten in expressies ---
 enum SYS_IO_ReceiverStatusBit {
-    READY,    // 0
-    BUSY,     // 1
-    OFFLINE   // 2
+    READY,
+    BUSY,
+    OFFLINE
 };
 
 enum Color { RED, GREEN, BLUE };
@@ -49,7 +49,7 @@ int main() {
     int count = 0;
     while (count < 5) {
         count++;
-        if (count % 2 == 0) {
+        if (count - 2 == 0) {
             continue;  // even getallen overslaan
         }
         printf("Odd count: %d\n", count);

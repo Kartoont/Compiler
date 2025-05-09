@@ -35,9 +35,9 @@ int main() {
     };
 
     // C‑string literal to char*
-    char *msg = "Hello, LLVM IR!\n";
+    char *msg = "Hello, LLVM IR!";
 
-    printf("%s", msg);   // print string
+    printf("%s\n", msg);   // print string
 
     // Print the value of x in decimal and hex
     printf("You entered: %d (decimal), 0x%x (hex)\n", x, x);

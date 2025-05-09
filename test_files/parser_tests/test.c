@@ -1,16 +1,18 @@
 #include <stdio.h>
 
-int main(){
+// Functie die het maximum van twee getallen retourneert
+int max(int a, int b) {
+    if (a > b) {
+        return a;
+    } else {
+        return b;
+    }
+}
 
-    int a[4] = {1,2,3,4};
-    int* k = a + 2;
-    printf("%d\n", *k);
-
-    printf("%d", 0 > 1);
-
-
-
-
-
+int main() {
+    int x = 10;
+    int y = 20;
+    int resultaat = max(x, y);
+    printf("Het maximum is: %d\n", resultaat);
     return 0;
 }
