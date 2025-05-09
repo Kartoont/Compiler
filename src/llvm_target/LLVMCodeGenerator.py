@@ -421,7 +421,7 @@ class LLVMCodeGenerator:
 
     def visit_DereferenceOfNode(self, node):
         """
-        *expr   ⇒  l‑value pointer, maar in r‑value context de geladen waarde.
+        *expr   =>  l‑value pointer, maar in r‑value context de geladen waarde.
         We detecteren de uitzonderingen (store / scanf‑adress‑list) via
         het parent‑node‑type.
         """
@@ -430,7 +430,6 @@ class LLVMCodeGenerator:
             print("Error: Trying to dereference something that is not a pointer.")
             return None
 
-        # ── r‑value of l‑value? ────────────────────────────────────────────
         parent = getattr(node, "parent_node", None)
         lvalue_context = (
                 parent and (
@@ -481,12 +480,12 @@ class LLVMCodeGenerator:
         """
         Maak opslag voor een declaratie.
 
-        ★  Constante arrays       →  `ir.ArrayType`.
-        ★  Variable‑length arrays →  pointer + runtime `alloca` (alleen in functies).
-        ★  File‑scope VLA         →  fout.
+          Constante arrays       ->  `ir.ArrayType`.
+          Variable‑length arrays ->  pointer + runtime `alloca` (alleen in functies).
+          File‑scope VLA         ->  fout.
 
-            int x[j];        → i32*              (alloca i32, i32 %j)
-            int y[i][4];     → [4 x i32]*        (alloca [4 x i32], i32 %i)
+            int x[j];        -> i32*              (alloca i32, i32 %j)
+            int y[i][4];     -> [4 x i32]*        (alloca [4 x i32], i32 %i)
         """
         var_name     = node.identifier.value
         var_type_str = node.type.value
@@ -513,7 +512,6 @@ class LLVMCodeGenerator:
 
         is_vla = dyn_expr is not None
 
-        # ─── FILE‑SCOPE (builder == None) ────────────────────────────────────
         if self.builder is None:
             if is_vla:
                 raise NotImplementedError(
@@ -535,7 +533,6 @@ class LLVMCodeGenerator:
             self.define_variable(var_name, g)
             return g
 
-        # ─── FUNCTIE‑SCOPE ───────────────────────────────────────────────────
         if is_vla:
             # 1. element‑type opbouwen uit alle *statische* trailing dimensies
             elem_ty = base_ty
@@ -589,11 +586,11 @@ class LLVMCodeGenerator:
         Zet een VLA‑lengte‑expressie om in een i32‑waarde.
 
         expr kan zijn
-        •   een int‑literal,
-        •   een identifier‑string ('j'),
-        •   een echte AST‑node (IdentifierNode, AddSubNode, …).
+        -   een int‑literal,
+        -   een identifier‑string ('j'),
+        -   een echte AST‑node (IdentifierNode, AddSubNode, …).
         """
-        # 1. gewoon getal → constante
+        # 1. gewoon getal -> constante
         if isinstance(expr, int):
             return ir.Constant(ir.IntType(32), expr)
 
@@ -620,9 +617,9 @@ class LLVMCodeGenerator:
         """
         Definieert (declareert + initialiseert) een variabele.
 
-        ‣ Voor scalars blijft alles zoals vroeger.
+        - Voor scalars blijft alles zoals vroeger.
 
-        ‣ Voor **array‑objecten** in functie‑scope maken we nu géén
+        - Voor **array‑objecten** in functie‑scope maken we nu géén
           pseudo‑`ir.Constant` meer als de initializer niet werkelijk
           constant is (zoals `{ &a }`).  We schrijven elk element
           runtime weg met een GEP + store; zo komt er nooit meer
@@ -636,7 +633,6 @@ class LLVMCodeGenerator:
         target_ptr = var_info['ptr']
         target_ty = target_ptr.type.pointee  # bv. [1 x i32*] of i32
 
-        # ───────────────────── file‑scope: ongewijzigd ─────────────────────
         if self.builder is None:
             init_val = self.visit(node.literal)
             if (isinstance(target_ptr, ir.GlobalVariable)
@@ -645,7 +641,6 @@ class LLVMCodeGenerator:
                 target_ptr.initializer = init_val
             return target_ptr
 
-        # ───────────────────── array‑object in functie ─────────────────────
         if isinstance(target_ty, ir.ArrayType) and node.literal.__class__.__name__ == "ArrayNode":
             # alleen 1‑dimensionale init‑lijst is nodig voor dit bug‑fix
             zero = ir.Constant(ir.IntType(32), 0)
@@ -657,7 +652,6 @@ class LLVMCodeGenerator:
                 self.builder.store(elem_val, elem_ptr)
             return target_ptr  # klaar, niets meer te doen
 
-        # ───────────────────── scalars / andere gevallen ───────────────────
         expr_value = self.visit(node.literal)
 
         # pointer‑diepte normaliseren (ongewijzigde logica)
@@ -695,7 +689,6 @@ class LLVMCodeGenerator:
             return None
 
         # Check if this identifier is being used for struct access
-        # If parent is a StructFiledAccessNode and this is the struct_id_node, return the pointer
         if (hasattr(node, 'parent_node') and
                 type(node.parent_node).__name__ == 'StructAndUnionFieldAccessNode' and
                 node.parent_node.struct_id_node == node):
@@ -723,7 +716,7 @@ class LLVMCodeGenerator:
         elif isinstance(node.value, bool):
             return ir.Constant(ir.IntType(1), int(node.value))
         elif isinstance(node.value, str):
-            if len(node.value) == 1:  #  character literal
+            if len(node.value) == 1:  # character literal
                 return ir.Constant(ir.IntType(8), ord(node.value))
 
             # -------- string literal --------
@@ -1220,11 +1213,10 @@ class LLVMCodeGenerator:
 
         idx_vals = [self.visit(i) for i in node.indices]
 
-        # ── (1) pointer‑variabele: int *p  of ons VLA‑pointer‑model ──────────
         if isinstance(info['type'], ir.PointerType) and \
                 not isinstance(info['type'].pointee, ir.ArrayType):
 
-            # ← *Nieuw*: kijk of de alloca al hetzelfde type heeft
+            # ←*Nieuw*: kijk of de alloca al hetzelfde type heeft
             if info['ptr'].type == info['type']:
                 base_ptr = info['ptr']  # VLA‑geval
             else:
@@ -1233,7 +1225,6 @@ class LLVMCodeGenerator:
             elem_ptr = self.builder.gep(base_ptr, idx_vals)  # no leading 0
             return self.builder.load(elem_ptr)
 
-        # ── (2) echt array‑object  int arr[3] … ──────────────────────────────
         elem_ptr = self.get_array_element_ptr(info['ptr'], idx_vals)
         return self.builder.load(elem_ptr)
 
@@ -1331,10 +1322,10 @@ class LLVMCodeGenerator:
                 continue
 
             if self.builder is not None:
-                # binnen een functie → gewone inline‑asm comment
+                # binnen een functie -> gewone inline‑asm comment
                 self.builder.comment(line)
             else:
-                # buiten functies → later bovenaan module zetten
+                # buiten functies -> later bovenaan module zetten
                 self.comments.append(f"; {line}")
 
     def get_array_element_ptr(self, array_ptr, indices):
@@ -1487,12 +1478,6 @@ class LLVMCodeGenerator:
                         arg_val = self.builder.sext(arg_val, ir.IntType(32))
                     else:
                         arg_val = self.builder.trunc(arg_val, ir.IntType(32))
-
-                # # 2) Is het pointer naar [N x i8]? -> bitcast naar i8*
-                # elif (isinstance(pointee, ir.ArrayType) and
-                #       isinstance(pointee.element, ir.IntType) and
-                #       pointee.element.width == 8):
-                #     arg_value = self.builder.bitcast(arg_value, ir.IntType(8).as_pointer())
 
             # %c -> promoted to int
             elif spec == 'c':
@@ -1712,7 +1697,6 @@ class LLVMCodeGenerator:
         merge_block = function.append_basic_block(self.get_next_name())
 
         # Als er elif of else is, moet je een "next_block" hebben
-        # waar je naar springt als de if-conditie niet waar is.
         if node.elif_nodes or node.else_block:
             next_block = function.append_basic_block(self.get_next_name())
         else:
@@ -1730,7 +1714,6 @@ class LLVMCodeGenerator:
 
 
         # Verwerk nu de reeks elif_nodes (als ze bestaan).
-        #
         current_block = next_block
         for idx, elif_node in enumerate(node.elif_nodes):
             self.builder.position_at_end(current_block)
@@ -1741,9 +1724,7 @@ class LLVMCodeGenerator:
 
             # Maak een blok voor de then-tak van de elif, en een blok voor de volgende stap
             elif_then_block = function.append_basic_block(self.get_next_name())
-            # Gaan we na deze elif nóg een elif doen of een else?
-            # Zo ja, maak een nieuw blok voor de volgende stap.
-            # Zo niet, spring direct naar merge.
+            # Gaan we na deze elif nóg een elif doen of een else
             is_last_elif = (idx == len(node.elif_nodes) - 1)
             if is_last_elif and not node.else_block:
                 next_block = merge_block
@@ -1761,9 +1742,7 @@ class LLVMCodeGenerator:
             # Ga door naar het volgende blok (eventueel nog een elif, anders else of merge)
             current_block = next_block
 
-        #
         # Als er een else_block is, verwerk die nu in current_block
-        #
         if node.else_block:
             self.builder.position_at_end(current_block)
             self.visit(node.else_block)
@@ -2109,11 +2088,6 @@ class LLVMCodeGenerator:
             fixed_args.append(self.builder.bitcast(given, expect))
 
         return self.builder.call(callee, fixed_args)
-    # def add_ret_to_merge_block(self, merge_block):
-    #     if not merge_block.instructions or not isinstance(merge_block.instructions[-1], ir.ReturnInstr):
-    #         # Add a return instruction to the merge block
-    #         self.builder.position_at_end(merge_block)
-    #         self.builder.ret_void()
 
     def visit_StructNode(self, node):
         """Visit a Struct node"""
@@ -2313,21 +2287,6 @@ class LLVMCodeGenerator:
             return None
 
         self.builder.store(right, left)
-
-        # # Handle struct or union pointer assignment
-        # struct_or_union_info = self.variables.get(left.name)
-        #
-        # if not struct_or_union_info:
-        #     print(f"Error: Variable '{left.name}' is not declared.")
-        #     # return None
-        #
-        # struct_or_union_type = struct_or_union_info['type']
-        #
-        # if isinstance(struct_or_union_type, ir.LiteralStructType):
-        #     self.builder.store(right, left)
-        # else:
-        #     print(f"Error: '{left.name}' is neither a struct nor a union.")
-        #     return None
 
         return None
 

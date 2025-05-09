@@ -212,31 +212,42 @@ digraph G {
 "node101" -> "node103";
 "node9" -> "node101";
 "node106" [label="printf"];
-"node107" [label="First node value: %d
+"node107" [label="First node name: %s
 "];
 "node106" -> "node107";
 "node108" [label="->"];
 "node109" [label="head"];
 "node108" -> "node109";
-"node110" [label="val"];
+"node110" [label="name"];
 "node108" -> "node110";
 "node106" -> "node108";
 "node9" -> "node106";
 "node111" [label="printf"];
-"node112" [label="Second node value: %d
+"node112" [label="First node value: %d
 "];
 "node111" -> "node112";
 "node113" [label="->"];
-"node114" [label="second"];
+"node114" [label="head"];
 "node113" -> "node114";
 "node115" [label="val"];
 "node113" -> "node115";
 "node111" -> "node113";
 "node9" -> "node111";
-"node116" [label="return"];
-"node117" [label="0"];
+"node116" [label="printf"];
+"node117" [label="Second node value: %d
+"];
 "node116" -> "node117";
+"node118" [label="->"];
+"node119" [label="second"];
+"node118" -> "node119";
+"node120" [label="val"];
+"node118" -> "node120";
+"node116" -> "node118";
 "node9" -> "node116";
+"node121" [label="return"];
+"node122" [label="0"];
+"node121" -> "node122";
+"node9" -> "node121";
 "node6" -> "node9";
 "root" -> "node6";
 }

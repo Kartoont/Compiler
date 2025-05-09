@@ -1,51 +1,251 @@
-# Compiler
-Writing our own compiler for UA_1001WETCOP_2425 Compilers
+# Compiler Project – UA\_1001WETCOP\_2425
 
-## How to run
-To run the compiler, you need to have the following installed:
-- Python
-- Pip
+Een zelfontwikkelde compiler voor het vak Compilers aan de Universiteit Antwerpen. De compiler vertaalt C-code (subset) naar LLVM IR en ondersteunt verschillende incrementele functionaliteiten die per opdracht worden uitgebreid.
 
-To install the required packages, run the following command inside the root of the project: 
+## Team
 
-MacOS / Linux (tested on ubuntu):```python -m venv venv && source venv/bin/activate && pip install -r requirements.txt```
+* Mathis De Herdt
+* Yarne De Block
+* Toon Mennes
 
-Windows:```python -m venv venv && venv\Scripts\activate && pip install -r requirements.txt```
+---
 
-Run the compiler with the following commands:
+## Installatie en Uitvoering
 
-- Rendering the AST:
-```python -m src.main --input input input.c --render_ast ast_output.dot```
-- Rendering the symbol table:
-```python -m src.main --input input input.c --render_symb symb_output.dot```
-- Compile to LLVM:
-```python -m src.main --input input input.c --target_llvm output_file.ll```
+### Benodigdheden
 
-Note: you can combine the commands, for example:
-```python -m src.main --input input input.c --render ast ast output.dot --render symb symb output.dot --target llvm output file.ll```
+* Python 3
+* pip (Python package manager)
 
-To test all the test_files in the test_files folder, run the following command:
-```python -m src.main --test```
+### Installatie van vereisten
 
-Note: while running the test, only the last test will be rendered to the ast and symbol table (the output files will have the same name and therefor get overwritten.
+**MacOS / Linux:**
 
-In case you want to see the ast / symbol table of a specific test file:
-Copy/paste the c code in test.c and run the following command:
-```python -m src.main --input test.c --render_ast ast_output.dot --render_symb symb_output.dot``` 
+```bash
+python -m venv venv && source venv/bin/activate && pip install -r requirements.txt
+```
 
-Or you could run any file inside the parser_tests directory, for example:
-```python -m src.main --input parser_tests/additional_tests/test_file_0.c --render_ast ast_output.dot --render_symb symb_output.dot```
+**Windows:**
 
-If you want to check the output of some test file with printf or callf, you can run the LLVM file located in output_files/LLVM_files
-The command is dependent on the system, but Clang is recommended.
-Alternativally you can use lli.
+```bash
+python -m venv venv && venv\Scripts\activate && pip install -r requirements.txt
+```
 
-Transforming the c code to an AST happens in CSTtoASTTransformer.py.
+### Gebruik
 
-AST -> Dot is done in AST.py.
+* AST genereren:
 
-SymbolTable -> Dot is done in SymbolTable.py.
+```bash
+python -m src.main --input input.c --render_ast ast_output.dot
+```
 
-Note: SymbolTable works fine now, but will need change when working with different scopes.
+* Symbol table genereren:
 
-Done by: Mathis De Herdt, Yarne De Block, Toon Mennes
+```bash
+python -m src.main --input input.c --render_symb symb_output.dot
+```
+
+* Compileren naar LLVM:
+
+```bash
+python -m src.main --input input.c --target_llvm output.ll
+```
+
+* Combinatie van bovenstaande commando’s:
+
+```bash
+python -m src.main --input input.c --render_ast ast_output.dot --render_symb symb_output.dot --target_llvm output.ll
+```
+
+### Testen
+
+* Alle testbestanden in de `test_files` map uitvoeren:
+
+```bash
+python -m src.main --test
+```
+
+* AST/symbol table bekijken van een specifieke test:
+
+```bash
+python -m src.main --input test.c --render_ast ast_output.dot --render_symb symb_output.dot
+```
+
+* Parser-test uitvoeren:
+
+```bash
+python -m src.main --input parser_tests/additional_tests/test_file_0.c --render_ast ast_output.dot --render_symb symb_output.dot
+```
+
+### LLVM-bestanden uitvoeren
+
+Gebruik `clang` of `lli` om `.ll`-bestanden in `output_files/LLVM_files` uit te voeren.
+
+---
+
+## Structuur en Bestanden
+
+* `CSTtoASTTransformer.py` – Zet de CST om in een AST.
+* `AST.py` – Bevat de AST-logica en export naar DOT-formaat.
+* `SymbolTable.py` – Bevat symbol table-logica en visualisatie.
+
+Opmerking: De symbol table ondersteunt momenteel scopes, maar verdere uitbreiding is nodig voor nested scopes.
+
+---
+
+## Overzicht van Functionaliteiten per Opdracht
+
+### Assignment 1: Expressions
+
+* **Doel:** Parser voor rekenkundige expressies en AST-visualisatie.
+
+#### Functionaliteiten
+
+* [X] **(mandatory)** Ondersteuning voor binaire operatoren `+`, `-`, `*`, `/` 
+* [X] **(mandatory)** Ondersteuning voor restoperator `%` 
+* [X] **(mandatory)** Ondersteuning voor verschuivingsoperatoren `<<`, `>>` 
+* [X] **(mandatory)** Ondersteuning voor bitwise-operatoren `&`, `|`, `~`, `^` 
+* [X] **(mandatory)** Ondersteuning voor vergelijkings-operatoren `>`, `<`, `>=`, `<=`, `==`, `!=` 
+* [X] **(mandatory)** Ondersteuning voor logische operatoren `&&`, `||`, `!` 
+* [X] **(mandatory)** Ondersteuning voor unaire `+` en `-` 
+* [X] **(mandatory)** Haakjes om volgorde te overschrijven 
+
+#### AST en Optimalisatie
+
+* [X] **(mandatory)** Bouw eigen AST-structuur (los van ANTLR)
+* [X] **(mandatory)** Constant folding (compile-time evaluatie van literalen)
+* [X] **(mandatory)** Visualisatie van AST in Graphviz DOT-formaat
+
+---
+
+### Assignment 2: Types and Variables
+
+* **Doel:** Ondersteuning voor types, variabelen en semantische foutdetectie.
+
+#### Grammar en Types
+
+* [X] **(mandatory)** `int main() { ... }` functie, foutmelding bij ontbreken
+* [X] **(mandatory)** Ondersteuning voor gereserveerde keywords: `const`, `char`, `int`, `float`
+* [X] **(mandatory)** Literalen: integer, float (fixed point), char
+* [X] **(mandatory)** Variabelen: declaratie, definitie, toewijzing, identifier in expressies
+* [X] **(mandatory)** Pointers: `*` en `&`, inclusief meerdere dereferences (`int**`)
+* [X] **(mandatory)** Constants: `const` pointer types (bijv. `const int*`)
+* [X] **(mandatory)** Impliciete conversies met waarschuwing (float→int→char)
+* [X] **(mandatory)** Expliciete casts (geen waarschuwing)
+* [X] **(mandatory)** Pointer-arithmetic (incl. `p+2`, `p++`, `p - q`)
+* [X] **(mandatory)** Pre- en post-increment/decrement `++`, `--`
+* [X] **(optional)** Const casting trick (cfr. project documentatie) 
+
+#### AST en Semantiek
+
+* [X] **(mandatory)** AST-structuur uitbreiden voor nieuwe types
+* [X] **(mandatory)** Visualisatie AST via DOT
+* [X] **(mandatory)** Constant propagation (identifiers → literalen)
+* [X] **(mandatory)** Syntax error handling met locatie
+* [X] **(mandatory)** Semantische foutanalyse: undeclared vars, redeclaration, type mismatches, assignment to rvalue/const
+* [X] **(EXTRA)** Compound assignment operators
+
+---
+
+### Assignment 3: Comments, Arrays, I/O, LLVM IR
+
+* **Doel:** Ondersteuning voor commentaar, arrays, I/O en LLVM IR generatie.
+
+#### Grammar en Commentaar
+
+* [X] **(mandatory)** Ondersteuning voor multiline en inline comments bewaren in AST
+* [X] **(mandatory)** Bewaar originele statements als comments in gegenereerde LLVM IR
+
+#### Arrays en Strings
+
+* [X] **(mandatory)** Arrays, inclusief multidimensionale
+* [X] **(mandatory)** Array-initialisatie `{...}` met lengtecheck
+* [X] **(mandatory)** Strings als C-strings (`char*`)
+* [ ] **(optional)** Dynamische arrays via `malloc`/`free`
+
+#### I/O en Includes
+
+* [X] **(mandatory)** `#include <stdio.h>`, fout bij gebruik zonder include
+* [X] **(mandatory)** Ondersteuning voor `printf` en `scanf` met codes `%d`, `%x`, `%s`, `%f`, `%c`, `%%`
+
+#### AST, Semantiek, Codegen
+
+* [X] **(mandatory)** AST-structuur uitbreiden voor comments, arrays, I/O
+* [X] **(mandatory)** Visualisatie AST via DOT
+* [X] **(mandatory)** Semantische checks: array types, index type, initializer length
+* [X] **(mandatory)** Code generation visitor → LLVM IR file
+
+---
+
+### Assignment 4: Loops, Conditionals, Scopes
+
+* **Doel:** Ondersteuning voor loops, conditionals en scoping.
+
+#### Grammar
+
+* [X] **(mandatory)** `if` / `else` (curly braces verplicht)
+* [X] **(optional)** `else if`
+* [X] **(mandatory)** `while`, `for`, `break`, `continue` (for → while transformatie)
+* [X] **(mandatory)** Anonieme scopes `{ ... }`
+* [X] **(mandatory)** `switch`, `case`, `break`, `default` (optioneel implementeren via `if`-AST)
+* [X] **(mandatory)** Enumeraties (`enum` als ints)
+
+#### AST, Semantiek, Codegen
+
+* [X] **(mandatory)** AST uitbreiden voor loops, conditionals, enums
+* [X] **(mandatory)** Visualisatie AST via DOT
+* [X] **(mandatory)** Semantische analyse: scope-aware symbol table
+* [X] **(mandatory)** Codegen uitbreiden voor LLVM IR (loops, condities, switch)
+
+---
+
+### Assignment 5: Functions and Headers
+
+* **Doel:** Ondersteuning voor functies, headers en pre-processing.
+
+#### Grammar en Pre-processor
+
+* [X] **(mandatory)** Function scopes en lokale/globale variabelen
+* [X] **(mandatory)** Functies: declaratie, definitie, oproep (incl. recursie)
+* [X] **(mandatory)** Parameters pass-by-value en pointers, `void` return
+* [ ] **(optional)** Function overloading op aantal/type parameters
+* [X] **(mandatory)** `#define` (eenvoudige vervanging)
+* [X] **(mandatory)** `#include "file.h"`
+* [X] **(optional)** Include guards
+
+#### AST, Semantiek, Optimalisaties, Codegen
+
+* [X] **(mandatory)** AST uitbreiden voor functies en pre-processor
+* [X] **(mandatory)** Visualisatie AST via DOT
+* [X] **(mandatory)** Semantische checks: return type, forward decl vs def, argument types, call order, redeclarations
+* [X] **(mandatory)** Optimalisaties: dead/unreachable code removal na `return`, `break`, `continue`
+* [ ] **(optional)** Lint unused vars, onwaar voorwaarden code removal
+* [X] **(mandatory)** Code generation naar LLVM IR voor functies
+
+---
+
+### Assignment 6: Advanced Features
+
+* **Doel:** Ondersteuning voor typedefs, structs, unions, file I/O en geavanceerde types.
+
+#### Functionality
+
+* [X] **(mandatory)** `typedef` voor bestaande types (incl. structs/unions)
+* [X] **(mandatory)** Structs met primitieve velden, arrays, enums, pointers
+* [ ] **(optional)** Nested structs (waarde), struct-arrays
+* [ ] **(optional)** Dynamische allocatie van structs via `malloc`/`free`
+* [X] **(optional)** Unions
+* [ ] **(optional)** Functie-pointers met alle checks 
+* [ ] **(optional)** File I/O: `fgets`, `fputs`, (optioneel `FILE*`)
+* [ ] **(optional)** Dynamische strings (`malloc`/`free`)
+
+#### AST, Semantiek, Codegen
+
+* [X] **(mandatory)** AST uitbreiden voor typedefs, structs, unions
+* [X] **(mandatory)** Visualisatie AST via DOT
+* [X] **(mandatory)** Semantische checks: struct/union member access
+* [X] **(mandatory)** Code generation naar LLVM IR voor nieuwe types
+
+---
+
+*Dit project werd gerealiseerd in het kader van het vak Compilers, Bachelor Informatica, Universiteit Antwerpen 2024–2025.*

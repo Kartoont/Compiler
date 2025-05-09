@@ -263,7 +263,7 @@ class CSTtoASTTransformer(GrammarVisitor):
     # ---------------------------------------------------------------------
     def visitMainFunction(self, ctx: GrammarParser.MainFunctionContext):
         # --------------------------------------------------
-        # 0.  symbol-table voor main() aanmaken  <--- NIEUW
+        # 0.  symbol-table voor main() aanmaken
         # --------------------------------------------------
         if "main" not in self.symbol_tables:
             self.symbol_tables["main"] = SymbolTable("main")
@@ -1130,14 +1130,6 @@ class CSTtoASTTransformer(GrammarVisitor):
         lt = self.infer_type(left)
         rt = self.infer_type(right)
 
-        # Hoewel pointervergelijkingen in C deels mogen (bv. ==, !=, <, >),
-        # kun je hier ook extra checks doen. Voor nu laten we het basis-check:
-        # unify de types, maar als er pointers zijn en je doet < of >, is dat
-        # in C ook niet per se altijd geldig (maar sommige compilers laten het toe).
-        # Je kunt hier streng zijn en error geven voor <, > tussen pointers.
-        # Voor de demo roepen we de basis-check niet aan, want relational is iets anders
-        # en we willen geen pointer + pointer. Desgewenst kun je hier extra pointer-checks doen.
-
         left, right = self.unify_types(left, right)
 
         # Dit checkt of de identifiers gedefinieerd zijn maar ook of ze const zijn.
@@ -1528,10 +1520,6 @@ class CSTtoASTTransformer(GrammarVisitor):
         original_rhs_cst_node = ctx.getChild(2)
         original_rhs_text_for_messages = original_rhs_cst_node.getText()
 
-        # --- AST Transformation Logic ---
-
-        # Case 1: RHS is an array identifier, and LHS is a pointer (e.g., int* p = arr;)
-        # This implicitly converts 'arr' to '&arr[0]'
         if isinstance(expr_node, IdentifierNode):
             rhs_var_name = expr_node.value
             # Ensure identifier is defined before trying to get its type
@@ -1582,25 +1570,17 @@ class CSTtoASTTransformer(GrammarVisitor):
                     print(f"[ Info ] line {line}, pos {pos}: Transforming RHS '{original_rhs_text_for_messages}' "
                           f"to '&{addressed_var_name}[0]' for assignment to '{declared_type_str}'.")
 
-        # --- End of AST Transformation Logic ---
 
-        # Set self.current_expr_node to the (potentially transformed) expr_node.
-        # This is used by check_pointer_compatibility for the NULL pointer check (0 assigned to pointer).
+
         self.current_expr_node = expr_node
 
         declared_type_is_const = False
         if declared_type_str.startswith("const "):
             declared_type_is_const = True
-            # declared_type_str_no_const = declared_type_str.replace("const ", "", 1) # Use this for type rank if needed
             if self.current_function is not None:  # Should always be true here unless global
-                # Ensure expr_node can be evaluated to a constant value if LHS is const
-                # This part is for `const int c = 10;`
-                # If expr_node is a LiteralNode or can be folded to one.
                 constant_value = None
                 if isinstance(expr_node, LiteralNode):
                     constant_value = expr_node.value
-                # Add more complex constant folding if necessary here to determine constant_value
-                # For now, we assume direct literal or already folded.
 
                 if constant_value is not None:
                     st = self.symbol_tables[self.current_function]
@@ -1611,7 +1591,6 @@ class CSTtoASTTransformer(GrammarVisitor):
         expr_type = self.infer_type(expr_node)
 
         # Array initialization logic (e.g. char x[] = "abc"; int arr[] = {1,2,3}; )
-        # This needs to use the potentially transformed expr_node.
         base_t_decl, dims_decl = parse_array_type(declared_type_str)
 
         if dims_decl and dims_decl[0] == 0 and isinstance(expr_node, ArrayNode):  # e.g. int arr[] = {1,2,3}
@@ -1676,14 +1655,6 @@ class CSTtoASTTransformer(GrammarVisitor):
                 # check_array_initializer might need self as an argument if it uses self.type_ranks etc.
                 check_array_initializer(expr_node, base_t_decl, dims_decl, self, line, pos)
             elif not declared_type_is_const:  # Allow const int x; but not int x[]; without initializer
-                # If it's an array declaration, it needs an initializer unless it's extern or a function parameter
-                # For local/global definitions, an initializer is generally expected or it's uninitialized.
-                # For this context (DefinitionNode), an initializer is present by grammar rule `declaration '=' expr`.
-                # This `else` might be for cases where expr_node is not an ArrayNode but should be.
-                # e.g. int x[2] = y; (where y is not an array initializer) - this should be a type error
-                # This part is complex and depends on how flexible you want assignments to arrays to be.
-                # Standard C doesn't allow direct assignment to array identifiers post-initialization.
-                # During initialization, an initializer list or compatible type (like string for char array) is needed.
                 if not (base_t_decl == 'char' and isinstance(expr_node, LiteralNode) and isinstance(expr_node.value,
                                                                                                     str)):  # already handled
                     print(f"[ Error ] line {line}, pos {pos}: array definition for '{dec_node.identifier.value}' "
@@ -1700,13 +1671,8 @@ class CSTtoASTTransformer(GrammarVisitor):
             expr_rank = self.type_ranks.get(expr_base_t, -1)
 
             if declared_rank != -1 and expr_rank != -1:  # Both are known scalar types
-                # Perform type casting if ranks differ
-                # Note: C standard performs "usual arithmetic conversions". This is a simplified rank-based cast.
-                # If declared_type is float and expr_type is int, expr_node is cast to float.
-                # If declared_type is int and expr_type is float, expr_node is cast to int (truncation).
-                if expr_rank < declared_rank:  # Promote expr_node to declared_type
-                    if not isinstance(expr_node, CastNode) or expr_node.type.value != declared_type_str:
-                        expr_node = CastNode(TypeNode(declared_type_str), expr_node)
+                if not isinstance(expr_node, CastNode) or expr_node.type.value != declared_type_str:
+                    expr_node = CastNode(TypeNode(declared_type_str), expr_node)
                 elif expr_rank > declared_rank:  # Demote/Cast expr_node to declared_type
                     if not isinstance(expr_node, CastNode) or expr_node.type.value != declared_type_str:
                         expr_node = CastNode(TypeNode(declared_type_str), expr_node)
@@ -1717,13 +1683,6 @@ class CSTtoASTTransformer(GrammarVisitor):
         return DefinitionNode(dec_node, expr_node)
 
     def visitDeclaration(self, ctx: GrammarParser.DeclarationContext):
-        """
-        E.g.:
-          int x
-          float matrix[3][4]
-        We'll build a DeclarationNode(TypeNode(...), IdentifierNode(...))
-        and store them in the symbol table.
-        """
         line = ctx.start.line
         pos = ctx.start.column
 
@@ -1731,11 +1690,9 @@ class CSTtoASTTransformer(GrammarVisitor):
         is_const = (ctx.getChild(0).getText() == 'const')
         offset = 1 if is_const else 0
 
-        # Next child is the type
         type_ctx = ctx.getChild(offset)
         type_node = self.visit(type_ctx)
         id_or_const_ctx = ctx.getChild(offset + 1)
-        # check if type exists
         doesTypeExist(type_node.value, self)
 
         if is_const:
@@ -1744,10 +1701,6 @@ class CSTtoASTTransformer(GrammarVisitor):
         else:
             # Might be ID
             id_node = IdentifierNode(id_or_const_ctx.getText())
-
-        # Now handle repeated `[ expr? ]` for arrays
-        # The grammar: declaration : (const)? type ID ('[' expr? ']')*
-        # So after offset+2, we may have multiple bracket pairs
         child_idx = offset + 2
         array_dimensions = []
         while child_idx < ctx.getChildCount():
@@ -1802,9 +1755,6 @@ class CSTtoASTTransformer(GrammarVisitor):
     # ------------------------------------------------
 
     def _strip_qualifiers(self, t: str) -> str:
-        """
-        Verwijder alle kwalificaties ('const ', 'volatile ', …) uit een type-string.
-        """
         QUALIFIERS = ("const ")  # voeg er gerust meer toe
 
         if not t:
@@ -1827,20 +1777,17 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         entry = self.functions.get(fname)
 
-        # ───── Impliciete declaratie ─────
         if entry is None:
             raise ValueError(f"[Error] line {line}, pos {pos}: "
                              f"function '{fname}' is used but not declared.")
 
         ret_t, param_ts = entry["signature"]
 
-        # ───── Aantal parameters checken ─────
         if len(arg_nodes) != len(param_ts):
             raise Exception(f"[Error] line {line}, pos {pos}: "
                             f"function '{fname}' expects {len(param_ts)} argument(s) "
                             f"but {len(arg_nodes)} provided")
 
-        # ───── Type-conversies / promoties ─────
         new_args = []
         for idx, (arg, ptype) in enumerate(zip(arg_nodes, param_ts), 1):
             atype = self.infer_type(arg)
@@ -1913,8 +1860,6 @@ class CSTtoASTTransformer(GrammarVisitor):
                   f"use of undefined variable '{var_name}' in scope '{self.current_function}'")
             raise Exception("Undefined variable")
 
-        # Variabele is gevonden, check op type-restricties
-        var_type = symbol_info
 
         return True
 
@@ -1969,15 +1914,8 @@ class CSTtoASTTransformer(GrammarVisitor):
         base_type = "".join(base).strip()
         return base_type, pointer_level
 
-        # ─────────────────────────────────────────────────────────────────────
-        # CSTtoASTTransformer.py   (only the method below changed)
-        # ─────────────────────────────────────────────────────────────────────
-
     def infer_type(self, node):
-        """
-        Best‑effort guess for C scalar / pointer types.
-        """
-        # ── literals ──────────────────────────────────────────────────
+
         if isinstance(node, LiteralNode):
             val = node.value
             if isinstance(val, (int, float)):            # already numeric
@@ -2002,7 +1940,6 @@ class CSTtoASTTransformer(GrammarVisitor):
                 # everything else → C string literal = char *
                 return 'char*'
 
-        # ── 2. identifiers ────────────────────────────────────────────
         if isinstance(node, IdentifierNode):
             t = self.get_symbol_type_for_id(node.value)
 
@@ -2051,8 +1988,6 @@ class CSTtoASTTransformer(GrammarVisitor):
 
             return None
 
-        # ── 3. casts, unary, binary, address‑of, dereference, etc. ─────
-        #     (unchanged, left here for context)
         if isinstance(node, CastNode):
             cast_type = node.type.value
             return cast_type.replace("const ", "")
@@ -2219,32 +2154,17 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         if pl_decl == 0 and pl_expr == 0:  # Neither are pointers
             # This function primarily deals with pointer compatibility.
-            # Non-pointer type mismatches are handled elsewhere or assumed compatible if this function is reached.
             return
-
-        # Relaxation for cases like: T* ptr = &array_of_T;
-        # Example: char* c = &x; (where x is char[2])
-        # declared_type: char* (base_decl="char", pl_decl=1)
-        # expr_type: char[2]* (base_expr_orig="char[2]", pl_expr=1) which represents char (*)[2]
         if pl_decl > 0 and pl_expr == pl_decl:  # Both are pointers of the same level
-            # parse_array_type is assumed to be available from TransformHelperFunctions
-            # It should take a type string like "char[2]" and return ("char", [dims])
-            # or "char" and return ("char", [])
             ultimate_base_of_expr, dims_of_expr_base = parse_array_type(base_expr_orig)
 
             if dims_of_expr_base:  # True if base_expr_orig was an array type itself (e.g., "T[N]")
                 if ultimate_base_of_expr == base_decl:
-                    # This means declared type is T* and expression type is (Array of T)*.
-                    # e.g., declared_type = "char*", expr_type = "char[2]*"
-                    # base_decl = "char"
-                    # base_expr_orig = "char[2]", from which ultimate_base_of_expr="char"
-                    # This allows char* = &(char_array_variable);
                     print(f"[ Info ] line {line}, position {pos}: "
                           f"Allowing assignment of pointer-to-array '{expr_type}' to pointer '{declared_type}'. "
                           "This is a common C relaxation (e.g., char* p = &char_array_var; is often treated as p = char_array_var;).")
                     return  # Relaxed rule: allow assignment
 
-        # Default checks if the above relaxation didn't apply
         if base_decl != base_expr_orig:
             print(f"[ Error ] line {line}, position {pos}: "
                   f"pointer base mismatch: '{declared_type}' vs '{expr_type}'")
@@ -2252,7 +2172,6 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         if pl_decl != pl_expr:
             # This check is important if bases are same but pointer levels differ,
-            # e.g. char* vs char** or char vs char* (if pl_expr was 0 but pl_decl > 0)
             print(f"[ Error ] line {line}, position {pos}: "
                   f"pointer level mismatch: '{declared_type}' vs '{expr_type}'")
             raise Exception("Pointer level mismatch")
@@ -2263,18 +2182,11 @@ class CSTtoASTTransformer(GrammarVisitor):
             var_name = node.value
             if var_name in st.symbols:
                 var_type = st.symbols[var_name]
-                # Bepaal of de variabele een pointer zelf is, en of deze pointer constant is
-                # Of de variabele zelf is een gewone const (zonder pointer)
 
                 base_type, pointer_level = self.split_base_and_pointerlevel(var_type)
-                # Verwijder eventuele spaties om makkelijker te zoeken
                 normalized_type = var_type.replace(" ", "")
 
-                # Controleer of we te maken hebben met een pointervariabele
                 if pointer_level > 0:
-                    # Pointer.
-                    # Als de pointer zelf constant is, staat ergens iets als `*const` in de declaratie,
-                    # bijvoorbeeld "int*const" of "constint*const".
                     if "*const" in normalized_type:
                         # Dan is het een constant pointervariabele
                         const_val = st.get_constant(var_name)
@@ -2289,10 +2201,6 @@ class CSTtoASTTransformer(GrammarVisitor):
         return node
 
     def unify_scalar(self, node: TreeNode, target_type: str) -> TreeNode:
-        """
-        If node is already the target_type, do nothing.
-        Otherwise cast node to that type, if possible.
-        """
         node_type = self.infer_type(node)
         if not node_type:
             # fallback: cast
@@ -2306,11 +2214,6 @@ class CSTtoASTTransformer(GrammarVisitor):
         return CastNode(TypeNode(target_type), node)
 
     def visitArgumentList(self, ctx: GrammarParser.ArgumentListContext):
-        """
-        Leest de argumentList:
-            expr (',' (expr | ID ('[' expr ']')*) )*
-        en geeft een Python-list van AST-knooppunten terug.
-        """
         if ctx is None:
             return []
 
@@ -2319,14 +2222,12 @@ class CSTtoASTTransformer(GrammarVisitor):
         child_count = ctx.getChildCount()
         i = 0
 
-        # 1) De grammar zegt dat het eerste onderdeel een expr is (bv. de format-string in printf).
-        first_expr_ctx = ctx.expr(0)  # expr(0) bestaat volgens de grammar altijd
+        first_expr_ctx = ctx.expr(0)
         first_node = self.visit(first_expr_ctx)
         args.append(first_node)
         i += 1
 
-        # 2) Nu alle extra argumenten (expr of ID[...]...).
-        expr_index = 1  # We hebben al expr(0) verwerkt, dus we beginnen met expr(1)
+        expr_index = 1
 
         while i < child_count:
             child = ctx.getChild(i)
@@ -2380,7 +2281,6 @@ class CSTtoASTTransformer(GrammarVisitor):
         condition_node = self.visit(ctx.condition())
         then_block = self.visit(ctx.thenBranch)
 
-        # 3. Maak de IfNode
         if_node = IfNode(
             condition=condition_node,
             then_block=then_block,
@@ -2388,14 +2288,11 @@ class CSTtoASTTransformer(GrammarVisitor):
             elif_nodes=[]
         )
 
-        # 4. Verwerk alle else-if blokken
-        #    (ctx.elseIfStatement() geeft waarschijnlijk een lijstje met 'else if'-delen)
         if ctx.elseIfStatement():
             for else_if_ctx in ctx.elseIfStatement():
                 else_if_node = self.visitElseIfStmt(else_if_ctx)
                 if_node.add_elif_block(else_if_node)
 
-        # 5. Verwerk de else-branch (indien aanwezig)
         if ctx.elseStatement():
             else_block = self.visitElseStmt(ctx.elseStatement())
             if_node.else_block = else_block  # of else_block.else_block, afhankelijk van jouw AST-structuur
@@ -2405,12 +2302,6 @@ class CSTtoASTTransformer(GrammarVisitor):
     def visitElseIfStmt(self, ctx: GrammarParser.ElseIfStmtContext):
         # Evalueer de voorwaarde voor de else-if branch
         condition_node = self.visit(ctx.condition())
-
-        # Bouw de block voor de else-if-tak
-        # then_block = BlockNode(isDifferentScope=True)
-        # for stmt in ctx.thenBranch.statement():
-        #     stmt_node = self.visit(stmt)
-        #     then_block.add_statement(stmt_node)
         then_block = self.visit(ctx.thenBranch)
 
         # Maak een ElseIfNode en geef die terug
@@ -2418,10 +2309,6 @@ class CSTtoASTTransformer(GrammarVisitor):
         return else_if_node
 
     def visitElseStmt(self, ctx: GrammarParser.ElseStmtContext):
-        # else_block = BlockNode(isDifferentScope=True)
-        # for stmt in ctx.elseBranch.statement():
-        #     stmt_node = self.visit(stmt)
-        #     else_block.add_statement(stmt_node)
         else_block = self.visit(ctx.elseBranch)
 
         return ElseNode(None, else_block, None)
@@ -2640,18 +2527,9 @@ class CSTtoASTTransformer(GrammarVisitor):
         return FunctionDeclarationNode(return_type_node, function_name_node, args)
 
     def visitFunctionArgumentList(self, ctx: GrammarParser.FunctionArgumentListContext):
-        """
-        Verwerkt alle parameters in een functionArgumentList,
-        bv:   (const)? int x [][...], float y  ...
-        en geeft een lijst van bijv. DeclarationNodes terug.
-        """
         parameters = []
         if not ctx:
             return parameters
-
-        # De grammar definieert dat er meerdere parameters kunnen staan, gescheiden door komma's.
-        # We kunnen ze dus splitsen door te kijken naar subregels of kinderen.
-        # Hier gebruiken we vaak ctx.getChildren() en filteren we komma’s weg.
         child_list = [c for c in ctx.getChildren() if c.getText() != ',']
 
         i = 0
@@ -2662,7 +2540,6 @@ class CSTtoASTTransformer(GrammarVisitor):
                 maybe_const = 'const'
                 i += 1
 
-            # Vervolgens het type (int, float, char, etc. eventueel met *)
             type_node = self.visit(child_list[i])  # Dit zou moeten resulteren in een TypeNode
             i += 1
 
@@ -2671,8 +2548,6 @@ class CSTtoASTTransformer(GrammarVisitor):
             param_id_node = IdentifierNode(param_name)
             i += 1
 
-            # Check of er array-dimensies zijn: '[' expr? ']' mogelijk herhaald.
-            # Zolang het volgende token '[' is, parsen we die.
             while i < len(child_list) and child_list[i].getText() == '[':
                 i += 1  # sla '[' over
                 # check expr of ']'?
@@ -2683,19 +2558,14 @@ class CSTtoASTTransformer(GrammarVisitor):
                     # Sluitende ']'
                     if child_list[i].getText() == ']':
                         i += 1
-                    # Voeg deze dimensie toe aan de type-beschrijving
-                    # bijv. type_node.value += f"[{dim_expr.value}]"
-                    # Of maak er later in je AST-structuur iets voor
                     type_node.value += f"[{dim_expr.value}]"
                 else:
                     # Direct ']' => ongespecificeerde arraydim
                     i += 1
                     type_node.value += "[]"
 
-            # Bouw een DeclarationNode om de parameter in de AST te representeren
             param_decl_node = DeclarationNode(type_node, param_id_node)
 
-            # Als 'const' van toepassing is, voeg dat toe aan de type-string
             if maybe_const:
                 param_decl_node.type.value = "const " + param_decl_node.type.value
 
@@ -2785,7 +2655,7 @@ class CSTtoASTTransformer(GrammarVisitor):
         for arg_list_ctx in ctx.argumentList():
             args.extend(self.visitArgumentList(arg_list_ctx))
 
-        # <<< NIEUW >>>
+        # <<<  >>>
         args = self._check_function_call(fname, args, line, pos)
 
         return FunctionCallNode(fname_node, args)

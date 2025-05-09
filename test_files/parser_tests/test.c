@@ -1,7 +1,7 @@
 #include <stdio.h>
 
 // Functie die het maximum van twee getallen retourneert
-int max(int a, int b) {
+int  max(int a, int b) {
     if (a > b) {
         return a;
     } else {
@@ -15,4 +15,6 @@ int main() {
     int resultaat = max(x, y);
     printf("Het maximum is: %d\n", resultaat);
     return 0;
+    printf("THIS IS NOT COMPILED\n");
+
 }
