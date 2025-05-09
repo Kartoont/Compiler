@@ -75,7 +75,7 @@ functionDeclaration
     ;
 
 functionDefinition
-    : (const)? returnType ID '(' functionArgumentList ')' block
+    : (const)? returnType ID '(' functionArgumentList ')' block ';'
     ;
 
 functionArgumentList
@@ -178,7 +178,9 @@ initElement
 
 type
     : 'void' STAR*
-    | ('char' | 'int' | 'float') STAR*
+    | 'char' STAR*
+    | 'int' STAR*
+    | 'float' STAR*
     | 'struct' ID STAR *
     | 'enum' ID STAR *
     | ID

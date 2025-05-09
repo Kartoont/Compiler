@@ -6,31 +6,29 @@ declare i32 @"printf"(i8* %".1", ...)
 
 declare i32 @"scanf"(i8* %".1", ...)
 
+define dso_local i32 @"printthings"(i8* %"z")
+{
+entry:
+  %"z.1" = alloca i8*, align 8
+  store i8* %"z", i8** %"z.1"
+  %".4" = bitcast [3 x i8]* @"printf_fmt_0" to i8*
+  %".5" = load i8*, i8** %"z.1"
+  %".6" = call i32 (i8*, ...) @"printf"(i8* %".4", i8* %".5")
+  ret i32 5
+}
+
+@"printf_fmt_0" = private constant [3 x i8] c"%s\00"
 define dso_local i32 @"main"()
 {
 entry:
-  %".2" = alloca i32, align 4
-  ; inta=1;
-  store i32 1, i32* %".2", align 4
-  %".5" = alloca [1 x i32*], align 8
-  ; int*c[1]={&a};
-  %".6" = getelementptr [1 x i32*], [1 x i32*]* %".5", i32 0, i32 0
-  store i32* %".2", i32** %".6"
-  %".9" = alloca i32**, align 8
-  ; int**t=c;
-  %".10" = getelementptr [1 x i32*], [1 x i32*]* %".5", i32 0, i32 0
-  store i32** %".10", i32*** %".9", align 8
-  %".13" = bitcast [3 x i8]* @"printf_fmt_0" to i8*
-  ; printf(\"%d\",**t);
-  %".14" = load i32**, i32*** %".9"
-  %".15" = load i32*, i32** %".14"
-  %".16" = load i32, i32* %".15"
-  %".17" = call i32 (i8*, ...) @"printf"(i8* %".13", i32 %".16")
+  %".2" = bitcast [6 x i8]* @"str_0" to i8*
+  ; printthings(\"jajaj\");
+  %".3" = call i32 @"printthings"(i8* %".2")
   ret i32 0
   ; return0;
 }
 
-@"printf_fmt_0" = private constant [3 x i8] c"%d\00"
+@"str_0" = private constant [6 x i8] c"jajaj\00"
 !llvm.module.flags = !{ !0, !1, !2, !3, !4 }
 !llvm.ident = !{ !5 }
 !0 = !{ i32 1, !"wchar_size", i32 4 }

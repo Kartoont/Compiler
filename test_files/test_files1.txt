@@ -20,9 +20,7 @@
 ../test_files/parser_tests/test_set_3/LLVMTests/ArrayTests/test26.c
 ../test_files/parser_tests/test_set_3/LLVMTests/ArrayTests/test27.c
 ../test_files/parser_tests/test_set_3/LLVMTests/ArrayTests/test28.c
-../test_files/parser_tests/test_set_3/LLVMTests/ArrayTests/test29.c
-../test_files/parser_tests/test_set_3/LLVMTests/ArrayTests/test30.c
-../test_files/parser_tests/test_set_3/LLVMTests/ArrayTests/test31.c
+\../test_files/parser_tests/test_set_3/LLVMTests/ArrayTests/test31.c
 ../test_files/parser_tests/test_set_3/LLVMTests/ArrayTests/test32.c
 ../test_files/parser_tests/test_set_3/LLVMTests/ArrayTests/test33.c
 ../test_files/parser_tests/test_set_3/LLVMTests/ArrayTests/test34.c

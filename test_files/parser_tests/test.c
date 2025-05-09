@@ -1,9 +1,11 @@
 #include <stdio.h>
 
+int printthings(char* z){
+    printf("%s", z);
+    return 5;
+};
+
 int main(){
-    int a = 1;
-    int* c[1] = {&a};
-    int** t = c;
-    printf("%d", **t);
+    printthings("jajaj");
     return 0;
 }
