@@ -75,7 +75,7 @@ functionDeclaration
     ;
 
 functionDefinition
-    : (const)? returnType ID '(' functionArgumentList ')' block ';'
+    : (const)? returnType ID '(' functionArgumentList ')' block ';'?
     ;
 
 functionArgumentList

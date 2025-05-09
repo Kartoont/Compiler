@@ -11,6 +11,7 @@ int main(){
     printf("%c", *c);
 
     k + 3;
+
     printf("%c", *(k+2));
 
     return 0;

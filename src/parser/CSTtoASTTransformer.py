@@ -2004,7 +2004,13 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         # ── 2. identifiers ────────────────────────────────────────────
         if isinstance(node, IdentifierNode):
-            return self.get_symbol_type_for_id(node.value)
+            t = self.get_symbol_type_for_id(node.value)
+
+            if t and '[' in t:
+                base, _dims = parse_array_type(t)  # "int[4]"  →  ("int", [4])
+                return base + '*'  # ->  "int*"
+
+            return t
 
         if isinstance(node, ConstNode):
             return self.get_symbol_type_for_id(node.value)
@@ -2085,16 +2091,18 @@ class CSTtoASTTransformer(GrammarVisitor):
         return None
 
     def richer_type(self, t1, t2):
-        if not t1:
-            return t2
-        if not t2:
+        if not t1:  return t2
+        if not t2:  return t1
+
+        if '*' in t1 and '*' not in t2:
             return t1
-        # If either is pointer
+        if '*' in t2 and '*' not in t1:
+            return t2
+
+        # existing logic
         if '*' in t1 or '*' in t2:
-            if t1 == t2:
-                return t1
-            return None
-        # Among 'char','int','float', pick the bigger rank
+            return t1 if t1 == t2 else None
+
         r1 = self.type_ranks.get(t1, -1)
         r2 = self.type_ranks.get(t2, -1)
         return t1 if r1 >= r2 else t2

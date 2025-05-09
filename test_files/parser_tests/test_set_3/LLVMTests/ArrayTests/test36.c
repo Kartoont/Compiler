@@ -10,8 +10,6 @@ int main(){
 
     printf("%c", *c);
 
-    printf("%c", *(k+2));
-
 
     return 0;
 }

@@ -702,11 +702,11 @@ class LLVMCodeGenerator:
             return var_info.type.pointee
 
         # Als het een array is, retourneer de pointer naar het eerste element.
-        if isinstance(var_info, ir.ArrayType):
-            var_info_type_element = self.variables.get(var_name)['type'].element
-            return self.builder.bitcast(var_info, ir.PointerType(var_info_type_element))
-        else:
-            # Voor scalars, voer een load uit.
+        if (isinstance(var_info.type, ir.PointerType) and isinstance(var_info.type.pointee, ir.ArrayType)):
+            zero = ir.Constant(ir.IntType(32), 0)
+            return self.builder.gep(var_info, [zero, zero], inbounds=True)
+
+        if isinstance(var_info.type, ir.PointerType):
             return self.builder.load(var_info)
 
     def visit_LiteralNode(self, node):
