@@ -2588,13 +2588,3 @@ class LLVMCodeGenerator:
             self.builder.position_at_end(block)
 
         self._pending_comment = None
-
-    def _load_to_int(self, val):
-        """Laad telkens door zolang we nog een pointer naar i32 zijn."""
-        while isinstance(val.type, ir.PointerType):
-            if isinstance(val.type.pointee, ir.IntType):
-                val = self.builder.load(val)
-            else:
-                # pointer naar pointer → eerst één keer load en verder kijken
-                val = self.builder.load(val)
-        return val
