@@ -2,6 +2,11 @@
 
 Een zelfontwikkelde compiler voor het vak Compilers aan de Universiteit Antwerpen. De compiler vertaalt C-code (subset) naar LLVM IR en ondersteunt verschillende incrementele functionaliteiten die per opdracht worden uitgebreid.
 
+Uitlegvideo:
+  https://www.youtube.com/watch?v=N8nBDgVONjU   
+
+De opgave voor eigen tests uit te voeren dmv het script staat bij de sectie "Gebruik", voor onze tests kan je gaan naar de sectie "Testen".
+
 ## Team
 
 * Mathis De Herdt
@@ -74,7 +79,7 @@ python -m src.main --input input.c --render_ast ast_output.dot --render_symb sym
 
 ### Testen
 
-* Alle testbestanden in de `test_files` map uitvoeren:
+* Al onze eigen testbestanden in de `test_files` map uitvoeren: (voor zelf tests uit te voeren zie boven bij sectie "Gebruik")
 
 ```bash
 python -m src.main --test
