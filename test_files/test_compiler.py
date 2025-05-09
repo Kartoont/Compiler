@@ -6,7 +6,7 @@ import pytest
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 
 # Pad naar test_files.txt (zorg dat dit bestand in dezelfde directory staat als dit pytest-bestand)
-TEST_FILES_PATH = os.path.join(os.path.dirname(__file__), "test_files.txt")
+TEST_FILES_PATH = os.path.join(os.path.dirname(__file__), "test_files1.txt")
 
 EXPECTED_FAILING_FILES = [  # door undifined behavior bv of extremere gevallen van pointers, unsupported door gcc maar wel door ons, scanf met input etc...
     "test_file_25.c",

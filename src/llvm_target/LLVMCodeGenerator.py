@@ -1075,10 +1075,11 @@ class LLVMCodeGenerator:
                     return ir.Constant(new_type, expr_value.constant)
                 # Narrowing
                 elif expr_value.type.width > new_type.width:
-                    if(node.type.value == 'char'):
-                        return ir.Constant(new_type, ord(str(expr_value.constant)))
-                    else:
-                        return ir.Constant(new_type, expr_value.constant)
+                    if node.type.value == 'char':
+                        if isinstance(expr_value.constant, int):
+                            return ir.Constant(new_type, str(expr_value.constant))  # '97' in plaats van 'a'
+                        else:
+                            return ir.Constant(new_type, str(expr_value.constant))
                 else:
                     return expr_value
 
