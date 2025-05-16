@@ -1,5 +1,6 @@
 import argparse
 import sys
+import os
 from antlr4 import *
 
 from src.antlr_files.GrammarLexer import GrammarLexer
@@ -7,6 +8,30 @@ from src.parser.CSTtoASTTransformer import *
 from src.parser.AST import *
 from src.llvm_target.LLVMCodeGenerator import LLVMCodeGenerator
 from src.parser.SymbolTableVisitor import SymbolTableVisitor
+from src.mips_target.LLVMToMips import convert_llvm_to_mips
+
+
+def get_output_path(output_file, target_type):
+    """
+    Convert a simple output filename to a full path in the appropriate directory
+    target_type should be 'llvm' or 'mips'
+    """
+    # Get the base filename without extension
+    base_name = os.path.splitext(output_file)[0]
+    
+    # Determine the output directory and extension based on target type
+    if target_type == 'llvm':
+        output_dir = 'output_files/LLVM_files'
+        extension = '.ll'
+    else:  # mips
+        output_dir = 'output_files/mips_files'
+        extension = '.s'
+    
+    # Create the directory if it doesn't exist
+    os.makedirs(output_dir, exist_ok=True)
+    
+    # Return the full path
+    return os.path.join(output_dir, base_name + extension)
 
 
 def main():
@@ -17,6 +42,7 @@ def main():
     parser.add_argument('--render_ast', help='Render AST to a dot file')
     parser.add_argument('--render_symb', help='Render symbol table to a dot file')
     parser.add_argument('--target_llvm', help='Generate LLVM code')
+    parser.add_argument('--target_mips', help='Generate MIPS assembly code')
     parser.add_argument('--folding', action='store_true', help='Enable constant folding')
 
     args = parser.parse_args()
@@ -73,12 +99,29 @@ def main():
 
             print(f"Symbol table exported to {symb_output_dot}")
 
+        # Handle LLVM and MIPS generation
+        llvm_output = None
         if args.target_llvm:
+            llvm_output = get_output_path(args.target_llvm, 'llvm')
+        elif args.target_mips:
+            # If only MIPS is requested, generate LLVM to a temporary file
+            llvm_output = get_output_path(args.target_mips, 'llvm')
+
+        if llvm_output:
             # AST -> LLVM conversion
-            output_file = args.target_llvm
-            llvm_code_generator = LLVMCodeGenerator(ast, output_file, input_file)
+            llvm_code_generator = LLVMCodeGenerator(ast, llvm_output, input_file)
             llvm_code_generator.generate()
-            print(f"LLVM code exported to {output_file}")
+            print(f"LLVM code exported to {llvm_output}")
+
+            # If MIPS is requested, convert LLVM to MIPS
+            if args.target_mips:
+                mips_output = get_output_path(args.target_mips, 'mips')
+                success = convert_llvm_to_mips(llvm_output, mips_output)
+                if success:
+                    print(f"MIPS assembly exported to {mips_output}")
+                else:
+                    print("Failed to generate MIPS assembly")
+                    sys.exit(1)
 
 
 if __name__ == '__main__':
