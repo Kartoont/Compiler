@@ -12,9 +12,8 @@ int  max(int a, int b) {
 int main() {
     int x = 10;
     int y = 20;
+    scanf("%d %d", &x, &y);
     int resultaat = max(x, y);
     printf("Het maximum is: %d\n", resultaat);
     return 0;
-    printf("THIS IS NOT COMPILED\n");
-
 }

@@ -120,14 +120,14 @@ def main():
             print(f"LLVM code exported to {llvm_output}")
 
             # If MIPS is requested, convert LLVM to MIPS
-            # if args.target_mips:
-            #     mips_output = get_output_path(args.target_mips, 'mips')
-            #     success = convert_llvm_to_mips(llvm_output, mips_output)
-            #     if success:
-            #         print(f"MIPS assembly exported to {mips_output}")
-            #     else:
-            #         print("Failed to generate MIPS assembly")
-            #         sys.exit(1)
+            if args.target_mips:
+                mips_output = get_output_path(args.target_mips, 'mips')
+                success = convert_llvm_to_mips(llvm_output, mips_output)
+                if success:
+                    print(f"MIPS assembly exported to {mips_output}")
+                else:
+                    print("Failed to generate MIPS assembly")
+                    sys.exit(1)
 
             if args.target_bin:
                 bin_output = get_output_path(args.target_bin, 'bin')
