@@ -5,6 +5,59 @@ from pathlib import Path
 from .fix_mips_file_with_regex import fix_content
 
 
+def reorder_main_first_in_ll_file(ll_file_path):
+    """
+    Reorder the function definitions in the LLVM IR file so that 'main' is defined first.
+    """
+    with open(ll_file_path, 'r') as f:
+        lines = f.readlines()
+
+    # Find all function definitions and non-function lines
+    func_defs = []
+    current_func = []
+    in_func = False
+    main_func = []
+    other_funcs = []
+    non_func_lines = []
+    i = 0
+    n = len(lines)
+    # Collect non-function lines before the first function
+    while i < n and not lines[i].strip().startswith('define'):
+        non_func_lines.append(lines[i])
+        i += 1
+    # Collect function definitions
+    while i < n:
+        if lines[i].strip().startswith('define'):
+            current_func = [lines[i]]
+            i += 1
+            while i < n:
+                current_func.append(lines[i])
+                if lines[i].strip() == '}':
+                    break
+                i += 1
+            func_defs.append(current_func)
+        i += 1
+    # Collect non-function lines after the last function
+    while i < n:
+        non_func_lines.append(lines[i])
+        i += 1
+
+    # Separate main and other functions
+    for func in func_defs:
+        if func and 'main' in func[0]:
+            main_func = func
+        else:
+            other_funcs.append(func)
+
+    # Write everything back: non-function lines, then main, then others, then metadata
+    with open(ll_file_path, 'w') as f:
+        f.writelines(non_func_lines)
+        if main_func:
+            f.writelines(main_func)
+        for func in other_funcs:
+            f.writelines(func)
+
+
 class LLVMToMips:
     def __init__(self, llvm_file, output_file):
         self.llvm_file = llvm_file
@@ -15,6 +68,9 @@ class LLVMToMips:
         Convert LLVM IR to MIPS assembly using llc
         """
         try:
+            # Reorder main function first in the LLVM IR file
+            reorder_main_first_in_ll_file(self.llvm_file)
+
             # Create a temporary file for the intermediate .s file
             with tempfile.NamedTemporaryFile(suffix='.s', delete=False) as temp_file:
                 temp_s_file = temp_file.name
