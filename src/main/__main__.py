@@ -9,6 +9,8 @@ from src.parser.AST import *
 from src.llvm_target.LLVMCodeGenerator import LLVMCodeGenerator
 from src.parser.SymbolTableVisitor import SymbolTableVisitor
 from src.mips_target.LLVMToMips import convert_llvm_to_mips
+from src.bin_target.LLVMToBin import convert_llvm_to_bin
+
 
 
 def get_output_path(output_file, target_type):
@@ -23,6 +25,9 @@ def get_output_path(output_file, target_type):
     if target_type == 'llvm':
         output_dir = 'output_files/LLVM_files'
         extension = '.ll'
+    elif target_type == 'bin':
+        output_dir = 'output_files/bin_files'
+        extension = ''
     else:  # mips
         output_dir = 'output_files/mips_files'
         extension = '.s'
@@ -44,6 +49,7 @@ def main():
     parser.add_argument('--target_llvm', help='Generate LLVM code')
     parser.add_argument('--target_mips', help='Generate MIPS assembly code')
     parser.add_argument('--folding', action='store_true', help='Enable constant folding')
+    parser.add_argument('--target_bin', help='Generate binary code')
 
     args = parser.parse_args()
 
@@ -114,13 +120,22 @@ def main():
             print(f"LLVM code exported to {llvm_output}")
 
             # If MIPS is requested, convert LLVM to MIPS
-            if args.target_mips:
-                mips_output = get_output_path(args.target_mips, 'mips')
-                success = convert_llvm_to_mips(llvm_output, mips_output)
+            # if args.target_mips:
+            #     mips_output = get_output_path(args.target_mips, 'mips')
+            #     success = convert_llvm_to_mips(llvm_output, mips_output)
+            #     if success:
+            #         print(f"MIPS assembly exported to {mips_output}")
+            #     else:
+            #         print("Failed to generate MIPS assembly")
+            #         sys.exit(1)
+
+            if args.target_bin:
+                bin_output = get_output_path(args.target_bin, 'bin')
+                success = convert_llvm_to_bin(llvm_output, bin_output)
                 if success:
-                    print(f"MIPS assembly exported to {mips_output}")
+                    print(f"Binary exported to {bin_output}")
                 else:
-                    print("Failed to generate MIPS assembly")
+                    print("Failed to generate binary")
                     sys.exit(1)
 
 
