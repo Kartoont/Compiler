@@ -9,25 +9,26 @@ declare i32 @"scanf"(i8* %".1", ...)
 define dso_local i32 @"main"()
 {
 entry:
-  ; //    printf("Before does_not_change: %d\n", m);
-  %".3" = alloca i32, align 4
-  ; intm=5;
-  store i32 5, i32* %".3", align 4
-  ; //    printf("After does_not_change: %d\n", m);
-  %".7" = alloca i32, align 4
-  ; intresult=does_not_change_value_via_address(m);
-  %".8" = load i32, i32* %".3"
-  %".9" = call i32 @"does_not_change_value_via_address"(i32 %".8")
-  store i32 %".9", i32* %".7", align 4
+  %".2" = alloca i32, align 4
+  ; int32_tx=6;
+  store i32 6, i32* %".2", align 4
+  ; //    printf("Point p1: (%d, %d)\n", x, y);
+  %".6" = alloca i32, align 4
+  ; int32_ty=7;
+  store i32 7, i32* %".6", align 4
+  store i32 10, i32* %".2"
+  ; x=10;
+  ; //    printf("Point p1: (%d, %d)\n", x, y);
+  store i32 20, i32* %".6"
+  ; y=20;
+  %".14" = alloca i32*, align 8
+  ; int32_t*p2;
+  store i32* %".2", i32** %".14"
+  ; p2=&x;
+  ; //    printf("Point p2: (%d, %d)\n", *p2, *(p2 + 1));
+  %".19" = load i32*, i32** %".14"
+  ; *p2=6;
+  store i32 6, i32* %".19"
   ret i32 0
   ; return0;
-}
-define dso_local i32 @"does_not_change_value_via_address"(i32 %"n")
-{
-entry:
-  %"n.1" = alloca i32, align 4
-  store i32 %"n", i32* %"n.1"
-  store i32 20, i32* %"n.1"
-  %".5" = load i32, i32* %"n.1"
-  ret i32 %".5"
 }

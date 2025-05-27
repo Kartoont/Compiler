@@ -1,16 +1,22 @@
 #include <stdio.h>
 
-int does_not_change_value_via_address(int n) {
-    n = 20;
-    return n;
-}
+typedef int int32_t;
 
 int main() {
+    int32_t x = 6;
+    int32_t y = 7;
 
-    int m = 5;
-//    printf("Before does_not_change: %d\n", m);
-    int result = does_not_change_value_via_address(m);
-//    printf("After does_not_change: %d\n", m);
+//    printf("Point p1: (%d, %d)\n", x, y);
+
+    x = 10;
+    y = 20;
+
+//    printf("Point p1: (%d, %d)\n", x, y);
+
+    int32_t *p2;
+    p2 = &x;
+    *p2 = 6;
+//    printf("Point p2: (%d, %d)\n", *p2, *(p2 + 1));
 
     return 0;
 }
