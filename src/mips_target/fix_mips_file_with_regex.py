@@ -7,11 +7,11 @@ def fix_content(content):
     content = fix_asciz(content)             # .asciz → .asciiz
     content = fix_hi_lo(content)             # %hi/%lo pair → la
     content = fix_printf(content)            # strip libc calls
+    content = fix_puts(content)              # translate `puts` calls
     content = strip_align(content)           # clean up any .align left
     content = fix_jr_ra(content)             # graceful program exit
     content = fix_jal_delay_slot(content)    # argument-loads vóór jal (optioneel)
     content = fix_jr_delay_slot(content)     # return‑value move vóór jr (optioneel)
-
     # Compress any excessive blank lines that were introduced
     content = re.sub(r'\n\s*\n+', '\n', content)
     return content
@@ -30,6 +30,45 @@ def fix_jr_ra(content):
     main_function_pattern = r'(\s*main:\s*[\s\S]*?)(\n[ \t]*jr\s+\$ra[ \t]*\n)'
     content = re.sub(main_function_pattern, repl, content)
     return content
+
+def fix_puts(content):
+    """
+    Replace simple `puts` calls with MARS syscalls.
+
+        la   $a0,label
+        jal  puts
+
+    becomes
+
+        # jal puts
+        li   $v0,4
+        syscall
+        li   $v0,11
+        li   $a0,10      # newline
+        syscall
+    """
+    lines = content.splitlines()
+    new_lines = []
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        m_jal = re.match(r'(\s*)jal\s+puts\b', line)
+        if m_jal:
+            indent = m_jal.group(1)
+            # Comment the original `jal puts`
+            new_lines.append(f"{indent}# {line.lstrip()}")
+            # Print the already‑loaded string
+            new_lines.append(f"{indent}li $v0, 4")
+            new_lines.append(f"{indent}syscall")
+            # Print newline char to mimic puts
+            new_lines.append(f"{indent}li $v0, 11")
+            new_lines.append(f"{indent}li $a0, 10")
+            new_lines.append(f"{indent}syscall")
+            i += 1
+            continue
+        new_lines.append(line)
+        i += 1
+    return "\n".join(new_lines)
 
 def fix_hi_lo(content):
     """
@@ -50,7 +89,39 @@ def fix_hi_lo(content):
     def _repl(m):
         return f"{m.group('indent')}la {m.group('dest')}, {m.group('sym')}"
 
-    return pattern.sub(_repl, content)
+    # First handle the simple back‑to‑back %hi/%lo load sequence.
+    content = pattern.sub(_repl, content)
+
+    # Handle the case where a function call (e.g. `jal puts`) sits between the
+    # `lui` and `addiu` that form the address‑load pair.  We collapse this
+    # to a single `la` and move it *before* the call so the argument is set
+    # up correctly for the callee.
+    pattern_call = re.compile(
+        r'^(?P<indent>\s*)lui\s+(?P<tmp>\$\w+),\s*%hi\((?P<sym>[\w$]+)\)\s*\n'
+        r'(?P=indent)(?P<jal>jal\s+\w+[^\n]*?)\n'
+        r'(?P=indent)addiu\s+(?P<dest>\$\w+),\s*(?P=tmp),\s*%lo\((?P=sym)\)',
+        flags=re.MULTILINE
+    )
+
+    def _repl_call(m):
+        # Result:
+        #     la   $dest,sym
+        #     jal  foo
+        return (
+            f"{m.group('indent')}la {m.group('dest')}, {m.group('sym')}\n"
+            f"{m.group('indent')}{m.group('jal')}"
+        )
+
+    content = pattern_call.sub(_repl_call, content)
+    # Handle a %hi/%lo pair separated only by comment lines.
+    pattern_cmt = re.compile(
+        r'^(?P<indent>\s*)lui\s+(?P<tmp>\$\w+),\s*%hi\((?P<sym>[\w$]+)\)\s*\n'
+        r'(?:\s*#.*\n)*'
+        r'(?P=indent)addiu\s+(?P<dest>\$\w+),\s*\$\w+,\s*%lo\((?P=sym)\)',
+        flags=re.MULTILINE
+    )
+    content = pattern_cmt.sub(lambda m: f"{m.group('indent')}la {m.group('dest')}, {m.group('sym')}", content)
+    return content
 
 
 def fix_p2align(content):
@@ -78,24 +149,162 @@ def fix_asciz(content):
 
 def fix_printf(content):
     """
-    MARS has no libc, so `jal printf` will fail.  Remove such calls entirely.
+    Translate a very common subset of `printf` calls into plain MARS syscalls
+    so that formatted output still appears in the console.
     """
-    # Drop the actual call
-    content = re.sub(r'^\s*jal\s+printf\b.*$', '# jal printf removed', content, flags=re.MULTILINE)
+    # 1. Collect data segment and string labels
+    data_match = re.search(r'(^\s*\.data\b[\s\S]*?)(?=\s*\.text\b|\Z)',
+                           content, flags=re.MULTILINE)
+    data_seg = data_match.group(1) if data_match else ""
+    str_labels = {}
+    if data_seg:
+        for m in re.finditer(r'^\s*([\w$.]+):\s*\.(?:asciiz|ascii)\s+"((?:[^"\\]|\\.)*)"',
+                             data_seg, flags=re.MULTILINE):
+            str_labels[m.group(1)] = m.group(2).replace('\\n', '\n').replace('\\t', '\t').replace('\\"', '"').replace(
+                '\\\\', '\\')
 
-    # Optionally drop the redundant argument‐prep lines that immediately
-    # precede the call (lui/addiu or la + li pairs targeting $a0…$a3).
-    # We simply comment them out if they are followed by our marker line.
-    content = re.sub(
-        r'^(?P<lui>\s*(?:lui|la)\b[^\n]*\n'
-        r'\s*(?:addiu|li)\b[^\n]*\n'
-        r'(?:\s*(?:addiu|li)\b[^\n]*\n){0,2})'
-        r'\s*# jal printf removed',
-        lambda m: re.sub(r'^(?!\s*#)', '# \\g<0>', m.group('lui'), flags=re.MULTILINE) + '# jal printf removed',
-        content,
-        flags=re.MULTILINE
-    )
-    return content
+    lines = content.splitlines()
+    new_lines = []
+    new_data = []
+    printf_label_base_ctr = 0
+
+    # Store indices of 'la' instructions that need to be commented
+    la_lines_to_comment = {}  # Key: original line index, Value: True
+
+    # Pass 1: Identify printf calls and their 'la' instructions
+    temp_printf_calls = []
+    for i, line in enumerate(lines):
+        if re.match(r'\s*jal\s+printf\b', line, flags=re.IGNORECASE):
+            load_idx = -1
+            fmt_label = None
+            for back_offset in range(1, 5):
+                cand_idx = i - back_offset
+                if cand_idx < 0: break
+                cand_line = lines[cand_idx]
+                m_load = re.match(r'\s*la\s+\$(?:a0|4),\s*([\w$.]+)', cand_line, flags=re.IGNORECASE)
+                if m_load:
+                    load_idx = cand_idx
+                    fmt_label = m_load.group(1)
+                    break
+
+            fmt_raw = str_labels.get(fmt_label) if fmt_label else None
+            if fmt_label and fmt_raw and load_idx != -1:
+                temp_printf_calls.append({'jal_idx': i, 'la_idx': load_idx, 'fmt_label': fmt_label, 'fmt_raw': fmt_raw})
+                la_lines_to_comment[load_idx] = True
+
+    # Pass 2: Build new_lines, applying transformations
+    current_printf_call_idx = 0
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+
+        # Check if this line is an 'la' that needs commenting
+        if la_lines_to_comment.get(i):
+            # Check if this 'la' is part of a printf call we are about to process or already processed
+            # This avoids commenting 'la' if its 'jal' was not found or processed.
+            is_associated_with_a_valid_printf = any(
+                call['la_idx'] == i for call in temp_printf_calls
+            )
+            if is_associated_with_a_valid_printf:
+                new_lines.append('# ' + line.lstrip())
+                i += 1
+                continue
+            # else, it's an 'la' marked for commenting but its jal wasn't valid, so copy normally.
+            # This situation implies la_lines_to_comment might have stale entries if not all jals are processed.
+            # For simplicity now, if marked, comment it.
+
+        # Check if this line is a 'jal printf' to be transformed
+        is_jal_to_transform = False
+        printf_call_data = None
+        if current_printf_call_idx < len(temp_printf_calls) and i == temp_printf_calls[current_printf_call_idx][
+            'jal_idx']:
+            # Ensure the 'la' for this jal was also marked (i.e., it was valid)
+            if la_lines_to_comment.get(temp_printf_calls[current_printf_call_idx]['la_idx']):
+                is_jal_to_transform = True
+                printf_call_data = temp_printf_calls[current_printf_call_idx]
+
+        if is_jal_to_transform and printf_call_data:
+            fmt_label = printf_call_data['fmt_label']
+            fmt_raw = printf_call_data['fmt_raw']
+
+            safe_fmt_label_base = re.sub(r'[$.]', '_', fmt_label)
+            if not safe_fmt_label_base:
+                safe_fmt_label_base = f"pf_str_{printf_label_base_ctr}"
+                printf_label_base_ctr += 1
+
+            literals = fmt_raw.split('%d')
+            if literals and literals[-1] == '':
+                literals.pop()
+
+            lit_labels = []
+            for piece_idx, piece in enumerate(literals):
+                safe_piece = piece.replace('\\', '\\\\').replace('"', '\\"')
+                label = f"__pf_{safe_fmt_label_base}_{piece_idx}"
+                lit_labels.append(label)
+                new_data.append(f"{label}: .asciiz \"{safe_piece}\"")
+
+            indent = re.match(r'(\s*)', line).group(0)
+            preserve = [
+                f"{indent}move $t0, $a1",
+                f"{indent}move $t1, $a2",
+                f"{indent}move $t2, $a3"
+            ]
+            new_lines.extend(preserve)
+            new_lines.append('# ' + line.lstrip())  # Commented 'jal printf'
+
+            regs = ['$t0', '$t1', '$t2']
+            num_placeholders = fmt_raw.count('%d')
+
+            for piece_idx, current_lit_label in enumerate(lit_labels):
+                new_lines.append(f"{indent}li $v0, 4")
+                new_lines.append(f"{indent}la $a0, {current_lit_label}")
+                new_lines.append(f"{indent}syscall")
+                if piece_idx < num_placeholders and piece_idx < len(regs):
+                    new_lines.append(f"{indent}li $v0, 1")
+                    new_lines.append(f"{indent}move $a0, {regs[piece_idx]}")
+                    new_lines.append(f"{indent}syscall")
+
+            current_printf_call_idx += 1
+            i += 1  # Move past the original 'jal printf' line
+            continue
+
+        new_lines.append(line)
+        i += 1
+
+    # 3. Stitch everything back together
+    final_content_lines = []
+    if new_data:
+        inserted_new_data = False
+        for idx, l_content in enumerate(new_lines):  # Use a different loop variable name
+            if re.match(r'^\s*\.data\b', l_content, flags=re.IGNORECASE):
+                final_content_lines.extend(new_lines[:idx + 1])
+                final_content_lines.extend(new_data)
+                final_content_lines.extend(new_lines[idx + 1:])
+                inserted_new_data = True
+                break
+
+        if not inserted_new_data:
+            first_text_idx = -1
+            for idx, l_content in enumerate(new_lines):
+                if re.match(r'^\s*\.text\b', l_content, flags=re.IGNORECASE):
+                    first_text_idx = idx
+                    break
+
+            if first_text_idx != -1:
+                final_content_lines.extend(new_lines[:first_text_idx])
+                final_content_lines.append(".data")
+                final_content_lines.extend(new_data)
+                final_content_lines.append(".text")
+                final_content_lines.extend(new_lines[first_text_idx:])
+            else:
+                final_content_lines.append(".data")
+                final_content_lines.extend(new_data)
+                final_content_lines.append(".text")
+                final_content_lines.extend(new_lines)
+    else:
+        final_content_lines = new_lines
+
+    return "\n".join(final_content_lines)
 
 def fix_directives(content):
     """

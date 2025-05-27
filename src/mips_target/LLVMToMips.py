@@ -1,6 +1,7 @@
 import os
 import subprocess
 import tempfile
+import re
 from pathlib import Path
 from .fix_mips_file_with_regex import fix_content
 
@@ -49,6 +50,18 @@ def reorder_main_first_in_ll_file(ll_file_path):
         else:
             other_funcs.append(func)
 
+    # Ensure that the LLVM IR contains a declaration for @puts; llc will
+    # fail if a call to puts is present but the declaration is missing.
+    if not any(re.search(r'@puts', line) and line.strip().startswith('declare')
+               for line in non_func_lines):
+        # Insert after the last existing declare to keep declarations grouped.
+        for idx in range(len(non_func_lines) - 1, -1, -1):
+            if non_func_lines[idx].strip().startswith('declare'):
+                non_func_lines.insert(idx + 1, 'declare i32 @puts(i8*)\n')
+                break
+        else:
+            # If there are no other declarations, append the declaration.
+            non_func_lines.append('declare i32 @puts(i8*)\n')
     # Write everything back: non-function lines, then main, then others, then metadata
     with open(ll_file_path, 'w') as f:
         f.writelines(non_func_lines)
@@ -93,22 +106,22 @@ class LLVMToMips:
             with open(temp_s_file, 'r') as f:
                 mips_code = f.read()
 
-            # Write to the final output file
-            output_path = Path(self.output_file)
-            output_path.parent.mkdir(parents=True, exist_ok=True)
-            with open(output_path, 'w') as f:
+            # Write the unmodified MIPS assembly to the normal output file
+            normal_output_path = Path(self.output_file)
+            normal_output_path.parent.mkdir(parents=True, exist_ok=True)
+            with open(normal_output_path, 'w') as f:
                 f.write(mips_code)
 
             # Clean up temporary file
             os.unlink(temp_s_file)
 
-            # Edit the output file with regex replacements
-            with open(output_path, 'r') as f:
-                content = f.read()
-                content = fix_content(content)
-
-            with open(output_path, 'w') as f:
-                f.write(content)
+            # Generate fixed content and write to a separate fixed output file
+            fixed_content = fix_content(mips_code)
+            fixed_output_path = normal_output_path.with_name(
+                normal_output_path.stem + '_fixed' + normal_output_path.suffix
+            )
+            with open(fixed_output_path, 'w') as f:
+                f.write(fixed_content)
 
             return True
 
