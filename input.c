@@ -1,13 +1,14 @@
 #include <stdio.h>
 
-int main() {
-    int i;
-
-    for (i = 0; i < 10; i++) {
-      if (i == 4) {
-        continue;
-      }
-      printf("%d\n", i);
+int factorial(const int n) {
+    if (n <= 1) {
+        return 1;
     }
+    return n * factorial(n - 1);
+}
+
+int main() {
+    int a = 5;
+    printf("5! = %d\n", factorial(a));
     return 0;
 }

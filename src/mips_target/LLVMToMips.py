@@ -2,6 +2,8 @@ import os
 import subprocess
 import tempfile
 from pathlib import Path
+from .fix_mips_file_with_regex import fix_content
+
 
 class LLVMToMips:
     def __init__(self, llvm_file, output_file):
@@ -43,6 +45,14 @@ class LLVMToMips:
 
             # Clean up temporary file
             os.unlink(temp_s_file)
+
+            # Edit the output file with regex replacements
+            with open(output_path, 'r') as f:
+                content = f.read()
+                content = fix_content(content)
+
+            with open(output_path, 'w') as f:
+                f.write(content)
 
             return True
 
