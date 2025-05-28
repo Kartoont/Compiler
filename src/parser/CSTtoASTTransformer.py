@@ -858,11 +858,14 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         var_name = ctx.ID().getText()
         st = self.symbol_tables[self.current_function]
-        if not st.is_defined(var_name):
-            print(f'[ Error ] line {line}, position {pos}: use of undefined variable \"{var_name}\"')
+
+        # Look up the symbol in the current scope and all parent scopes
+        var_type, defining_st = st.lookup_symbol(var_name)
+
+        if var_type is None:
+            print(f'[ Error ] line {line}, position {pos}: use of undefined variable "{var_name}"')
             raise Exception('Undefined variable')
 
-        var_type = st.symbols[var_name]
         base_type, declared_dims = parse_array_type(var_type)
 
         # Verwerk alle optionele bracketexpressies: [ expr ] [ expr ] ...
@@ -887,12 +890,12 @@ class CSTtoASTTransformer(GrammarVisitor):
         else:
             # &a[...]
             if len(array_indices) > len(declared_dims):
-                print(f'[ Error ] line {line}, position {pos}: too many indexes for array \"{var_name}\".')
+                print(f'[ Error ] line {line}, position {pos}: too many indexes for array "{var_name}".')
                 raise Exception('Array dimension mismatch')
 
             # Eventueel vereisen dat je exact evenveel indexen als dims hebt
             if len(array_indices) < len(declared_dims):
-                print(f'[ Error ] line {line}, position {pos}: not enough indexes for array \"{var_name}\".')
+                print(f'[ Error ] line {line}, position {pos}: not enough indexes for array "{var_name}".')
                 raise Exception('Partial indexing not allowed')
 
             # Bouw een ArrayAccessNode voor a[i][j]...
