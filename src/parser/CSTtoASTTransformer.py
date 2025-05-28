@@ -2075,11 +2075,11 @@ class CSTtoASTTransformer(GrammarVisitor):
 
     def parse_literal(self, text):
         try:
-            return int(text)
+            return float(text)
         except ValueError:
             pass
         try:
-            return float(text)
+            return int(text)
         except ValueError:
             pass
         # mogelijk char literal of een andere string
@@ -3037,4 +3037,5 @@ class CSTtoASTTransformer(GrammarVisitor):
         typedefNode = TypedefNode(type_node, identifier_node)
 
         return typedefNode
+
 
