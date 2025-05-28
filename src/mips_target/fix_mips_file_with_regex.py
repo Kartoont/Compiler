@@ -329,16 +329,182 @@ def fix_printf(content):
     return final_code
 
 
+def _find_register_setup(lines, current_line_idx, target_arg_reg_canonical_name, target_arg_reg_number_str,
+                         lookback_limit=40):
+    # reg_alias_pattern will correctly be a pattern like "(?:\$a0|\$4)" which matches "$a0" or "$4"
+    reg_alias_pattern = rf"(?:\${target_arg_reg_canonical_name[1:]}|\${target_arg_reg_number_str})"
+
+    # print(f"[Debug _find_register_setup] Looking for {target_arg_reg_canonical_name}/${target_arg_reg_number_str} (FULL REGEX PATTERN: {reg_alias_pattern}) before line index {current_line_idx}") # Modified debug
+
+    for i in range(current_line_idx - 1, max(-1, current_line_idx - 1 - lookback_limit), -1):
+        if i < 0 or i >= len(lines): continue
+        line = lines[i]
+        # print(f"[Debug _find_register_setup] Checking line {i}: '{line}' (repr: {repr(line)})")
+
+        # 1. Direct 'la $target_reg, label'
+        # Corrected regex: Use ({reg_alias_pattern}) to capture the result of the alias pattern directly.
+        regex_la_str = rf'^\s*la\s+({reg_alias_pattern}),\s*([\w$.]+)'  # Added ^ for clarity, re.match anchors implicitly
+        m_la = re.match(regex_la_str, line, re.IGNORECASE)
+        if m_la:
+            # print(f"[Debug _find_register_setup] LA Matched: groups={m_la.groups()} on line '{line}' using regex '{regex_la_str}'")
+            return {"type": "la", "register_actually_holding_value": m_la.group(1), "label": m_la.group(2),
+                    "line_idx": i}
+
+        # 2. Direct 'addiu $target_reg, $src_reg, imm'
+        # Corrected regex:
+        regex_addiu_str = rf'^\s*addiu\s+({reg_alias_pattern}),\s*(\$\w+),\s*(-?\d+)'
+        m_addiu = re.match(regex_addiu_str, line, re.IGNORECASE)
+        if m_addiu:
+            # print(f"[Debug _find_register_setup] ADDIU Matched: groups={m_addiu.groups()} on line '{line}' using regex '{regex_addiu_str}'")
+            return {"type": "addiu", "register_actually_holding_value": m_addiu.group(1), "src_reg": m_addiu.group(2),
+                    "immediate": m_addiu.group(3), "line_idx": i}
+
+        # 3. Via 'move $target_reg, $source_intermediate_reg'
+        # Corrected regex:
+        regex_move_str = rf'^\s*move\s+({reg_alias_pattern}),\s*(\$\w+)'
+        m_move = re.match(regex_move_str, line, re.IGNORECASE)
+        if m_move:
+            # print(f"[Debug _find_register_setup] MOVE Matched: groups={m_move.groups()} for final dest on line '{line}' using regex '{regex_move_str}'")
+            moved_from_reg_name = m_move.group(2)
+            final_dest_reg = m_move.group(1)
+            escaped_moved_from_reg = re.escape(moved_from_reg_name)
+            # print(f"[Debug _find_register_setup] MOVE looking for source of {moved_from_reg_name}")
+
+            for j in range(i - 1, max(-1, current_line_idx - 1 - lookback_limit), -1):
+                if j < 0 or j >= len(lines): continue
+                prev_line = lines[j]
+                # print(f"[Debug _find_register_setup] MOVE checking prev_line {j}: '{prev_line}' (repr: {repr(prev_line)}) for {moved_from_reg_name}")
+
+                regex_la_prev_str = rf'^\s*la\s+{escaped_moved_from_reg},\s*([\w$.]+)'
+                m_la_prev = re.match(regex_la_prev_str, prev_line, re.IGNORECASE)
+                if m_la_prev:
+                    # print(f"[Debug _find_register_setup] MOVE_LA Matched: groups={m_la_prev.groups()} on line '{prev_line}' for reg {moved_from_reg_name} with regex '{regex_la_prev_str}'")
+                    return {"type": "move_la", "register_actually_holding_value": final_dest_reg,
+                            "via_reg": moved_from_reg_name, "label": m_la_prev.group(1), "origin_line_idx": j,
+                            "move_line_idx": i}
+
+                regex_addiu_prev_str = rf'^\s*addiu\s+{escaped_moved_from_reg},\s*(\$\w+),\s*(-?\d+)'
+                m_addiu_prev = re.match(regex_addiu_prev_str, prev_line, re.IGNORECASE)
+                if m_addiu_prev:
+                    # print(f"[Debug _find_register_setup] MOVE_ADDIU Matched: groups={m_addiu_prev.groups()} on line '{prev_line}' for reg {moved_from_reg_name} with regex '{regex_addiu_prev_str}'")
+                    return {"type": "move_addiu", "register_actually_holding_value": final_dest_reg,
+                            "via_reg": moved_from_reg_name, "src_reg": m_addiu_prev.group(2),
+                            "immediate": m_addiu_prev.group(3), "origin_line_idx": j, "move_line_idx": i}
+
+            # print(f"[Debug _find_register_setup] MOVE source for {moved_from_reg_name} not found.")
+            return {"type": "move_unknown_source", "register_actually_holding_value": final_dest_reg,
+                    "via_reg": moved_from_reg_name, "move_line_idx": i}
+    # print(f"[Debug _find_register_setup] No setup found overall for {target_arg_reg_canonical_name}/${target_arg_reg_number_str}")
+    return None
+
+
+# --- fix_scanf function (uses the debugged _find_register_setup) ---
+def fix_scanf(content):
+    all_data_labels = _extract_data_labels(content)
+    lines = content.splitlines()
+    new_code_lines = []
+    scanf_arg_canonical_names = ["$a0", "$a1", "$a2", "$a3"]
+    scanf_arg_register_numbers = ["4", "5", "6", "7"]
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        match_jal_scanf = re.match(r'(\s*)jal\s+scanf\b', line, re.IGNORECASE)
+        if match_jal_scanf:
+            indent = match_jal_scanf.group(1)
+            new_code_lines.append(f"{indent}# Original: {line.strip()}")
+            # print(f"[Debug fix_scanf] Found 'jal scanf' at line index {i}: '{line.strip()}'") # Basic debug for fix_scanf entry
+
+            fmt_str_setup = _find_register_setup(lines, i, scanf_arg_canonical_names[0], scanf_arg_register_numbers[0])
+            if not fmt_str_setup or fmt_str_setup['type'] not in ('la', 'move_la'):
+                new_code_lines.append(
+                    f"{indent}# ERROR: scanf format string setup for {scanf_arg_canonical_names[0]}/{scanf_arg_register_numbers[0]} not found or not 'la'-based. Setup found: {fmt_str_setup}. Line: {line.strip()}")
+                new_code_lines.append(line)
+                i += 1
+                continue
+            format_string_label = fmt_str_setup['label']
+            if format_string_label not in all_data_labels:
+                new_code_lines.append(
+                    f"{indent}# ERROR: scanf format string label '{format_string_label}' not found. Line: {line.strip()}")
+                new_code_lines.append(line)
+                i += 1
+                continue
+            actual_format_string = all_data_labels[format_string_label]
+            specifiers = re.findall(r'%(?:[disufcx])', actual_format_string)
+            new_code_lines.append(
+                f"{indent}# --- Start translated scanf for label: {format_string_label} (Format: \"{actual_format_string}\") ---")
+            num_specifiers_processed = 0
+            for spec_idx, specifier_type in enumerate(specifiers):
+                arg_reg_slot_idx = num_specifiers_processed + 1
+                if arg_reg_slot_idx >= len(scanf_arg_canonical_names):
+                    new_code_lines.append(
+                        f"{indent}# ERROR: scanf argument {num_specifiers_processed + 1} (for {specifier_type}) exceeds handled registers. Stack args not supported.")
+                    break
+                current_arg_canonical_name = scanf_arg_canonical_names[arg_reg_slot_idx]
+                current_arg_reg_number = scanf_arg_register_numbers[arg_reg_slot_idx]
+                addr_arg_setup = _find_register_setup(lines, i, current_arg_canonical_name, current_arg_reg_number)
+
+                # If we cannot statically determine how the address register was set up (common
+                # in loop‑generated code that computes the address on the fly, e.g. with `sll`
+                # and `addu`), fall back to assuming the canonical argument register itself
+                # already contains the correct destination address.  This lets us translate
+                # `scanf` calls inside array‑indexing loops instead of aborting with an error.
+                if not addr_arg_setup:
+                    addr_holding_reg = current_arg_canonical_name
+                    new_code_lines.append(
+                        f"{indent}# NOTE: Fallback – using {addr_holding_reg} directly as destination address for {specifier_type}")
+                else:
+                    addr_holding_reg = addr_arg_setup['register_actually_holding_value']
+                new_code_lines.append(
+                    f"{indent}# Processing '{specifier_type}', input will be stored at address in {addr_holding_reg} (via {current_arg_canonical_name})")
+                if specifier_type in ("%d", "%i", "%u", "%x"):
+                    new_code_lines.extend([
+                        f"{indent}li $v0, 5                  # syscall: read_integer",
+                        f"{indent}syscall                   # Integer returned in $v0",
+                        f"{indent}sw $v0, 0({addr_holding_reg})     # Store integer to address in {addr_holding_reg}"
+                    ])
+                elif specifier_type == "%s":
+                    buffer_len_for_syscall = 256
+                    new_code_lines.extend([
+                        f"{indent}move $a0, {addr_holding_reg}   # Syscall $a0 = buffer address",
+                        f"{indent}li $a1, {buffer_len_for_syscall}         # Syscall $a1 = max length",
+                        f"{indent}li $v0, 8                  # syscall: read_string",
+                        f"{indent}syscall"
+                    ])
+                elif specifier_type == "%c":
+                    new_code_lines.extend([
+                        f"{indent}li $v0, 12                 # syscall: read_character",
+                        f"{indent}syscall                   # Character returned in $v0",
+                        f"{indent}sb $v0, 0({addr_holding_reg})     # Store byte to address in {addr_holding_reg}"
+                    ])
+                elif specifier_type == "%f":
+                    new_code_lines.extend([
+                        f"{indent}li $v0, 6                  # syscall: read_float",
+                        f"{indent}syscall                   # Float returned in $f0",
+                        f"{indent}s.s $f0, 0({addr_holding_reg})    # Store float to address in {addr_holding_reg}"
+                    ])
+                else:
+                    new_code_lines.append(
+                        f"{indent}# WARNING: Scanf specifier '{specifier_type}' translation not fully implemented.")
+                num_specifiers_processed += 1
+            new_code_lines.append(f"{indent}# --- End translated scanf ---")
+            i += 1
+            continue
+        new_code_lines.append(line)
+        i += 1
+    return "\n".join(new_code_lines)
+
 # --- Main fix_content function (Updated) ---
 def fix_content(content):
     content = re.sub(r'@', '', content)
     content = fix_directives(content)
     content = fix_p2align(content)
     content = fix_asciz(content)
-    # Move fix_hi_lo after fix_jal_delay_slot
     content = fix_jal_delay_slot(content)
     content = fix_hi_lo(content)
     content = fix_puts(content)
+
+    content = fix_scanf(content)
+
     content = fix_printf(content)
     content = strip_align(content)
     content = fix_jr_ra(content)
