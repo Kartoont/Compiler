@@ -35,8 +35,6 @@ class LLVMCodeGenerator:
 
         self.name_counter = 0
 
-        self._c_string_cache: dict[str, ir.GlobalVariable] = {}
-
         self._add_module_flags()
 
         #comments
@@ -78,31 +76,8 @@ class LLVMCodeGenerator:
         scanf_type = ir.FunctionType(ir.IntType(32), [ir.PointerType(ir.IntType(8))], var_arg=True)
         return ir.Function(self.module, scanf_type, name="scanf")
 
-    def _get_or_create_c_string(self, text: str, prefix: str):
-        """
-        Maak (of hergebruik) een globale constante i8‑array voor een C‑string.
-        Elke unieke `text` wordt precies één keer gedefinieerd als
-        `@<prefix>_<n>`, waarbij `n` uit `self.name_counter` komt.
-        """
-        if text in self._c_string_cache:
-            return self._c_string_cache[text]
-
-        byte_buf = bytearray(text.encode("utf8") + b"\0")
-        arr_ty   = ir.ArrayType(ir.IntType(8), len(byte_buf))
-        name     = f"{prefix}_{self.name_counter}"
-        self.name_counter += 1
-
-        g = ir.GlobalVariable(self.module, arr_ty, name=name)
-        g.global_constant = True
-        g.linkage         = "private"
-        g.initializer     = ir.Constant(arr_ty, byte_buf)
-
-        self._c_string_cache[text] = g
-        return g
-        """Add standard LLVM module flags metadata"""
-
     def _add_module_flags(self):
-
+        """Add standard LLVM module flags metadata"""
         module = self.module
         i32 = ir.IntType(32)
 
@@ -160,16 +135,16 @@ class LLVMCodeGenerator:
         # Visit the AST
         self.visit(self.ast.root)
 
-        # Get the optimized LLVM IR code
+        # Get the complete LLVM IR code
         llvm_code = str(self.module)
 
-        # Apply optimizations to the module
-        self._apply_optimizations()
-
-        # Process comments inline
+        # after processing for comments
         llvm_code = self.process_comments(llvm_code)
+
         if self.comments:
             llvm_code = "\n".join(self.comments) + "\n" + llvm_code
+
+        self._apply_optimizations()
 
         # Write to file if specified
         if self.output_file:
@@ -1415,9 +1390,15 @@ class LLVMCodeGenerator:
     def visit_ScanfNode(self, node):
         # Get format string
         format_str = node.format_string.value
-        format_const = self._get_or_create_c_string(format_str, "scanf_fmt")
-        format_ptr   = self.builder.bitcast(format_const, ir.PointerType(ir.IntType(8)))
-        args = [format_ptr]
+        format_name = f"scanf_fmt_{self.name_counter}"
+        self.name_counter += 1
+        format_const = ir.GlobalVariable(self.module, ir.ArrayType(ir.IntType(8), len(format_str) + 1),
+                                         name=format_name)
+        format_const.initializer = ir.Constant(ir.ArrayType(ir.IntType(8), len(format_str) + 1),
+                                               bytearray(format_str.encode("utf8") + b"\00"))
+
+        # Load arguments
+        args = [self.builder.bitcast(format_const, ir.PointerType(ir.IntType(8)))]
 
         # Process each argument based on format specifiers
         for arg in node.args:
@@ -1435,10 +1416,23 @@ class LLVMCodeGenerator:
         return self.builder.call(self.scanf, args)
 
     def visit_PrintfNode(self, node):
-        # 1) Zorg dat er een (gedeelde) globale constant bestaat voor de format‑string
+        # 1) Maak de globale constant aan voor de format-string
         format_str = node.format_string.value
-        format_const = self._get_or_create_c_string(format_str, "printf_fmt")
-        format_ptr   = self.builder.bitcast(format_const, ir.PointerType(ir.IntType(8)))
+        format_name = f"printf_fmt_{self.name_counter}"
+        self.name_counter += 1
+
+        str_len = len(format_str.encode("utf8")) + 1
+        string_ty = ir.ArrayType(ir.IntType(8), str_len)
+        format_const = ir.GlobalVariable(self.module, string_ty, name=format_name)
+        format_const.global_constant = True
+        format_const.linkage = 'private'
+        format_const.initializer = ir.Constant(
+            string_ty,
+            bytearray(format_str.encode('utf8') + b'\0')
+        )
+
+        # Bitcast naar i8*
+        format_ptr = self.builder.bitcast(format_const, ir.PointerType(ir.IntType(8)))
 
         # 2) Parse de format-specifiers uit de string
         specifiers = []
