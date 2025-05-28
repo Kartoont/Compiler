@@ -36,6 +36,7 @@ define
 // TypeDef would come here
 typedefDeclaration
     : TYPEDEF (const)? type newTypeName=ID ';'
+    | TYPEDEF 'struct' '{' structMemberList '}' newTypeName=ID ';'
     ;
 
 
@@ -324,3 +325,4 @@ SINGLE_LINE_COMMENT : '//' ~[\r\n]* ;
 BLOCK_COMMENT : '/*' .*? '*/' ;
 
 WS      : [ \t\r\n]+ -> skip;
+

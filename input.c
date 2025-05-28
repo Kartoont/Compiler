@@ -1,31 +1,28 @@
 #include <stdio.h>
 
+typedef struct {
+    float x;
+    float y;
+} Point ;
+
 int main() {
-    int i = 0;
-    while (i < 3) {
-        int j = 0;
-        while (j < 2) {
-            printf("Nested while: i=%d, j=%d\n", i, j);
-            j++;
-        }
-        i++;
-    }
+    float f = 5.9;
+    printf("Float value: %f\n", f);
 
-    for (int x = 0; x < 2; x++) {
-        int y = 0;
-        do {
-            printf("For-do-while: x=%d, y=%d\n", x, y);
-            y++;
-        } while (y < 2);
-    }
+    Point p1;
 
-    int a = 0;
-    do {
-        for (int i = 0; i < 2; i++){
-            printf("Do-while-for: a=%d, i=%d\n", a, i);
-        }
-        a++;
-    } while (a < 2);
+    p1.x = 10.0;
+    p1.y = 20.0;
+    printf("Point p1: (%f, %f)\n", p1.x, p1.y);
+
+    Point *p2;
+    p2 = &p1;
+
+    p2->x = 30.0;
+    p2->y = 40.0;
+    printf("Point p2: (%f, %f)\n", p2->x, p2->y);
+
+    printf("Point p1 after p2 modification: (%f, %f)\n", p1.x, p1.y);
 
     return 0;
 }

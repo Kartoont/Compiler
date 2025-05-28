@@ -67,41 +67,47 @@ def fix_puts(content):
 
 
 def fix_hi_lo(content):
+    # Find all 'lui $n, %hi(label)' and match with 'addiu $m, $n, %lo(label)' anywhere after, as long as $n is not overwritten
     lines = content.splitlines(keepends=True)
-    new_lines = []
     i = 0
+    used = set()
     while i < len(lines):
         line = lines[i]
         m_lui = re.match(r'^(\s*)lui\s+(\$\w+),\s*%hi\(([^)]+)\)', line)
-        if m_lui:
+        if m_lui and i not in used:
             indent = m_lui.group(1)
-            reg = m_lui.group(2)
-            sym = m_lui.group(3)
-            # Look ahead up to 3 lines for a matching addiu
-            found = False
-            for offset in range(1, 4):
-                if i + offset >= len(lines):
+            reg_n = m_lui.group(2)
+            label = m_lui.group(3)
+            # Search forward for addiu $m, $n, %lo(label)
+            j = i + 1
+            clobbered = False
+            while j < len(lines):
+                l2 = lines[j]
+                # If $n is overwritten, break
+                if re.search(rf'\b{re.escape(reg_n)}\b', l2) and not re.match(rf'^(\s*)addiu\s+\$\w+,\s*{re.escape(reg_n)},\s*%lo\({re.escape(label)}\)', l2):
+                    clobbered = True
                     break
-                l2 = lines[i + offset]
-                m_addiu = re.match(rf'^(\s*)addiu\s+(\$\w+),\s*{re.escape(reg)},\s*%lo\({re.escape(sym)}\)', l2)
+                m_addiu = re.match(r'^(\s*)addiu\s+(\$\w+),\s*'+re.escape(reg_n)+r',\s*%lo\('+re.escape(label)+r'\)', l2)
                 if m_addiu:
-                    # Check that reg is not overwritten in between
-                    clobbered = False
-                    for j in range(i + 1, i + offset):
-                        if re.match(rf'.*{re.escape(reg)}\s*[),]', lines[j]):
-                            clobbered = True
-                            break
-                    if not clobbered:
-                        new_lines.append(f"{indent}la {m_addiu.group(2)}, {sym}\n")
-                        i = i + offset + 1
-                        found = True
-                        break
-            if found:
-                continue
-        new_lines.append(line)
+                    reg_m = m_addiu.group(2)
+                    # Remove lui and addiu, replace with la $m, label
+                    lines[i] = f"{indent}la {reg_m}, {label}\n"
+                    lines[j] = ''
+                    used.add(i)
+                    used.add(j)
+                    # Optionally, remove any 'move $m, $n' between i and j
+                    for k in range(i+1, j):
+                        if re.match(rf'^(\s*)move\s+{re.escape(reg_m)},\s*{re.escape(reg_n)}', lines[k]):
+                            lines[k] = ''
+                            used.add(k)
+                    break
+                j += 1
         i += 1
-    content = ''.join(new_lines)
-    return content
+    # Remove any remaining %lo(...) or %hi(...) in la/addiu/lui
+    for idx, line in enumerate(lines):
+        lines[idx] = re.sub(r'%lo\(([^)]+)\)', r'\1', lines[idx])
+        lines[idx] = re.sub(r'%hi\(([^)]+)\)', r'\1', lines[idx])
+    return ''.join(lines)
 
 
 def fix_p2align(content):

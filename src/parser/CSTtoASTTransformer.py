@@ -2078,11 +2078,11 @@ class CSTtoASTTransformer(GrammarVisitor):
 
     def parse_literal(self, text):
         try:
-            return int(text)
+            return float(text)
         except ValueError:
             pass
         try:
-            return float(text)
+            return int(text)
         except ValueError:
             pass
         # mogelijk char literal of een andere string
@@ -3006,14 +3006,27 @@ class CSTtoASTTransformer(GrammarVisitor):
 
     def visitTypedefDeclaration(self, ctx:GrammarParser.TypedefDeclarationContext):
         """
-        Verwerkt typedef declaraties.
+        Verwerkt typedef declaraties, inclusief 'typedef struct { ... } Name;'.
         """
-        # make new ctx for typedef
-        child_count = ctx.getChildCount()
-        # self.visitType(new_ctx)
-
-        typedef_name = ctx.ID().getText()
+        # Handle 'typedef struct { ... } Name;' (anonymous struct typedef)
+        if ctx.getChildCount() >= 6 and ctx.getChild(1).getText() == 'struct' and ctx.getChild(2).getText() == '{':
+            anon_struct_name = ctx.newTypeName.text if ctx.newTypeName else f"anon_struct_{len(self.structs)}"
+            struct_fields = []
+            structMemberList_ctx = ctx.getChild(3)
+            for field_ctx in structMemberList_ctx.children:
+                node = self.visit(field_ctx)
+                struct_fields.append(node)
+            struct_node = StructNode(anon_struct_name, struct_fields)
+            self.structs[anon_struct_name] = struct_node
+            self.struct_nodes.append(struct_node)
+            typedef_name = ctx.ID().getText()
+            identifier_node = IdentifierNode(typedef_name)
+            type_node = TypeNode(f"struct {anon_struct_name}")
+            self.symbol_tables[self.current_function].define_symbol(typedef_name, type_node.value, ctx.start.line, ctx.start.column)
+            typedefNode = TypedefNode(type_node, identifier_node)
+            return typedefNode
         # Check if the typedef name is already defined
+        typedef_name = ctx.ID().getText()
         if typedef_name in self.symbol_tables[self.current_function].symbols or typedef_name in ('int', 'float', 'char'):
             raise Exception(f"[Error] line {ctx.start.line}, pos {ctx.start.column}: Typedef '{typedef_name}' is already defined.")
 
@@ -3026,7 +3039,6 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         typedefNode = TypedefNode(type_node, identifier_node)
 
-        # if ctx.const():
-        #     typedefNode.
-
         return typedefNode
+
+
