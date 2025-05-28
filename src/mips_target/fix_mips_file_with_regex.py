@@ -25,7 +25,9 @@ def _extract_data_labels(content):
 def _add_printf_data_string(text_content):
     global _printf_data_label_counter, _printf_new_data_entries
     if not text_content: return None
-    prospective_string_literal = f'"{text_content.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\t", "\\t")}"'
+    # prospective_string_literal = f'"{text_content.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\t", "\\t")}"'
+    escaped = text_content.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\t", "\\t")
+    prospective_string_literal = f'"{escaped}"'
     for existing_label, existing_string_val_in_quotes in _printf_new_data_entries:
         if existing_string_val_in_quotes == prospective_string_literal: return existing_label
     label = f"$Lstr_printf_{_printf_data_label_counter}"
@@ -67,20 +69,20 @@ def fix_puts(content):
 def fix_hi_lo(content):
     pattern = re.compile(
         r'^(?P<indent>\s*)lui\s+(?P<reg>\$\w+),\s*%hi\((?P<sym>[\w$.]+)\)\s*\n'
-        r'(?P=indent)addiu\s+(?P<dest>\$\w+),\s*(?P=reg),\s*%lo\((?P=sym)\)',
+        r'\s*addiu\s+(?P<dest>\$\w+),\s*(?P=reg),\s*%lo\((?P=sym)\)',
         flags=re.MULTILINE)
     content = pattern.sub(lambda m: f"{m.group('indent')}la {m.group('dest')}, {m.group('sym')}", content)
     pattern_call = re.compile(
         r'^(?P<indent>\s*)lui\s+(?P<tmp>\$\w+),\s*%hi\((?P<sym>[\w$.]+)\)\s*\n'
-        r'(?P=indent)(?P<jal>jal\s+\w+[^\n]*?)\n'
-        r'(?P=indent)addiu\s+(?P<dest>\$\w+),\s*(?P=tmp),\s*%lo\((?P=sym)\)',
+        r'\s*(?P<jal>jal\s+\w+[^\n]*?)\n'
+        r'\s*addiu\s+(?P<dest>\$\w+),\s*(?P=tmp),\s*%lo\((?P=sym)\)',
         flags=re.MULTILINE)
     content = pattern_call.sub(lambda m: (f"{m.group('indent')}la {m.group('dest')}, {m.group('sym')}\n"
                                           f"{m.group('indent')}{m.group('jal')}"), content)
     pattern_cmt = re.compile(
         r'^(?P<indent>\s*)lui\s+(?P<tmp>\$\w+),\s*%hi\((?P<sym>[\w$.]+)\)\s*\n'
         r'(?:\s*#.*\n)*'
-        r'(?P=indent)addiu\s+(?P<dest>\$\w+),\s*\$\w+,\s*%lo\((?P=sym)\)',
+        r'\s*addiu\s+(?P<dest>\$\w+),\s*\$\w+,\s*%lo\((?P=sym)\)',
         flags=re.MULTILINE)
     content = pattern_cmt.sub(lambda m: f"{m.group('indent')}la {m.group('dest')}, {m.group('sym')}", content)
     return content
@@ -112,14 +114,42 @@ def fix_directives(content):
 
 
 def fix_jal_delay_slot(content):
-    pattern = re.compile(
-        r'^(?P<indent>[ \t]*)'
-        r'(?P<jal>jal\s+\w+[^\n]*\n)'
-        r'(?P<delay>[ \t]*(?:addiu|li|lui|la|lw|move)\s+\$(?:5|6|7)\b[^\n]*\n)',  # $a1-$a3 are $5-$7
-        flags=re.MULTILINE)
-    return pattern.sub(
-        lambda m: f"{m.group('indent')}{m.group('delay').strip()}\n{m.group('indent')}{m.group('jal').strip()}\n",
-        content)
+    # For every unconditional jump, move a single valid delay slot instruction (ignoring comments/blank lines) that immediately follows the jump, before the jump
+    lines = content.splitlines(keepends=True)
+    new_lines = []
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        m_j = re.match(r'^(\s*)(j(?:al)?\s+[\w$]+)', line)
+        if m_j:
+            indent = m_j.group(1)
+            jump = m_j.group(2)
+            # Find the first valid delay slot instruction after the jump
+            delay_instr = None
+            delay_idx = None
+            for offset in range(1, 5):
+                idx = i + offset
+                if idx >= len(lines):
+                    break
+                l2 = lines[idx]
+                if l2.strip() == '' or l2.strip().startswith('#'):
+                    continue
+                if re.match(rf'^{indent}(addiu|li|lui|la|lw|move|sw)\s+\$\w+', l2) and not l2.strip().endswith(':'):
+                    delay_instr = l2  # use the original line, including its indentation and newline
+                    delay_idx = idx
+                break
+            if delay_instr:
+                new_lines.append(delay_instr)
+            new_lines.append(f"{indent}{jump}\n")
+            # Skip all lines up to and including the delay slot instruction
+            if delay_idx is not None:
+                i = delay_idx + 1
+            else:
+                i += 1
+            continue
+        new_lines.append(line)
+        i += 1
+    return ''.join(new_lines)
 
 
 def fix_jr_delay_slot(content):
@@ -149,13 +179,30 @@ def fix_printf(content):
             indent = match_jal_printf.group(1)
             new_code_lines.append(f"{indent}# Original: {line.strip()}")
             format_string_label, format_string_reg = None, None
-            # Increased lookback for format string label to 40 lines
+            # --- Enhanced lookback for format string label ---
+            # Try to find move $a0, $reg or move $4, $reg just before jal printf
+            move_reg = None
             for k in range(i - 1, max(-1, i - 40), -1):
                 if k < 0 or k >= len(lines): continue
-                m_la_a0 = re.match(r'\s*(la\s+(\$(?:a0|4)),\s*([\w$.]+))', lines[k])
-                if m_la_a0:  # Simpler check, assume nearest la $a0 is the one
-                    format_string_reg, format_string_label = m_la_a0.group(2), m_la_a0.group(3)
-                    break
+                m_move = re.match(r'\s*move\s+\$(?:a0|4),\s*(\$\w+)', lines[k])
+                if m_move:
+                    move_reg = m_move.group(1)
+                    # Now look for la <move_reg>, <label> above
+                    for j in range(k - 1, max(-1, k - 40), -1):
+                        m_la = re.match(r'\s*la\s+%s,\s*([\w$.]+)' % re.escape(move_reg), lines[j])
+                        if m_la:
+                            format_string_reg, format_string_label = move_reg, m_la.group(1)
+                            break
+                    if format_string_label:
+                        break
+            # If not found, fallback to original la $a0, <label> search
+            if not format_string_label:
+                for k in range(i - 1, max(-1, i - 40), -1):
+                    if k < 0 or k >= len(lines): continue
+                    m_la_a0 = re.match(r'\s*(la\s+(\$(?:a0|4)),\s*([\w$.]+))', lines[k])
+                    if m_la_a0:
+                        format_string_reg, format_string_label = m_la_a0.group(2), m_la_a0.group(3)
+                        break
 
             if not format_string_label or format_string_label not in all_data_labels:
                 new_code_lines.append(
@@ -266,8 +313,9 @@ def fix_content(content):
     content = fix_directives(content)
     content = fix_p2align(content)
     content = fix_asciz(content)
-    content = fix_hi_lo(content)
+    # Move fix_hi_lo after fix_jal_delay_slot
     content = fix_jal_delay_slot(content)
+    content = fix_hi_lo(content)
     content = fix_puts(content)
     content = fix_printf(content)
     content = strip_align(content)
