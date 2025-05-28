@@ -67,24 +67,40 @@ def fix_puts(content):
 
 
 def fix_hi_lo(content):
-    pattern = re.compile(
-        r'^(?P<indent>\s*)lui\s+(?P<reg>\$\w+),\s*%hi\((?P<sym>[\w$.]+)\)\s*\n'
-        r'\s*addiu\s+(?P<dest>\$\w+),\s*(?P=reg),\s*%lo\((?P=sym)\)',
-        flags=re.MULTILINE)
-    content = pattern.sub(lambda m: f"{m.group('indent')}la {m.group('dest')}, {m.group('sym')}", content)
-    pattern_call = re.compile(
-        r'^(?P<indent>\s*)lui\s+(?P<tmp>\$\w+),\s*%hi\((?P<sym>[\w$.]+)\)\s*\n'
-        r'\s*(?P<jal>jal\s+\w+[^\n]*?)\n'
-        r'\s*addiu\s+(?P<dest>\$\w+),\s*(?P=tmp),\s*%lo\((?P=sym)\)',
-        flags=re.MULTILINE)
-    content = pattern_call.sub(lambda m: (f"{m.group('indent')}la {m.group('dest')}, {m.group('sym')}\n"
-                                          f"{m.group('indent')}{m.group('jal')}"), content)
-    pattern_cmt = re.compile(
-        r'^(?P<indent>\s*)lui\s+(?P<tmp>\$\w+),\s*%hi\((?P<sym>[\w$.]+)\)\s*\n'
-        r'(?:\s*#.*\n)*'
-        r'\s*addiu\s+(?P<dest>\$\w+),\s*\$\w+,\s*%lo\((?P=sym)\)',
-        flags=re.MULTILINE)
-    content = pattern_cmt.sub(lambda m: f"{m.group('indent')}la {m.group('dest')}, {m.group('sym')}", content)
+    lines = content.splitlines(keepends=True)
+    new_lines = []
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        m_lui = re.match(r'^(\s*)lui\s+(\$\w+),\s*%hi\(([^)]+)\)', line)
+        if m_lui:
+            indent = m_lui.group(1)
+            reg = m_lui.group(2)
+            sym = m_lui.group(3)
+            # Look ahead up to 3 lines for a matching addiu
+            found = False
+            for offset in range(1, 4):
+                if i + offset >= len(lines):
+                    break
+                l2 = lines[i + offset]
+                m_addiu = re.match(rf'^(\s*)addiu\s+(\$\w+),\s*{re.escape(reg)},\s*%lo\({re.escape(sym)}\)', l2)
+                if m_addiu:
+                    # Check that reg is not overwritten in between
+                    clobbered = False
+                    for j in range(i + 1, i + offset):
+                        if re.match(rf'.*{re.escape(reg)}\s*[),]', lines[j]):
+                            clobbered = True
+                            break
+                    if not clobbered:
+                        new_lines.append(f"{indent}la {m_addiu.group(2)}, {sym}\n")
+                        i = i + offset + 1
+                        found = True
+                        break
+            if found:
+                continue
+        new_lines.append(line)
+        i += 1
+    content = ''.join(new_lines)
     return content
 
 
