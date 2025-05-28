@@ -8,15 +8,14 @@ from .fix_mips_file_with_regex import fix_content
 
 def reorder_main_first_in_ll_file(ll_file_path):
     """
-    Reorder the function definitions in the LLVM IR file so that 'main' is defined first.
+    Reorder the function definitions in the LLVM IR file so that 'main' is defined first,
+    while preserving global constants and metadata at the end of the file.
     """
     with open(ll_file_path, 'r') as f:
         lines = f.readlines()
 
-    # Find all function definitions and non-function lines
     func_defs = []
     current_func = []
-    in_func = False
     main_func = []
     other_funcs = []
     non_func_lines = []
@@ -26,7 +25,8 @@ def reorder_main_first_in_ll_file(ll_file_path):
     while i < n and not lines[i].strip().startswith('define'):
         non_func_lines.append(lines[i])
         i += 1
-    # Collect function definitions
+    # Collect function definitions and track where the last function ends
+    last_func_end = i
     while i < n:
         if lines[i].strip().startswith('define'):
             current_func = [lines[i]]
@@ -34,14 +34,15 @@ def reorder_main_first_in_ll_file(ll_file_path):
             while i < n:
                 current_func.append(lines[i])
                 if lines[i].strip() == '}':
+                    i += 1
                     break
                 i += 1
             func_defs.append(current_func)
-        i += 1
-    # Collect non-function lines after the last function
-    while i < n:
-        non_func_lines.append(lines[i])
-        i += 1
+            last_func_end = i
+        else:
+            i += 1
+    # All lines after the last function definition are end_lines
+    end_lines = lines[last_func_end:]
 
     # Separate main and other functions
     for func in func_defs:
@@ -50,26 +51,23 @@ def reorder_main_first_in_ll_file(ll_file_path):
         else:
             other_funcs.append(func)
 
-    # Ensure that the LLVM IR contains a declaration for @puts; llc will
-    # fail if a call to puts is present but the declaration is missing.
+    # Ensure that the LLVM IR contains a declaration for @puts
     if not any(re.search(r'@puts', line) and line.strip().startswith('declare')
                for line in non_func_lines):
-        # Insert after the last existing declare to keep declarations grouped.
         for idx in range(len(non_func_lines) - 1, -1, -1):
             if non_func_lines[idx].strip().startswith('declare'):
                 non_func_lines.insert(idx + 1, 'declare i32 @puts(i8*)\n')
                 break
         else:
-            # If there are no other declarations, append the declaration.
             non_func_lines.append('declare i32 @puts(i8*)\n')
-    # Write everything back: non-function lines, then main, then others, then metadata
+    # Write everything back: non-function lines, then main, then others, then end lines
     with open(ll_file_path, 'w') as f:
         f.writelines(non_func_lines)
         if main_func:
             f.writelines(main_func)
         for func in other_funcs:
             f.writelines(func)
-
+        f.writelines(end_lines)
 
 class LLVMToMips:
     def __init__(self, llvm_file, output_file):

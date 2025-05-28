@@ -160,11 +160,11 @@ class LLVMCodeGenerator:
         # Visit the AST
         self.visit(self.ast.root)
 
-        # Apply optimizations to the module
-        self._apply_optimizations()
-
         # Get the optimized LLVM IR code
         llvm_code = str(self.module)
+
+        # Apply optimizations to the module
+        self._apply_optimizations()
 
         # Process comments inline
         llvm_code = self.process_comments(llvm_code)
