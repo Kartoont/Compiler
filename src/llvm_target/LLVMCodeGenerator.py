@@ -2123,12 +2123,21 @@ class LLVMCodeGenerator:
             if isinstance(element_type, ir.PointerType):
                 initializer_values.append(ir.Constant(element_type, None))
             elif isinstance(element_type, ir.ArrayType):
-                # Initialize arrays with zeroes
                 array_size = element_type.count
                 array_element_type = element_type.element
                 initializer_values.append(ir.Constant(element_type, [ir.Constant(array_element_type, 0)] * array_size))
-            else:
+            elif isinstance(element_type, ir.FloatType):
+                initializer_values.append(ir.Constant(ir.FloatType(), 0.0))
+            elif isinstance(element_type, ir.DoubleType):
+                initializer_values.append(ir.Constant(ir.DoubleType(), 0.0))
+            elif isinstance(element_type, ir.IntType):
                 initializer_values.append(ir.Constant(element_type, 0))
+            else:
+                # Fallback for other types
+                try:
+                    initializer_values.append(ir.Constant(element_type, 0))
+                except Exception:
+                    initializer_values.append(ir.Constant(ir.IntType(32), 0))
 
         # Create a proper struct constant with these values
         struct_initializer = ir.Constant(struct_type, initializer_values)

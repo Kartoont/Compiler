@@ -2,69 +2,59 @@
 target triple = "x86_64-unknown-linux-gnu"
 target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-f80:128-n8:16:32:64-S128"
 
-%"struct_Point" = type {float, float}
 declare i32 @"printf"(i8* %".1", ...)
 
 declare i32 @"scanf"(i8* %".1", ...)
 declare i32 @puts(i8*)
 
-@"struct_Point" = internal global %"struct_Point" {float              0x0, float              0x0}
 define dso_local i32 @"main"()
 {
 entry:
-  %".2" = alloca float, align 4
-  ; floatf=5.9;
-  store float 0x40179999a0000000, float* %".2", align 4
-  %".5" = bitcast [17 x i8]* @"printf_fmt_0" to i8*
-  ; printf(\"Float value: %f\n\",f);
-  %".6" = load float, float* %".2"
-  %".7" = fpext float %".6" to double
-  %".8" = call i32 (i8*, ...) @"printf"(i8* %".5", double %".7")
-  %".10" = alloca %"struct_Point", align 4
-  ; Pointp1;
-  %"struct_Point.x" = getelementptr %"struct_Point", %"struct_Point"* %".10", i32 0, i32 0
-  ; p1.x=10.0;
-  store float 0x4024000000000000, float* %"struct_Point.x"
-  %"struct_Point.y" = getelementptr %"struct_Point", %"struct_Point"* %".10", i32 0, i32 1
-  ; p1.y=20.0;
-  store float 0x4034000000000000, float* %"struct_Point.y"
-  %".16" = bitcast [20 x i8]* @"printf_fmt_1" to i8*
-  ; printf(\"Point p1: (%f, %f)\n\",p1.x,p1.y);
-  %"struct_Point.x.1" = getelementptr %"struct_Point", %"struct_Point"* %".10", i32 0, i32 0
-  %"struct_Point.y.1" = getelementptr %"struct_Point", %"struct_Point"* %".10", i32 0, i32 1
-  %".17" = call i32 (i8*, ...) @"printf"(i8* %".16", float* %"struct_Point.x.1", float* %"struct_Point.y.1")
-  %".19" = alloca %"struct_Point"*, align 8
-  ; Point*p2;
-  store %"struct_Point"* %".10", %"struct_Point"** %".19"
-  ; p2=&p1;
-  %".23" = load %"struct_Point"*, %"struct_Point"** %".19"
-  ; p2->x=30.0;
-  %"p2->x" = getelementptr %"struct_Point", %"struct_Point"* %".23", i32 0, i32 0
-  store float 0x403e000000000000, float* %"p2->x"
-  %".26" = load %"struct_Point"*, %"struct_Point"** %".19"
-  ; p2->y=40.0;
-  %"p2->y" = getelementptr %"struct_Point", %"struct_Point"* %".26", i32 0, i32 1
-  store float 0x4044000000000000, float* %"p2->y"
-  %".29" = bitcast [20 x i8]* @"printf_fmt_2" to i8*
-  ; printf(\"Point p2: (%f, %f)\n\",p2->x,p2->y);
-  %".30" = load %"struct_Point"*, %"struct_Point"** %".19"
-  %"p2->x.1" = getelementptr %"struct_Point", %"struct_Point"* %".30", i32 0, i32 0
-  %".31" = load %"struct_Point"*, %"struct_Point"** %".19"
-  %"p2->y.1" = getelementptr %"struct_Point", %"struct_Point"* %".31", i32 0, i32 1
-  %".32" = call i32 (i8*, ...) @"printf"(i8* %".29", float* %"p2->x.1", float* %"p2->y.1")
-  %".34" = bitcast [42 x i8]* @"printf_fmt_3" to i8*
-  ; printf(\"Point p1 after p2 modification: (%f, %f)\n\",p1.x,p1.y);
-  %"struct_Point.x.2" = getelementptr %"struct_Point", %"struct_Point"* %".10", i32 0, i32 0
-  %"struct_Point.y.2" = getelementptr %"struct_Point", %"struct_Point"* %".10", i32 0, i32 1
-  %".35" = call i32 (i8*, ...) @"printf"(i8* %".34", float* %"struct_Point.x.2", float* %"struct_Point.y.2")
+  %".2" = alloca i32, align 4
+  ; intx=2;
+  store i32 2, i32* %".2", align 4
+  %".5" = load i32, i32* %".2"
+  %".6" = icmp eq i32 %".5", 1
+  %".7" = zext i1 %".6" to i32
+  %".8" = icmp ne i32 %".7", 0
+  br i1 %".8", label %"0", label %"2"
+"0":
+  %".10" = bitcast [8 x i8]* @"printf_fmt_3" to i8*
+  %".11" = call i32 (i8*, ...) @"printf"(i8* %".10")
+  br label %"1"
+"1":
   ret i32 0
   ; return0;
+"2":
+  %".13" = load i32, i32* %".2"
+  %".14" = icmp eq i32 %".13", 2
+  %".15" = zext i1 %".14" to i32
+  %".16" = icmp ne i32 %".15", 0
+  br i1 %".16", label %"4", label %"5"
+"4":
+  %".18" = bitcast [8 x i8]* @"printf_fmt_6" to i8*
+  %".19" = call i32 (i8*, ...) @"printf"(i8* %".18")
+  br label %"1"
+"5":
+  %".21" = load i32, i32* %".2"
+  %".22" = icmp eq i32 %".21", 3
+  %".23" = zext i1 %".22" to i32
+  %".24" = icmp ne i32 %".23", 0
+  br i1 %".24", label %"7", label %"8"
+"7":
+  %".26" = bitcast [8 x i8]* @"printf_fmt_9" to i8*
+  %".27" = call i32 (i8*, ...) @"printf"(i8* %".26")
+  br label %"1"
+"8":
+  %".29" = bitcast [21 x i8]* @"printf_fmt_10" to i8*
+  %".30" = call i32 (i8*, ...) @"printf"(i8* %".29")
+  br label %"1"
 }
 
-@"printf_fmt_0" = private constant [17 x i8] c"Float value: %f\0a\00"
-@"printf_fmt_1" = private constant [20 x i8] c"Point p1: (%f, %f)\0a\00"
-@"printf_fmt_2" = private constant [20 x i8] c"Point p2: (%f, %f)\0a\00"
-@"printf_fmt_3" = private constant [42 x i8] c"Point p1 after p2 modification: (%f, %f)\0a\00"
+@"printf_fmt_3" = private constant [8 x i8] c"x is 1\0a\00"
+@"printf_fmt_6" = private constant [8 x i8] c"x is 2\0a\00"
+@"printf_fmt_9" = private constant [8 x i8] c"x is 3\0a\00"
+@"printf_fmt_10" = private constant [21 x i8] c"x is not 1, 2, or 3\0a\00"
 !llvm.module.flags = !{ !0, !1, !2, !3, !4 }
 !llvm.ident = !{ !5 }
 !0 = !{ i32 1, !"wchar_size", i32 4 }
