@@ -6,12 +6,12 @@ def fix_content(content):
     content = fix_p2align(content)           # align → .align
     content = fix_asciz(content)             # .asciz → .asciiz
     content = fix_hi_lo(content)             # %hi/%lo pair → la
-    content = fix_printf(content)            # strip libc calls
     content = fix_puts(content)              # translate `puts` calls
     content = strip_align(content)           # clean up any .align left
     content = fix_jr_ra(content)             # graceful program exit
     content = fix_jal_delay_slot(content)    # argument-loads vóór jal (optioneel)
     content = fix_jr_delay_slot(content)     # return‑value move vóór jr (optioneel)
+    content = fix_printf(content)            # ZORG DAT DIT ALTIJD NA JAL EN JR DELAY KOMT (ivm met argument list laden in registers)
     # Compress any excessive blank lines that were introduced
     content = re.sub(r'\n\s*\n+', '\n', content)
     return content
