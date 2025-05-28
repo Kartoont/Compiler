@@ -11,7 +11,7 @@ def fix_content(content):
     content = fix_jr_ra(content)             # graceful program exit
     content = fix_jal_delay_slot(content)    # argument-loads vóór jal (optioneel)
     content = fix_jr_delay_slot(content)     # return‑value move vóór jr (optioneel)
-    content = fix_printf(content)            # ZORG DAT DIT ALTIJD NA JAL EN JR DELAY KOMT (ivm met argument list laden in registers)
+    content = fix_printf(content)            # ZORG DAT DIT ALTIJD NA JAL EN JR DELAY KOMT (ivm met argument list laden in registers) for some reason plaatst llc dit na de jal??
     # Compress any excessive blank lines that were introduced
     content = re.sub(r'\n\s*\n+', '\n', content)
     return content
