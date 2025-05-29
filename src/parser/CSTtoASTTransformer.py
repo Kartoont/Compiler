@@ -1362,6 +1362,11 @@ class CSTtoASTTransformer(GrammarVisitor):
         while i < ctx.getChildCount():
             if ctx.getChild(i).getText() == '[':
                 idx_expr = self.visit(ctx.getChild(i + 1))
+                index_type = self.infer_type(idx_expr)
+                if index_type not in {'int', 'char', 'short', 'long'}:  # You can generalize this as needed
+                    print(
+                        f"[ Error ] line {line}, position {pos}: array index must be of integer type, but got '{index_type}'.")
+                    raise Exception("Invalid array index type")
                 array_indices.append(idx_expr)
                 i += 3
             else:
@@ -2583,7 +2588,8 @@ class CSTtoASTTransformer(GrammarVisitor):
         line, pos = ctx.start.line, ctx.start.column
         if self.current_file_path_stack:
             current_file = self.current_file_path_stack[-1]
-        else: current_file = "unknown file"
+        else:
+            current_file = "unknown file"
 
         return_type_node = self.visit(ctx.returnType())
         function_name = ctx.ID().getText()
@@ -2617,13 +2623,10 @@ class CSTtoASTTransformer(GrammarVisitor):
                                 f"  Previous definition was at File '{prev_def_info['file']}', line {prev_def_info['line']}, position {prev_def_info['pos']}.")
             entry["defined"] = True
             entry["definition_loc"] = {"file": current_file, "line": line, "pos": pos}
-            # Een definitie is ook een declaratie
             entry["declarations"].append(
                 {"file": current_file, "line": line, "pos": pos, "signature_str": self._sig_to_str(sig, function_name)})
 
-        # Symbol table voor functie-scope (parameters, lokale vars)
-        if function_name not in self.symbol_tables or self.symbol_tables[
-            function_name].function_name != function_name:  # Voorkom overschrijven als ST al bestaat en correct is
+        if function_name not in self.symbol_tables or self.symbol_tables[function_name].function_name != function_name:
             self.symbol_tables[function_name] = SymbolTable(function_name)
             self.symbol_tables[function_name].parent = self.symbol_tables.get("global")
 
@@ -2631,23 +2634,44 @@ class CSTtoASTTransformer(GrammarVisitor):
         self.current_function = function_name
 
         for p_decl_node in args:
-            param_line = p_decl_node.identifier.line if hasattr(p_decl_node.identifier, 'line') else line
-            param_pos = p_decl_node.identifier.pos if hasattr(p_decl_node.identifier, 'pos') else pos
+            param_line = getattr(p_decl_node.identifier, 'line', line)
+            param_pos = getattr(p_decl_node.identifier, 'pos', pos)
             try:
                 self.symbol_tables[function_name].define_symbol(
                     p_decl_node.identifier.value, p_decl_node.type.value,
                     param_line, param_pos
                 )
-            except Exception as e:  # Herdefinitie van parameter
+            except Exception as e:
                 raise Exception(f"File '{current_file}', line {param_line}, pos {param_pos}: {e}")
 
-        body_block = self.visit(ctx.block())  # Roep visit aan op de block context
+        body_block = self.visit(ctx.block())
+
+        expected_return_type = return_type_node.value
+        return_nodes = self.find_return_nodes(body_block)
+
+        for ret in return_nodes:
+            actual_type = self.infer_type(ret.expression) if ret.expression else "void"
+            if expected_return_type != actual_type:
+                raise Exception(f"[Error] File '{current_file}', line {line}, position {pos}: "
+                                f"Return type mismatch in function '{function_name}': expected '{expected_return_type}', got '{actual_type}'.")
 
         self.current_function = old_current_scope_name
 
         return FunctionDefinitionNode(
             return_type_node, function_name_nd, args, body_block,
         )
+
+    def find_return_nodes(self, node):
+        result = []
+        if isinstance(node, ReturnNode):
+            result.append(node)
+        elif hasattr(node, 'child_nodes'):
+            for child in node.child_nodes:
+                result.extend(self.find_return_nodes(child))
+        elif isinstance(node, list):
+            for child in node:
+                result.extend(self.find_return_nodes(child))
+        return result
 
     def visitCustomFunction(self, ctx: GrammarParser.CustomFunctionContext):
         line, pos = ctx.start.line, ctx.start.column
@@ -2715,13 +2739,11 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         struct_field_access = None
 
-        # Check if the field is an array
         field_name = ctx.getChild(2).getText()
         struct_name = self.get_symbol_type_for_id(struct_id_node.value)
 
         # Handle struct and union differently
         if struct_name in self.structs:
-            # Handle struct case
             struct_node = self.structs[struct_name]
             for member in struct_node.members:
                 if member.identifier_node.value == field_name:
@@ -2735,15 +2757,12 @@ class CSTtoASTTransformer(GrammarVisitor):
                                 array_indices.append(index_expr)
                             i += 3  # Skip over '[', expr, and ']'
 
-                        # Create array access node
                         array_access = ArrayAccessNode(field_id_node, array_indices)
                         struct_field_access = StructAndUnionFieldAccessNode(struct_id_node, array_access, struct_node)
-                        break
                     else:
                         struct_field_access = StructAndUnionFieldAccessNode(struct_id_node, field_id_node, struct_node)
                         break
         else:
-            # Handle union case
             struct_node = self.unions.get(struct_name)
             if struct_node:
                 for member in struct_node.members:
@@ -2758,11 +2777,9 @@ class CSTtoASTTransformer(GrammarVisitor):
                                     array_indices.append(index_expr)
                                 i += 3  # Skip over '[', expr, and ']'
 
-                            # Create array access node
                             array_access = ArrayAccessNode(field_id_node, array_indices)
                             struct_field_access = StructAndUnionFieldAccessNode(struct_id_node, array_access,
                                                                                 struct_node)
-                            break
                         else:
                             struct_field_access = StructAndUnionFieldAccessNode(struct_id_node, field_id_node,
                                                                                 struct_node)
@@ -2778,6 +2795,13 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         if struct_field_access is None:
             struct_field_access = StructAndUnionFieldAccessNode(struct_id_node, field_id_node, struct_node)
+
+        expr_type = self.infer_type(expr_node)
+
+        if expr_type != member.type_node.value:
+            raise Exception(f"[Type Error] line {ctx.start.line}, pos {ctx.start.column}: "
+                            f"Cannot assign expression of type '{expr_type}' "
+                            f"to field '{field_name}' of type '{member.type_node.value}'.")
 
         # Create the assignment node
         assignment_node = StructAndUnionFieldAssignmentNode(
