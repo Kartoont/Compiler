@@ -880,6 +880,7 @@ class LLVMCodeGenerator:
         if isinstance(left.type, ir.PointerType) or isinstance(right.type, ir.PointerType):
             if node.value == '*':
                 print("Error: Cannot multiply pointers")
+                # Attempt to load the values if they are pointers
                 # Return a dummy value to continue compilation
                 return ir.Constant(ir.IntType(32), 0)
 
@@ -1519,6 +1520,10 @@ class LLVMCodeGenerator:
 
             elif spec in ('f', 'F', 'e', 'E', 'g', 'G', 'a', 'A'):
 
+                # float -> signed int
+                if isinstance(arg_val.type, ir.PointerType) and isinstance(arg_val.type.pointee, ir.FloatType):
+                    # laad één keer het werkelijke int‑waarde uit de pointer
+                    arg_val = self.builder.load(arg_val)
                 if isinstance(arg_val.type, ir.IntType):
                     arg_val = self.builder.sitofp(arg_val, ir.DoubleType())
                 # float -> double
@@ -2210,6 +2215,25 @@ class LLVMCodeGenerator:
         return None
 
 
+    def visit_StructAndUnionPointerAssignmentNode(self, node):
+        """Pointer assignment for Structs and Unions"""
+        left = self.visit(node.child_nodes[0])
+        right = self.visit(node.child_nodes[1])
+
+        # Check if left is a pointer
+        if not left or not isinstance(left.type, ir.PointerType):
+            print(f"Error: Left side of assignment is not a pointer.")
+            return None
+
+        if left.type.pointee != right.type:
+            print(f"Type mismatch: can't store {right.type} into {left.type}")
+            return None
+
+        self.builder.store(right, left)
+
+        return None
+
+
     def visit_StructAndUnionFieldAccessNode(self, node):
         """Support nested field access for structs/unions (e.g., p.position.x)"""
         # If the struct_id_node is itself a StructAndUnionFieldAccessNode, recursively resolve
@@ -2294,23 +2318,6 @@ class LLVMCodeGenerator:
 
         return final_ptr
 
-    def visit_StructAndUnionPointerAssignmentNode(self, node):
-        """Pointer assignment for Structs and Unions"""
-        left = self.visit(node.child_nodes[0])
-        right = self.visit(node.child_nodes[1])
-
-        # Check if left is a pointer
-        if not left or not isinstance(left.type, ir.PointerType):
-            print(f"Error: Left side of assignment is not a pointer.")
-            return None
-
-        if left.type.pointee != right.type:
-            print(f"Type mismatch: can't store {right.type} into {left.type}")
-            return None
-
-        self.builder.store(right, left)
-
-        return None
 
     def visit_StructAndUnionPointerAccessNode(self, node):
         """Unified pointer field access for Structs and Unions (supports arrays)"""
@@ -2592,87 +2599,6 @@ class LLVMCodeGenerator:
         struct_name = self._resolve_struct_typedef(struct_name)
         return info['ptr'], info['type'], struct_name
 
-    def visit_StructAndUnionFieldAccessNode(self, node):
-        """Support nested field access for structs/unions (e.g., p.position.x)"""
-        # If the struct_id_node is itself a StructAndUnionFieldAccessNode, recursively resolve
-        struct_id_node = node.struct_id_node
-        field_id_node = node.field_id_node
-        array_access = False
-        array_indices_values = []
 
-        # Recursively resolve the base pointer and type
-        if type(struct_id_node).__name__ == 'StructAndUnionFieldAccessNode':
-            base_ptr = self.visit(struct_id_node)
-            # Get the type of the base (struct) pointer
-            base_type = base_ptr.type.pointee if isinstance(base_ptr.type, ir.PointerType) else base_ptr.type
-            struct_name = base_type.name if hasattr(base_type, 'name') else None
-        else:
-            base_ptr, base_type, struct_name = self._get_struct_info(struct_id_node)
-            if base_ptr is None:
-                print(f"Error: '{getattr(struct_id_node, 'value', struct_id_node)}' is not declared properly.")
-                return None
-            if isinstance(base_type, ir.PointerType):
-                base_type = base_type.pointee
-            struct_name = self._resolve_struct_typedef(struct_name)
 
-        # Get the field name and index
-        if isinstance(field_id_node, ArrayAccessNode):
-            field_name = field_id_node.identifier.value
-            array_access = True
-            for index_expr in field_id_node.indices:
-                index_val = self.visit(index_expr)
-                if isinstance(index_val, ir.LoadInstr):
-                    array_indices_values.append(index_val)
-                elif isinstance(index_val, ir.Constant) and isinstance(index_val.type, ir.IntType):
-                    array_indices_values.append(index_val)
-                elif hasattr(index_expr, 'value') and isinstance(index_expr.value, int):
-                    array_indices_values.append(ir.Constant(ir.IntType(32), index_expr.value))
-                else:
-                    try:
-                        int_val = int(index_val)
-                        array_indices_values.append(ir.Constant(ir.IntType(32), int_val))
-                    except (ValueError, TypeError):
-                        print(f"Error: Array index must be an integer, got {index_val}")
-                        return None
-        else:
-            field_name = field_id_node.value
-
-        # Find the field index in the struct
-        field_index = -1
-        if hasattr(base_type, 'elements'):
-            for idx, elem in enumerate(getattr(base_type, 'elements', [])):
-                if hasattr(base_type, 'names') and base_type.names:
-                    # Named struct fields
-                    if base_type.names[idx] == field_name:
-                        field_index = idx
-                        break
-                elif hasattr(elem, 'name') and elem.name == field_name:
-                    field_index = idx
-                    break
-                elif hasattr(elem, 'name') and elem.name.endswith(field_name):
-                    field_index = idx
-                    break
-            else:
-                # Try to get from a mapping if available
-                if hasattr(base_type, 'field_names') and field_name in base_type.field_names:
-                    field_index = base_type.field_names.index(field_name)
-
-        if field_index == -1:
-            # Fallback: try to get from node.index if set
-            field_index = getattr(node, 'index', -1)
-            if field_index == -1:
-                print(f"Error: Field '{field_name}' not found in struct '{struct_name}'.")
-                return None
-
-        # GEP to the field
-        indices = [ir.Constant(ir.IntType(32), 0), ir.Constant(ir.IntType(32), field_index)]
-        final_ptr = self.builder.gep(base_ptr, indices, name=f"{struct_name}.{field_name}")
-
-        # Handle optional array access on the field
-        if array_access:
-            additional_indices = [ir.Constant(ir.IntType(32), 0)] + array_indices_values
-            element_ptr = self.builder.gep(final_ptr, additional_indices, name=f"{struct_name}.{field_name}.element")
-            return element_ptr
-
-        return final_ptr
 
