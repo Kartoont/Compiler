@@ -85,7 +85,20 @@ def test_compiler_and_execution(c_file):
     try:
         print("\n[STAP 2] Genereren van LLVM IR (.ll) bestand met onze compiler...")
         # Run de compiler die het .ll-bestand genereert.
-        command = ["python", "-m", "src.main", "--input", c_file_relative, "--target_llvm", "output.ll"]
+
+        #maak outputfiles aan de hand van de input file dus bv input is test_file_1.c dan worden de output files: llvm_test_file_1.ll, mips_test_file_1.s, bin_test_file_1.bin
+        basename_no_ext = os.path.splitext(basename)[0]
+        llvm_output = f"{basename_no_ext}.ll"
+        mips_output = f"{basename_no_ext}.s"
+        bin_output = f"{basename_no_ext}"
+
+        command = [
+            "python", "-m", "src.main",
+            "--input", c_file_relative,
+            "--target_llvm", llvm_output,
+            "--target_mips", mips_output,
+            "--target_bin", bin_output
+        ]
         print(f"Uitvoeren: {' '.join(command)}")
 
         result = subprocess.run(
@@ -160,7 +173,7 @@ def test_compiler_and_execution(c_file):
         print("\n[STAP 3] Compileren van het .ll bestand met clang...")
         # Als we hier komen is de compilatie geslaagd en is er een output.ll bestand.
         # Voer clang uit om het .ll-bestand te compileren en uit te voeren.
-        clang_command = ["clang", "output_files/LLVM_files/output.ll", "-o", "output"]
+        clang_command = ["clang", f"output_files/LLVM_files/{llvm_output}", "-o", "output"]
         print(f"Uitvoeren: {' '.join(clang_command)}")
 
         clang_compile = subprocess.run(
@@ -249,6 +262,18 @@ def test_compiler_and_execution(c_file):
 
     print(f"\nTest voltooid voor {basename}")
     print(f"{'=' * 60}")
+
+    # STAP 6 run de binary file
+    print("\n[STAP 6] Run de binary file...")
+    run_command = [os.path.join(ROOT_DIR, "output_files/bin_files", bin_output)]
+    print(f"Uitvoeren: {' '.join(run_command)}")
+    run_result = subprocess.run(
+        run_command,
+        cwd=ROOT_DIR,
+        capture_output=True,
+        text=True,
+        check=False
+    )
 
     # Clean up - optioneel
     # for file in ["output.ll", "output", "gcc_output"]:

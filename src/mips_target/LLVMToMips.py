@@ -60,6 +60,15 @@ def reorder_main_first_in_ll_file(ll_file_path):
                 break
         else:
             non_func_lines.append('declare i32 @puts(i8*)\n')
+    #TEMPORARY FIX: TODO NAKIJKEN ER IS IETS MIS
+    fmt_defs = {
+        'printf_fmt_0': '[3 x i8] c"%s\\00"',
+        'printf_fmt_1': '[2 x i8] c"\\0A\\00"'
+    }
+    for name, content in fmt_defs.items():
+        if not any(line.strip().startswith(f'@"{name}"') for line in non_func_lines + end_lines):
+            end_lines.insert(0, f'@"{name}" = private constant {content}\n')
+
     # Write everything back: non-function lines, then main, then others, then end lines
     with open(ll_file_path, 'w') as f:
         f.writelines(non_func_lines)
