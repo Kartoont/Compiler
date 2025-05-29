@@ -761,6 +761,19 @@ def fix_branch_order(content):
     return re.sub(pattern, replacement, content)
 
 
+def fix_switch_store_branch(content):
+    """
+    Fix the order of store and branch instructions for switch statements.
+    Specifically, swap the order when a branch instruction appears before a store
+    instruction that should logically happen first.
+    """
+    # Pattern to match 'bnez $1, $BB0_X' followed by 'sw $2, Y($sp)'
+    pattern = r'(\s*)(bnez\s+\$\d+,\s+\$BB0_\d+\s*\n)(\s*sw\s+\$\d+,\s+\d+\(\$sp\)\s*\n)'
+    # Replacement swaps the order
+    replacement = r'\1\3\1\2'
+    return re.sub(pattern, replacement, content)
+
+
 # --- Main fix_content function (Updated) ---
 def fix_content(content):
     content = re.sub(r'@', '', content)
@@ -776,6 +789,7 @@ def fix_content(content):
     content = fix_non_standard_instructions(content)
     content = fix_logical_operations_in_branches(content)
     content = fix_branch_order(content)  # Add this new function to fix branch order
+    content = fix_switch_store_branch(content)  # Add our new function to fix switch store/branch order
     content = strip_align(content)
     content = fix_jr_ra(content)
     content = fix_jr_delay_slot(content)
