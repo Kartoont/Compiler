@@ -811,9 +811,6 @@ class LLVMCodeGenerator:
                     expr_value = self.builder.ptrtoint(expr_value, var_info['ptr'].type.pointee)
 
             # Store the value in the variable
-            if isinstance(expr_value, ir.GEPInstr):
-                # If expr_value is a GEP, we need to load the value first
-                expr_value = self.builder.load(expr_value)
             self.builder.store(expr_value, var_info['ptr'])
             return expr_value
 

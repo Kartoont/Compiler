@@ -1,18 +1,13 @@
-#include <stdio.h>
-
 int main() {
-    float input;
-    printf("Enter a floating-point number: ");
-    scanf("%f", &input);
-    printf("You entered: %f\n", input);
-    if (input > 0) {
-        printf("The number is positive.\n");
-    } else if (input < 0) {
-        printf("The number is negative.\n");
-    } else {
-        printf("The number is zero.\n");
-    }
-    return 0;
+
+const int x = 98362;
+
+const int* x_ptr = &x;
+
+const int** p = &x_ptr;
+const int* z = &x;
+
+const float a = 856.25668;
+const float* a_ptr = &a;
+
 }
-
-
