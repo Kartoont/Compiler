@@ -1,25 +1,27 @@
 #include <stdio.h>
 
-struct Point {
-    float x;
-    float y;
-};
+void reverseCountWithConst(const int skip);
 
-int main() {
-    struct Point p1;
 
-    p1.x = 10.0;
-    p1.y = 20.0;
-    printf("Point p1: (%f, %f)\n", p1.x, p1.y);
-
-    struct Point *p2;
-    p2 = &p1;
-
-    p2->x = 30.0;
-    p2->y = 40.0;
-    printf("Point p2: (%f, %f)\n", p2->x, p2->y);
-
-    printf("Point p1 after p2 modification: (%f, %f)\n", p1.x, p1.y);
-
+int main()
+{
+    int toSkip = 8;
+    reverseCountWithConst(toSkip);
+    toSkip = 3;
+    reverseCountWithConst(toSkip);
     return 0;
+}
+
+
+void reverseCountWithConst(const int toSkip)
+{
+    int i = 10;
+    while (i >= 1)
+    {
+        if (i != toSkip)
+        {
+            printf("%d\n", i);
+        }
+        i--;
+    }
 }

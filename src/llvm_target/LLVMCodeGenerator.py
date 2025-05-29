@@ -7,7 +7,8 @@ import re
 
 
 from src.parser.CSTtoASTTransformer import parse_array_type
-from src.parser.TreeNode import IncludeNode, CommentNode, LiteralNode, DefineNode, ArrayAccessNode, CastNode
+from src.parser.TreeNode import IncludeNode, CommentNode, LiteralNode, DefineNode, ArrayAccessNode, CastNode, \
+    DereferenceOfNode
 
 
 class LLVMCodeGenerator:
@@ -810,6 +811,9 @@ class LLVMCodeGenerator:
                     expr_value = self.builder.ptrtoint(expr_value, var_info['ptr'].type.pointee)
 
             # Store the value in the variable
+            if isinstance(expr_value, ir.GEPInstr):
+                # If expr_value is a GEP, we need to load the value first
+                expr_value = self.builder.load(expr_value)
             self.builder.store(expr_value, var_info['ptr'])
             return expr_value
 
@@ -2242,6 +2246,13 @@ class LLVMCodeGenerator:
         array_access = False
         array_indices_values = []
 
+        dereference_of_node = None
+
+        if isinstance(struct_id_node, DereferenceOfNode):
+            # If it's a dereference, we need to get the pointer first
+            dereference_of_node = struct_id_node
+            struct_id_node = struct_id_node.child_nodes[0]
+
         # Recursively resolve the base pointer and type
         if type(struct_id_node).__name__ == 'StructAndUnionFieldAccessNode':
             base_ptr = self.visit(struct_id_node)
@@ -2250,6 +2261,7 @@ class LLVMCodeGenerator:
             struct_name = base_type.name if hasattr(base_type, 'name') else None
         else:
             base_ptr, base_type, struct_name = self._get_struct_info(struct_id_node)
+
             if base_ptr is None:
                 print(f"Error: '{getattr(struct_id_node, 'value', struct_id_node)}' is not declared properly.")
                 return None

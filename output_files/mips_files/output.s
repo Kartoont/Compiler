@@ -5,12 +5,7 @@
 	.nan	legacy
 	.text
 	.file	"output.ll"
-	.section	.rodata.cst8,"aM",@progbits,8
-	.p2align	3                               # -- Begin function main
-$CPI0_0:
-	.8byte	0x4024000000000000              # double 10
-	.text
-	.globl	main
+	.globl	main                            # -- Begin function main
 	.p2align	2
 	.type	main,@function
 	.set	nomicromips
@@ -18,61 +13,29 @@ $CPI0_0:
 	.ent	main
 main:                                   # @main
 	.cfi_startproc
-	.frame	$sp,48,$ra
+	.frame	$sp,24,$ra
 	.mask 	0x80000000,-4
 	.fmask	0x00000000,0
 	.set	noreorder
 	.set	nomacro
 	.set	noat
 # %bb.0:                                # %entry
-	addiu	$sp, $sp, -48
-	.cfi_def_cfa_offset 48
-	sw	$ra, 44($sp)                    # 4-byte Folded Spill
+	addiu	$sp, $sp, -24
+	.cfi_def_cfa_offset 24
+	sw	$ra, 20($sp)                    # 4-byte Folded Spill
 	.cfi_offset 31, -4
-	lui	$1, 16800
-	sw	$1, 36($sp)
-	lui	$1, 16672
-	sw	$1, 32($sp)
-	lui	$1, 16436
+	addiu	$1, $zero, 8
 	sw	$1, 16($sp)
-	sw	$zero, 20($sp)
-	lui	$1, %hi($printf_fmt_0)
-	addiu	$4, $1, %lo($printf_fmt_0)
-	lui	$1, %hi($CPI0_0)
-	ldc1	$f0, %lo($CPI0_0)($1)
-	mfhc1	$6, $f0
-	jal	printf
-	mfc1	$7, $f0
-	lui	$1, 16880
-	sw	$1, 32($sp)
-	lui	$1, 16928
-	sw	$1, 36($sp)
-	addiu	$1, $sp, 32
-	sw	$1, 24($sp)
-	lui	$1, %hi($printf_fmt_1)
-	lwc1	$f0, 32($sp)
-	lwc1	$f1, 36($sp)
-	addiu	$4, $1, %lo($printf_fmt_1)
-	cvt.d.s	$f2, $f1
-	sdc1	$f2, 16($sp)
-	cvt.d.s	$f0, $f0
-	mfhc1	$6, $f0
-	jal	printf
-	mfc1	$7, $f0
-	lui	$1, %hi($printf_fmt_2)
-	addiu	$4, $1, %lo($printf_fmt_2)
-	lwc1	$f0, 32($sp)
-	lwc1	$f1, 36($sp)
-	cvt.d.s	$f2, $f1
-	sdc1	$f2, 16($sp)
-	cvt.d.s	$f0, $f0
-	mfhc1	$6, $f0
-	jal	printf
-	mfc1	$7, $f0
+	jal	reverseCountWithConst
+	addiu	$4, $zero, 8
+	addiu	$1, $zero, 3
+	sw	$1, 16($sp)
+	jal	reverseCountWithConst
+	addiu	$4, $zero, 3
 	addiu	$2, $zero, 0
-	lw	$ra, 44($sp)                    # 4-byte Folded Reload
+	lw	$ra, 20($sp)                    # 4-byte Folded Reload
 	jr	$ra
-	addiu	$sp, $sp, 48
+	addiu	$sp, $sp, 24
 	.set	at
 	.set	macro
 	.set	reorder
@@ -81,27 +44,75 @@ $func_end0:
 	.size	main, ($func_end0)-main
 	.cfi_endproc
                                         # -- End function
-	.type	struct_Point,@object            # @struct_Point
-	.local	struct_Point
-	.comm	struct_Point,8,8
-	.type	$printf_fmt_0,@object           # @printf_fmt_0
+	.globl	reverseCountWithConst           # -- Begin function reverseCountWithConst
+	.p2align	2
+	.type	reverseCountWithConst,@function
+	.set	nomicromips
+	.set	nomips16
+	.ent	reverseCountWithConst
+reverseCountWithConst:                  # @reverseCountWithConst
+	.cfi_startproc
+	.frame	$sp,32,$ra
+	.mask 	0x80010000,-4
+	.fmask	0x00000000,0
+	.set	noreorder
+	.set	nomacro
+	.set	noat
+# %bb.0:                                # %entry
+	addiu	$sp, $sp, -32
+	.cfi_def_cfa_offset 32
+	sw	$ra, 28($sp)                    # 4-byte Folded Spill
+	sw	$16, 24($sp)                    # 4-byte Folded Spill
+	.cfi_offset 31, -4
+	.cfi_offset 16, -8
+	addiu	$1, $zero, 10
+	sw	$1, 16($sp)
+	sw	$4, 20($sp)
+	lui	$1, %hi($printf_fmt_5)
+	j	$BB1_2
+	addiu	$16, $1, %lo($printf_fmt_5)
+$BB1_1:                                 # %"4"
+                                        #   in Loop: Header=BB1_2 Depth=1
+	lw	$1, 16($sp)
+	addiu	$1, $1, -1
+	sw	$1, 16($sp)
+$BB1_2:                                 # %"0_while_cond"
+                                        # =>This Inner Loop Header: Depth=1
+	lw	$1, 16($sp)
+	blez	$1, $BB1_5
+	nop
+# %bb.3:                                # %"1_while_body"
+                                        #   in Loop: Header=BB1_2 Depth=1
+	lw	$1, 20($sp)
+	lw	$2, 16($sp)
+	beq	$2, $1, $BB1_1
+	nop
+# %bb.4:                                # %"3"
+                                        #   in Loop: Header=BB1_2 Depth=1
+	lw	$5, 16($sp)
+	jal	printf
+	move	$4, $16
+	j	$BB1_1
+	nop
+$BB1_5:                                 # %"2_while_end"
+	lw	$16, 24($sp)                    # 4-byte Folded Reload
+	lw	$ra, 28($sp)                    # 4-byte Folded Reload
+	jr	$ra
+	addiu	$sp, $sp, 32
+	.set	at
+	.set	macro
+	.set	reorder
+	.end	reverseCountWithConst
+$func_end1:
+	.size	reverseCountWithConst, ($func_end1)-reverseCountWithConst
+	.cfi_endproc
+                                        # -- End function
+	.type	$printf_fmt_5,@object           # @printf_fmt_5
 	.section	.rodata,"a",@progbits
-	.p2align	4
-$printf_fmt_0:
-	.asciz	"Point p1: (%f, %f)\n"
-	.size	$printf_fmt_0, 20
-
-	.type	$printf_fmt_1,@object           # @printf_fmt_1
-	.p2align	4
-$printf_fmt_1:
-	.asciz	"Point p2: (%f, %f)\n"
-	.size	$printf_fmt_1, 20
-
-	.type	$printf_fmt_2,@object           # @printf_fmt_2
-	.p2align	4
-$printf_fmt_2:
-	.asciz	"Point p1 after p2 modification: (%f, %f)\n"
-	.size	$printf_fmt_2, 42
+	.p2align	2
+$printf_fmt_5:
+	.asciz	"%d\n"
+	.size	$printf_fmt_5, 4
 
 	.ident	"Ubuntu clang version 14.0.0-1ubuntu1"
 	.section	".note.GNU-stack","",@progbits

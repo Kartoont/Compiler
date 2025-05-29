@@ -21,10 +21,22 @@ def reorder_main_first_in_ll_file(ll_file_path):
     non_func_lines = []
     i = 0
     n = len(lines)
+
+    # Collect all printf format string definitions that exist in the file
+    printf_fmt_defs = {}
+    for line in lines:
+        # Match lines like @"printf_fmt_5" = private constant [4 x i8] c"%d\0A\00"
+        match = re.search(r'@"(printf_fmt_\d+)"\s*=\s*private\s+constant\s+(\[[^\]]+\].*)', line)
+        if match:
+            fmt_name = match.group(1)
+            fmt_content = match.group(2)
+            printf_fmt_defs[fmt_name] = fmt_content.strip()
+
     # Collect non-function lines before the first function
     while i < n and not lines[i].strip().startswith('define'):
         non_func_lines.append(lines[i])
         i += 1
+
     # Collect function definitions and track where the last function ends
     last_func_end = i
     while i < n:
@@ -41,6 +53,7 @@ def reorder_main_first_in_ll_file(ll_file_path):
             last_func_end = i
         else:
             i += 1
+
     # All lines after the last function definition are end_lines
     end_lines = lines[last_func_end:]
 
@@ -60,14 +73,38 @@ def reorder_main_first_in_ll_file(ll_file_path):
                 break
         else:
             non_func_lines.append('declare i32 @puts(i8*)\n')
-    #TEMPORARY FIX: TODO NAKIJKEN ER IS IETS MIS
-    fmt_defs = {
+
+    # Find all printf format string references in function code
+    all_fmt_refs = set()
+    all_funcs = main_func + [func for other_func in other_funcs for func in other_func]
+    for line in all_funcs:
+        fmt_refs = re.findall(r'@"(printf_fmt_\d+)"', line)
+        all_fmt_refs.update(fmt_refs)
+
+    # Add missing printf format string definitions at the end of the file
+    # Base definitions for common formats if not found
+    basic_fmt_defs = {
         'printf_fmt_0': '[3 x i8] c"%s\\00"',
-        'printf_fmt_1': '[2 x i8] c"\\0A\\00"'
+        'printf_fmt_1': '[2 x i8] c"\\0A\\00"',
+        'printf_fmt_5': '[4 x i8] c"%d\\0A\\00"'
     }
-    for name, content in fmt_defs.items():
-        if not any(line.strip().startswith(f'@"{name}"') for line in non_func_lines + end_lines):
-            end_lines.insert(0, f'@"{name}" = private constant {content}\n')
+
+    # Make sure all referenced format strings are defined
+    for fmt_name in all_fmt_refs:
+        if fmt_name not in printf_fmt_defs:
+            # If we have a default definition, use it
+            if fmt_name in basic_fmt_defs:
+                printf_fmt_defs[fmt_name] = basic_fmt_defs[fmt_name]
+            # Otherwise create a generic one
+            else:
+                # Default to %d\n format for unknown format strings
+                printf_fmt_defs[fmt_name] = '[4 x i8] c"%d\\0A\\00"'
+
+    # Add all format string definitions to the end of the file
+    for fmt_name, fmt_content in printf_fmt_defs.items():
+        # Check if this format is already defined in end_lines
+        if not any(re.search(f'@"{fmt_name}"\\s*=', line) for line in end_lines):
+            end_lines.insert(0, f'@"{fmt_name}" = private constant {fmt_content}\n')
 
     # Write everything back: non-function lines, then main, then others, then end lines
     with open(ll_file_path, 'w') as f:

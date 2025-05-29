@@ -2870,13 +2870,21 @@ class CSTtoASTTransformer(GrammarVisitor):
         return assignment_node
 
     def visitStructAndUnionFieldAccess(self, ctx: GrammarParser.StructAndUnionFieldAccessContext):
-        struct_id_node = IdentifierNode(ctx.getChild(0).getText())
+        struct_id_node = self.visit(ctx.getChild(0))
 
-        self.check_identifier_defined(struct_id_node, ctx.start.line, ctx.start.column)
+        if isinstance(struct_id_node, IdentifierNode):
+            self.check_identifier_defined(struct_id_node, ctx.start.line, ctx.start.column)
+            struct_name = self.get_symbol_type_for_id(struct_id_node.value)
+        elif isinstance(struct_id_node, DereferenceOfNode):
+            # If it's a dereference, we need to check the identifier inside it
+            self.check_identifier_defined(struct_id_node.child_nodes[0], ctx.start.line, ctx.start.column)
+            struct_name = self.get_symbol_type_for_id(struct_id_node.child_nodes[0].value)
 
         field_id_node = IdentifierNode(ctx.getChild(2).getText())
+        if "*" in struct_name:
+        # Remove pointer indication from struct_name
+            struct_name = struct_name.replace("*", "").strip()
 
-        struct_name = self.get_symbol_type_for_id(struct_id_node.value)
         struct_name = struct_name.replace("struct", "").replace("union", "")  # Remove struct/union
 
         # Handle union/struct differently
