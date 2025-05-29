@@ -24,14 +24,47 @@ main:                                   # @main
 	.cfi_def_cfa_offset 24
 	sw	$ra, 20($sp)                    # 4-byte Folded Spill
 	.cfi_offset 31, -4
-	addiu	$1, $zero, 8
-	sw	$1, 16($sp)
-	jal	reverseCountWithConst
-	addiu	$4, $zero, 8
-	addiu	$1, $zero, 3
-	sw	$1, 16($sp)
-	jal	reverseCountWithConst
-	addiu	$4, $zero, 3
+	lui	$1, %hi($printf_fmt_0)
+	jal	printf
+	addiu	$4, $1, %lo($printf_fmt_0)
+	lui	$1, %hi(scanf_fmt_1)
+	addiu	$4, $1, %lo(scanf_fmt_1)
+	jal	scanf
+	addiu	$5, $sp, 16
+	lwc1	$f0, 16($sp)
+	lui	$1, %hi($printf_fmt_2)
+	addiu	$4, $1, %lo($printf_fmt_2)
+	cvt.d.s	$f0, $f0
+	mfhc1	$6, $f0
+	jal	printf
+	mfc1	$7, $f0
+	mtc1	$zero, $f0
+	lwc1	$f1, 16($sp)
+	c.ule.s	$f1, $f0
+	bc1t	$BB0_2
+	nop
+# %bb.1:                                # %"3"
+	lui	$1, %hi($printf_fmt_6)
+	jal	printf
+	addiu	$4, $1, %lo($printf_fmt_6)
+	j	$BB0_5
+	nop
+$BB0_2:                                 # %"5"
+	lwc1	$f1, 16($sp)
+	c.olt.s	$f1, $f0
+	bc1f	$BB0_4
+	nop
+# %bb.3:                                # %"7"
+	lui	$1, %hi($printf_fmt_9)
+	jal	printf
+	addiu	$4, $1, %lo($printf_fmt_9)
+	j	$BB0_5
+	nop
+$BB0_4:                                 # %"8"
+	lui	$1, %hi($printf_fmt_10)
+	jal	printf
+	addiu	$4, $1, %lo($printf_fmt_10)
+$BB0_5:                                 # %"4"
 	addiu	$2, $zero, 0
 	lw	$ra, 20($sp)                    # 4-byte Folded Reload
 	jr	$ra
@@ -44,75 +77,45 @@ $func_end0:
 	.size	main, ($func_end0)-main
 	.cfi_endproc
                                         # -- End function
-	.globl	reverseCountWithConst           # -- Begin function reverseCountWithConst
-	.p2align	2
-	.type	reverseCountWithConst,@function
-	.set	nomicromips
-	.set	nomips16
-	.ent	reverseCountWithConst
-reverseCountWithConst:                  # @reverseCountWithConst
-	.cfi_startproc
-	.frame	$sp,32,$ra
-	.mask 	0x80010000,-4
-	.fmask	0x00000000,0
-	.set	noreorder
-	.set	nomacro
-	.set	noat
-# %bb.0:                                # %entry
-	addiu	$sp, $sp, -32
-	.cfi_def_cfa_offset 32
-	sw	$ra, 28($sp)                    # 4-byte Folded Spill
-	sw	$16, 24($sp)                    # 4-byte Folded Spill
-	.cfi_offset 31, -4
-	.cfi_offset 16, -8
-	addiu	$1, $zero, 10
-	sw	$1, 16($sp)
-	sw	$4, 20($sp)
-	lui	$1, %hi($printf_fmt_5)
-	j	$BB1_2
-	addiu	$16, $1, %lo($printf_fmt_5)
-$BB1_1:                                 # %"4"
-                                        #   in Loop: Header=BB1_2 Depth=1
-	lw	$1, 16($sp)
-	addiu	$1, $1, -1
-	sw	$1, 16($sp)
-$BB1_2:                                 # %"0_while_cond"
-                                        # =>This Inner Loop Header: Depth=1
-	lw	$1, 16($sp)
-	blez	$1, $BB1_5
-	nop
-# %bb.3:                                # %"1_while_body"
-                                        #   in Loop: Header=BB1_2 Depth=1
-	lw	$1, 20($sp)
-	lw	$2, 16($sp)
-	beq	$2, $1, $BB1_1
-	nop
-# %bb.4:                                # %"3"
-                                        #   in Loop: Header=BB1_2 Depth=1
-	lw	$5, 16($sp)
-	jal	printf
-	move	$4, $16
-	j	$BB1_1
-	nop
-$BB1_5:                                 # %"2_while_end"
-	lw	$16, 24($sp)                    # 4-byte Folded Reload
-	lw	$ra, 28($sp)                    # 4-byte Folded Reload
-	jr	$ra
-	addiu	$sp, $sp, 32
-	.set	at
-	.set	macro
-	.set	reorder
-	.end	reverseCountWithConst
-$func_end1:
-	.size	reverseCountWithConst, ($func_end1)-reverseCountWithConst
-	.cfi_endproc
-                                        # -- End function
-	.type	$printf_fmt_5,@object           # @printf_fmt_5
+	.type	$printf_fmt_0,@object           # @printf_fmt_0
 	.section	.rodata,"a",@progbits
+	.p2align	4
+$printf_fmt_0:
+	.asciz	"Enter a floating-point number: "
+	.size	$printf_fmt_0, 32
+
+	.type	scanf_fmt_1,@object             # @scanf_fmt_1
+	.data
+	.globl	scanf_fmt_1
 	.p2align	2
-$printf_fmt_5:
-	.asciz	"%d\n"
-	.size	$printf_fmt_5, 4
+scanf_fmt_1:
+	.asciz	"%f"
+	.size	scanf_fmt_1, 3
+
+	.type	$printf_fmt_2,@object           # @printf_fmt_2
+	.section	.rodata,"a",@progbits
+	.p2align	4
+$printf_fmt_2:
+	.asciz	"You entered: %f\n"
+	.size	$printf_fmt_2, 17
+
+	.type	$printf_fmt_6,@object           # @printf_fmt_6
+	.p2align	4
+$printf_fmt_6:
+	.asciz	"The number is positive.\n"
+	.size	$printf_fmt_6, 25
+
+	.type	$printf_fmt_9,@object           # @printf_fmt_9
+	.p2align	4
+$printf_fmt_9:
+	.asciz	"The number is negative.\n"
+	.size	$printf_fmt_9, 25
+
+	.type	$printf_fmt_10,@object          # @printf_fmt_10
+	.p2align	4
+$printf_fmt_10:
+	.asciz	"The number is zero.\n"
+	.size	$printf_fmt_10, 21
 
 	.ident	"Ubuntu clang version 14.0.0-1ubuntu1"
 	.section	".note.GNU-stack","",@progbits
