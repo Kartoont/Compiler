@@ -91,13 +91,17 @@ def test_compiler_and_execution(c_file):
         llvm_output = f"{basename_no_ext}.ll"
         mips_output = f"{basename_no_ext}.s"
         bin_output = f"{basename_no_ext}"
+        ast_output = f"{basename_no_ext}.dot"
+        symb_output = f"{basename_no_ext}.dot"
 
         command = [
             "python", "-m", "src.main",
             "--input", c_file_relative,
             "--target_llvm", llvm_output,
             "--target_mips", mips_output,
-            "--target_bin", bin_output
+            "--target_bin", bin_output,
+            "--render_ast", ast_output,
+            "--render_symb", symb_output,
         ]
         print(f"Uitvoeren: {' '.join(command)}")
 
