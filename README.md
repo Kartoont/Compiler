@@ -119,9 +119,9 @@ Gebruik `clang` of `lli` om `.ll`-bestanden in `output_files/LLVM_files` uit te 
 * `CSTtoASTTransformer.py` – Zet de CST om in een AST.
 * `AST.py` – Bevat de AST-logica en export naar DOT-formaat.
 * `SymbolTable.py` – Bevat symbol table-logica en visualisatie.
-
-Opmerking: De symbol table ondersteunt momenteel scopes, maar verdere uitbreiding is nodig voor nested scopes.
-
+* `LLVMCodeGenerator.py` – Genereert LLVM IR vanuit de AST.
+* `LLVMToBin.py` – Converteert LLVM IR naar native binaries met `clang`.
+* `LLVMToMips.py` – Converteert LLVM IR naar MIPS assembly met `llc`.'
 ---
 
 
