@@ -1,29 +1,17 @@
 #include <stdio.h>
 
-void print(const char *str) {
+int main(){
+    char s[10] = "stringhe";
+
+    s[0] = 'a';
+
+
+
+    s[1] = 101;
+
+    printf("%s", s);
+
+    char* str = "string he";
     printf("%s", str);
-    printf("\n");
-}
-
-
-
-int main() {
-
-
-    int b[10] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
-
-    for (int i = 0; i < 5; i++) {
-        scanf("%d", &b[i]);
-    }
-
-    for (int i = 0; i < 10; i++) {
-        printf("%d ", b[i]);
-    }
-
-
-
-
-
-
     return 0;
 }

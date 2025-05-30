@@ -7,7 +7,7 @@ struct Device {
 
 int main() {
     struct Device d;
-    d.st = ON;
+    d.st = 1;
     printf("State: %d\n", d.st);
     return 1;
 }

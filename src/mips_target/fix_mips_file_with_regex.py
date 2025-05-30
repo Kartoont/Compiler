@@ -355,9 +355,7 @@ def fix_directives(content):
     content = re.sub(r'^\s*\.set\b.*$', '', content, flags=re.MULTILINE)
     content = re.sub(r'^\s*\.text\s*$', '', content, flags=re.MULTILINE)
 
-    if ".data" not in content:
-        if any(re.search(r'^\s*([\w$.]+):\s*\.(?:asciiz|string)', content, re.MULTILINE)):
-            content = ".data\n" + content
+
     if ".text" not in content and "main:" in content:
         content = content.replace("main:", ".text\nmain:", 1)
     elif "main:" in content and content.find(".text") > content.find("main:"):

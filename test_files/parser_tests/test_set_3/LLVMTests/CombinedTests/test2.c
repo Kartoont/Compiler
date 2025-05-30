@@ -10,7 +10,7 @@ int factorial(int n) {
 
 int fibonacci(int n) {
     if (n <= 1)
-    {
+        {
         return n;
         }
     int prev = 0;
