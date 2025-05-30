@@ -4,7 +4,7 @@ set -euo pipefail
 
 # Output‑mappen
 AST_DIR="output_files/ast_files"
-SYMB_DIR="output_files/SymbolTable"
+SYMB_DIR="output_files/symb_files"
 LLVM_DIR="output_files/LLVM_files"
 BIN_DIR="output_files/bin_files"
 MIPS_DIR="output_files/mips_files"

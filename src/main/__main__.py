@@ -18,14 +18,11 @@ def get_output_path(output_file, target_type, args):
     Convert a simple output filename to a full path in the appropriate directory
     target_type can be 'llvm', 'mips', 'bin', 'ast', or 'symb'
     """
-    # If auto_save is enabled, use the path as-is (it should already be a full path)
     if args.auto_save:
         return output_file
 
-    # Get the base filename without extension
     base_name = os.path.splitext(output_file)[0]
 
-    # Determine the output directory and extension based on target type
     if target_type == 'llvm':
         output_dir = 'output_files/LLVM_files'
         extension = '.ll'
@@ -39,16 +36,14 @@ def get_output_path(output_file, target_type, args):
         output_dir = 'output_files/ast_files'
         extension = '.dot'
     elif target_type == 'symb':
-        output_dir = 'output_files/SymbolTable'
+        output_dir = 'output_files/symb_files'
         extension = '.dot'
     else:
         output_dir = 'output_files'
         extension = os.path.splitext(output_file)[1]
 
-    # Create the directory if it doesn't exist
     os.makedirs(output_dir, exist_ok=True)
 
-    # Return the full path
     return os.path.join(output_dir, base_name + extension)
 
 
@@ -66,8 +61,6 @@ def main():
     parser.add_argument('--auto_save', action='store_true', help='Saves output as file, output files will not be saved automatically')
 
     args = parser.parse_args()
-
-    #dit is een test
 
     if args.test:
         import subprocess
@@ -124,7 +117,6 @@ def main():
         if args.target_llvm:
             llvm_output = get_output_path(args.target_llvm, 'llvm', args)
         elif args.target_mips:
-            # If only MIPS is requested, generate LLVM to a temporary file
             llvm_output = get_output_path(args.target_mips, 'llvm', args)
 
         if llvm_output:
