@@ -1,17 +1,13 @@
 #include <stdio.h>
+enum State { OFF, ON };
 
-int main(){
-    char s[10] = "stringhe";
+struct Device {
+    enum State st;
+};
 
-    s[0] = 'a';
-
-
-
-    s[1] = 101;
-
-    printf("%s", s);
-
-    char* str = "string he";
-    printf("%s", str);
-    return 0;
+int main() {
+    struct Device d;
+    d.st = 0;
+    printf("State: %d\n", d.st);
+    return 1;
 }

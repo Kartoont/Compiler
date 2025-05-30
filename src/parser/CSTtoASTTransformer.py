@@ -2650,10 +2650,49 @@ class CSTtoASTTransformer(GrammarVisitor):
         return_nodes = self.find_return_nodes(body_block)
 
         for ret in return_nodes:
-            actual_type = self.infer_type(ret.expression) if ret.expression else "void"
-            if expected_return_type != actual_type:
+            expr = ret.expression
+
+            if expected_return_type == "void":
+                if expr is not None:
+                    raise Exception(f"[Error] File '{current_file}', line {line}, position {pos}: "
+                                    f"Void function '{function_name}' should not return a value.")
+                continue  # next return
+
+            if expr is None:
                 raise Exception(f"[Error] File '{current_file}', line {line}, position {pos}: "
-                                f"Return type mismatch in function '{function_name}': expected '{expected_return_type}', got '{actual_type}'.")
+                                f"Non‑void function '{function_name}' must return a value of type '{expected_return_type}'.")
+
+            actual_type = self.infer_type(expr)
+
+            if actual_type is None:
+                continue
+
+            if actual_type == expected_return_type:
+                continue
+
+            exp_base = expected_return_type.replace("const ", "")
+            act_base = actual_type.replace("const ", "")
+            if exp_base.startswith("enum"):
+                exp_base = "int"
+            if act_base.startswith("enum"):
+                act_base = "int"
+
+            if exp_base in self.type_ranks and act_base in self.type_ranks:
+                if not isinstance(expr, CastNode) or expr.type.value != expected_return_type:
+                    ret.expression = CastNode(TypeNode(expected_return_type), expr)
+                continue
+
+            if "*" in expected_return_type and act_base == "int":
+                if isinstance(expr, LiteralNode) and getattr(expr, "value", None) == 0:
+                    continue
+
+            if expected_return_type == "char" and act_base in {"char", "short", "int", "long"}:
+                ret.expression = CastNode(TypeNode("char"), expr)
+                continue
+
+            raise Exception(f"[Error] File '{current_file}', line {line}, position {pos}: "
+                            f"Return type mismatch in function '{function_name}': "
+                            f"expected '{expected_return_type}', got '{actual_type}'.")
 
         self.current_function = old_current_scope_name
 
@@ -2682,7 +2721,6 @@ class CSTtoASTTransformer(GrammarVisitor):
         for arg_list_ctx in ctx.argumentList():
             args.extend(self.visitArgumentList(arg_list_ctx))
 
-        # <<<  >>>
         args = self._check_function_call(fname, args, line, pos)
 
         return FunctionCallNode(fname_node, args)
@@ -2691,7 +2729,6 @@ class CSTtoASTTransformer(GrammarVisitor):
         struct_name = ctx.ID().getText()
         struct_fields = []
 
-        # Process all fields
         structMemberList = ctx.structMemberList()
         for field_ctx in structMemberList.children:
             node = self.visit(field_ctx)
@@ -2699,18 +2736,15 @@ class CSTtoASTTransformer(GrammarVisitor):
 
         struct_node = StructNode(struct_name, struct_fields)
 
-        # Store the struct in the symbol table
         self.structs[struct_name] = struct_node
         self.struct_nodes.append(struct_node)
 
         return struct_node
 
     def visitStructMember(self, ctx: GrammarParser.StructMemberContext):
-        # Get the type and identifier
         type_node = self.visit(ctx.structMemberType().type_())
         id_node = IdentifierNode(ctx.ID().getText())
 
-        # Check for array dimensions
         array_dimensions = []
         for i in range(1, ctx.getChildCount()):
             if ctx.getChild(i).getText() == '[':
@@ -2718,11 +2752,9 @@ class CSTtoASTTransformer(GrammarVisitor):
                 array_dimensions.append(expr_node)
 
         if array_dimensions:
-            # Build the dimension string
             dim_str = "".join("[" + (str(dim.value) if dim else "") + "]" for dim in array_dimensions)
             type_node.value += dim_str
 
-        # Construct the struct member node
         struct_member_node = StructMemberNode(type_node, id_node)
 
         return struct_member_node
@@ -2796,9 +2828,42 @@ class CSTtoASTTransformer(GrammarVisitor):
         if struct_field_access is None:
             struct_field_access = StructAndUnionFieldAccessNode(struct_id_node, field_id_node, struct_node)
 
-        expr_type = self.infer_type(expr_node)
+        # ------------------------------------------------------------
+        #  Enhanced type‑compatibility check for struct/union field
+        #  assignments.
+        # ------------------------------------------------------------
+        expr_type   = self.infer_type(expr_node)
+        target_type = member.type_node.value        # declared field type
+        compatible  = False
 
-        if expr_type != member.type_node.value:
+        # 1) Exact match ─ nothing to do.
+        if expr_type == target_type:
+            compatible = True
+
+        # 2) Enum fields behave like their underlying ‘int’.
+        elif target_type.startswith("enum"):
+            if expr_type in {"char", "short", "int", "long"}:
+                # Promote / demote to int when needed.
+                if expr_type != "int":
+                    expr_node = CastNode(TypeNode("int"), expr_node)
+                compatible = True
+            target_type = "int"     # for any later checks
+
+        # 3) Allow scalar → single‑element array (e.g. char → char[1]).
+        elif "[" in target_type:
+            base_t, dims = parse_array_type(target_type)
+            if len(dims) == 1 and dims[0] == 1 and expr_type == base_t:
+                compatible = True
+
+        # 4) Usual numeric promotions / demotions (char < int < float).
+        elif expr_type in self.type_ranks and target_type in self.type_ranks:
+            # Always cast RHS to the declared type so the AST is explicit.
+            if expr_type != target_type:
+                expr_node = CastNode(TypeNode(target_type), expr_node)
+            compatible = True
+
+        # If none of the rules matched, the assignment is invalid.
+        if not compatible:
             raise Exception(f"[Type Error] line {ctx.start.line}, pos {ctx.start.column}: "
                             f"Cannot assign expression of type '{expr_type}' "
                             f"to field '{field_name}' of type '{member.type_node.value}'.")
