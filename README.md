@@ -2,10 +2,12 @@
 
 Een zelfontwikkelde compiler voor het vak Compilers aan de Universiteit Antwerpen. De compiler vertaalt C-code (subset) naar LLVM IR en ondersteunt verschillende incrementele functionaliteiten die per opdracht worden uitgebreid.
 
-Uitlegvideo:
+* Uitlegvideo (deadline 1):
   https://www.youtube.com/watch?v=N8nBDgVONjU   
 
-De opgave voor eigen tests uit te voeren dmv het script staat bij de sectie "Gebruik", voor onze tests kan je gaan naar de sectie "Testen".
+* Uitlegvideo (Final):
+
+De opgave voor eigen tests uit te voeren dmv het script staat bij de sectie "Testen", voor onze tests kan je gaan naar de sectie "Testen".
 
 ## Team
 
@@ -38,20 +40,6 @@ python -m venv venv && venv\Scripts\activate && pip install -r requirements.txt
 
 ### Gebruik
 
-* Test Eigen input files:
-	1.	Zet je .c testbestanden in de map test_files/ (zie dat ze los staan van elkaar niet in een folder)
-
-    2. Maak het script uitvoerbaar (eenmalig):
-    ```bash
-    chmod +x run_tests.sh
-    ```
-
-    3. Voer het script uit:
-    ```bash
-    ./run_tests.sh
-    ```
-    4. De output van de tests komt in de map output_files/ ... terecht (AST | LLVM_files | Symbol_table)
-
 
 * AST genereren:
 
@@ -79,7 +67,23 @@ python -m src.main --input input.c --render_ast ast_output.dot --render_symb sym
 
 ### Testen
 
-* Al onze eigen testbestanden in de `test_files` map uitvoeren: (voor zelf tests uit te voeren zie boven bij sectie "Gebruik")
+* Test eigen input files:
+	1.	Zet je .c testbestanden in de map test_files/ (zie dat ze los staan van elkaar niet in een folder het is ook mogelijk om het testscript aan te passen zodat je een folder kan gebruiken, maar dit is niet standaard)
+
+    2. Maak het script uitvoerbaar (eenmalig):
+    ```bash
+    chmod +x run_tests.sh
+    ```
+
+    3. Voer het script uit:
+    ```bash
+    ./run_tests.sh
+    ```
+    4. De output van de tests komt in de map output_files/ ... terecht (ast_files | LLVM_files| mips_files | bin_files | symb_files)
+
+
+
+* Al onze eigen testbestanden in de `test_files` map uitvoeren: 
 
 ```bash
 python -m src.main --test
@@ -265,6 +269,25 @@ Opmerking: De symbol table ondersteunt momenteel scopes, maar verdere uitbreidin
 * [X] **(mandatory)** Visualisatie AST via DOT
 * [X] **(mandatory)** Semantische checks: struct/union member access
 * [X] **(mandatory)** Code generation naar LLVM IR voor nieuwe types
+
+---
+
+### Assignment 7: Compilation to MIPS and binary
+
+* **Doel:** Ondersteuning voor compilatie naar native binaire code en MIPS-assembly.
+
+#### Functionaliteit
+
+* [X] **(mandatory)** Breid je compiler uit zodat deze native binaire code genereert (bijv. x86, ARM). Je mag bestaande tooling gebruiken. Gebruik geen GUI-tools of online tools. Koppel alle tools automatisch aan elkaar; handmatige configuraties zijn niet toegestaan.
+* [X] **(mandatory)** Breid je compiler uit zodat deze MIPS-code genereert. Je **MOET** bestaande tooling gebruiken. Gebruik geen GUI-tools of online tools. Stel de MIPS-code niet handmatig op.
+* [X] **(mandatory)** Toon aan dat de MIPS-code werkt in SPIM of MARS.
+* [X] **(mandatory)** Verwijs naar de documentatie van de tooling (bijv. LLVM-documentatie) om je ontwerpkeuzes te motiveren. ChatGPT-bronnen worden niet geaccepteerd.
+* [X] **(mandatory)** Hergebruik je LLVM IR-uitvoer hiervoor. Schrijf geen x86- of MIPS-backend helemaal zelf.
+
+#### Foutchecks
+
+* Alle foutchecks uit de voorgaande delen moeten nog steeds werken.
+
 
 ---
 

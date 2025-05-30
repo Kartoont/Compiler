@@ -8,7 +8,7 @@ SYMB_DIR="output_files/symb_files"
 LLVM_DIR="output_files/LLVM_files"
 BIN_DIR="output_files/bin_files"
 MIPS_DIR="output_files/mips_files"
-TEST_DIR="test_files/parser_tests/additional_tests" #PAS DIT AAN NAAR JOUW TESTMAP
+TEST_DIR="test_files/" #PAS DIT AAN NAAR JOUW TESTMAP
 
 mkdir -p "$AST_DIR" "$SYMB_DIR" "$LLVM_DIR" "$BIN_DIR" "$MIPS_DIR"
 
