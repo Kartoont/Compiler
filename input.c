@@ -1,32 +1,74 @@
-int main() {
+#include <stdio.h>
 
-const int x = 98362;
+int sum (int a, int b) {
+    return a + b;
+}
 
-const int* x_ptr = &x;
+int product (int a, int b) {
+    return a * b;
+}
 
-const int** p = &x_ptr;
-const int* z = &x;
+int main(){
 
-const float a = 856.25668;
-const float* a_ptr = &a;
+   int a = 4;
 
+    int b = sum(a, 5);
+
+    int c = product(a, b);
+
+    printf("Sum: %d\n", b);
+    printf("Product: %d\n", c);
+
+
+    return 0;
+}
+
+
+
+#include <stdio.h>
+
+int main(){
+
+   int a[4] = {1, 2, 3, 4};
+
+   //scanf
+   for(int i = 0; i < 4; i++) {
+       scanf("%d", &a[i]);
+       printf("\n");
+    }
+
+
+    for(int i = 0; i < 4; i++) {
+        printf("Element %d: %d\n", i, a[i]);
+    }
+
+    char c[4] = {'a', 'b', 'c', 'd'};
+
+    //scanf
+    for(int i = 0; i < 4; i++) {
+        scanf(" %c", &c[i]);
+    }
+
+    for(int i = 0; i < 4; i++) {
+        printf("Character %d: %c\n", i, c[i]);
+    }
 }
 
 
 #include <stdio.h>
 
 int main(){
-    char s[10] = "stringhe";
 
-    s[0] = 'a';
+    int k[2][2] = {{1, 2}, {3, 4}};
+
+    for(int i = 0; i < 2; i++) {
+        for(int j = 0; j < 2; j++) {
+            printf("Element [%d][%d]: %d\n", i, j, k[i][j]);
+        }
+    }
 
 
 
-    s[1] = 101;
 
-    printf("%s", s);
-
-    char* str = "string he";
-    printf("%s", str);
     return 0;
 }

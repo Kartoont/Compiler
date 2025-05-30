@@ -117,6 +117,51 @@ Opmerking: De symbol table ondersteunt momenteel scopes, maar verdere uitbreidin
 
 ---
 
+
+## Tooling Documentation
+
+### LLVM Toolchain Keuzes
+
+Voor de conversie van LLVM IR naar native binaries en MIPS assembly hebben we gekozen voor de officiële LLVM toolchain componenten, specifiek `clang` en `llc`. Deze keuze is gemaakt op basis van de volgende documentatie en voordelen:
+
+#### Clang voor LLVM IR naar Native Binary
+
+In onze `LLVMToBin.py` implementatie gebruiken we `clang` om LLVM IR direct naar uitvoerbare binaries te converteren. Volgens de [officiële Clang documentatie](https://clang.llvm.org/docs/UsersManual.html):
+
+* Clang biedt een geoptimaliseerd end-to-end compilatieproces dat LLVM IR direct kan omzetten naar machinecode
+* Het ondersteunt cross-platform compilatie met consistente optimalisaties
+* Het biedt uitgebreide diagnostische mogelijkheden en duidelijke foutmeldingen
+* Het heeft hoge compatibiliteit met bestaande C-code en zorgt voor correcte ABI-naleving
+
+Specifiek gebruiken we de opdracht `clang input.ll -o output` wat volgens de documentatie de aanbevolen methode is voor één-stap compilatie van LLVM IR naar binaries, zonder handmatige tussenstappen te vereisen.
+
+#### LLC voor LLVM IR naar MIPS Assembly
+
+Voor de conversie naar MIPS assembly gebruiken we `llc` in onze `LLVMToMips.py` implementatie. Volgens de [LLVM LLC documentatie](https://llvm.org/docs/CommandGuide/llc.html):
+
+* LLC is de LLVM statische compiler, speciaal ontworpen voor het omzetten van LLVM IR naar assembly voor verschillende architecturen
+* Het biedt uitgebreide controle over target-specifieke opties en code generatie strategieën
+* Het ondersteunt een breed scala aan architecturen, waaronder MIPS32r2 die wij gebruiken
+* Het stelt ons in staat om specifieke optimalisaties en relocatie-modellen toe te passen
+
+Onze specifieke configuratie:
+```
+llc -march=mips -mattr=+mips32r2 -relocation-model=static -filetype=asm
+```
+
+Deze configuratie is direct gebaseerd op de LLC documentatie voor MIPS targets en zorgt voor optimale compatibiliteit met de MARS simulator, zoals vereist in de opdracht.
+
+### Additional Tooling
+* Na het genereren van de MIPS-assemblycode hebben we deze verder geoptimaliseerd en aangepast zodat deze correct uitvoerbaar is binnen de MARS simulator. Deze optimalisatie bestond uit meerdere stappen:
+* Codeoptimalisatie:
+  1. We hebben de gegenereerde MIPS-code geanalyseerd op niet ondersteunde instructies, Door deze te verwijderen of te herschrijven, hebben we de prestaties van de code verbeterd en de leesbaarheid verhoogd.
+* structurering en standaardisering:
+  2. De instructiestructuur is aangepast aan conventies die doorgaans door MARS worden geaccepteerd. Dit omvatte onder andere het consistent gebruik van pseudo-instructies, juiste labeldefinities, en correcte segmentindeling (zoals .data en .text). We hebben ook comments toegevoegd om de leesbaarheid te verbeteren en de code begrijpelijk te maken voor MARS gebruikers.
+* Compatibiliteitscontrole:
+  3. Aangezien MARS kleine verschillen kennen in de interpretatie van bepaalde instructies en systeemaanroepen, hebben we de code grondig getest in beide omgevingen. We hebben eventuele simulator-specifieke foutmeldingen geanalyseerd en de code waar nodig aangepast om volledige compatibiliteit te garanderen.
+
+---
+
 ## Overzicht van Functionaliteiten per Opdracht
 
 ### Assignment 1: Expressions
@@ -287,7 +332,6 @@ Opmerking: De symbol table ondersteunt momenteel scopes, maar verdere uitbreidin
 #### Foutchecks
 
 * Alle foutchecks uit de voorgaande delen moeten nog steeds werken.
-
 
 ---
 
