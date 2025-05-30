@@ -2832,8 +2832,19 @@ class CSTtoASTTransformer(GrammarVisitor):
         #  Enhanced type‑compatibility check for struct/union field
         #  assignments.
         # ------------------------------------------------------------
-        expr_type   = self.infer_type(expr_node)
-        target_type = member.type_node.value        # declared field type
+        expr_type = self.infer_type(expr_node)
+
+        # ------------------------------------------------------------
+        #  Determine the real target type.  If the assignment uses
+        #  array‑indexing (e.g.  name[0]  where  name is char[4]),
+        #  we want the element type (`char`) instead of the whole
+        #  array type (`char[4]`).
+        # ------------------------------------------------------------
+        if 'array_indices' in locals() and array_indices:
+            target_type = get_array_element_type(member.type_node.value,
+                                                 len(array_indices))
+        else:
+            target_type = member.type_node.value
         compatible  = False
 
         # 1) Exact match ─ nothing to do.
