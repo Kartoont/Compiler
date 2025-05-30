@@ -1,5 +1,20 @@
 #include <stdio.h>
 
+void print(const char* str) {
+    printf("%s\n", str);
+}
+
+
+int main() {
+    print("Hello, World!");
+    print("This is a test.");
+    print("Goodbye!");
+
+    return 0;
+}
+
+#include <stdio.h>
+
 int sum (int a, int b) {
     return a + b;
 }

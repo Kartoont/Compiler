@@ -3,9 +3,10 @@
 Een zelfontwikkelde compiler voor het vak Compilers aan de Universiteit Antwerpen. De compiler vertaalt C-code (subset) naar LLVM IR en ondersteunt verschillende incrementele functionaliteiten die per opdracht worden uitgebreid.
 
 * Uitlegvideo (deadline 1):
-  https://www.youtube.com/watch?v=N8nBDgVONjU   
+  1. https://www.youtube.com/watch?v=N8nBDgVONjU   
 
-* Uitlegvideo (Final):
+* Uitlegvideo (Final): MIPS, Binary en Semantic analysis extensions:
+  1. https://youtu.be/drPBwz_XZUg
 
 De opgave voor eigen tests uit te voeren dmv het script staat bij de sectie "Testen", voor onze tests kan je gaan naar de sectie "Testen".
 
