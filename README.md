@@ -30,7 +30,7 @@ De opgave voor eigen tests uit te voeren dmv het script staat bij de sectie "Tes
 **MacOS / Linux:**
 
 ```bash
-python -m venv venv && source venv/bin/activate && pip install -r requirements.txt
+python3 -m venv venv && source venv/bin/activate && pip install -r requirements.txt
 ```
 
 **Windows:**
