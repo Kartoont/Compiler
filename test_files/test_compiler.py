@@ -149,7 +149,7 @@ def test_compiler_and_execution(c_file):
                 pytest.fail(f"Compiler eindigde met returncode {result.returncode} voor {c_file}:\n{combined_output}")
 
         # Check of output.ll daadwerkelijk bestaat
-        ll_path = os.path.join(ROOT_DIR, "output_files/LLVM_files/output.ll")
+        ll_path = os.path.join(ROOT_DIR, "output_files/LLVM_files", llvm_output)
         if not os.path.exists(ll_path):
             print(f"FOUT: output.ll bestand is niet aangemaakt: {ll_path}")
             if expected_to_fail:
