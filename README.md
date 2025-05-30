@@ -65,6 +65,12 @@ python -m src.main --input input.c --target_llvm output.ll
 python -m src.main --input input.c --render_ast ast_output.dot --render_symb symb_output.dot --target_llvm output.ll
 ```
 
+* Constant folding uitvoeren:
+
+```bash
+python -m src.main --input input.c --folding
+```
+
 ### Testen
 
 * Test eigen input files:
