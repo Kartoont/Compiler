@@ -9,9 +9,7 @@ class SymbolTableVisitor:
         # symbol_tables = {"global": SymbolTable(...), "main": …, …}
         self.symbol_tables = symbol_tables
 
-    # --------------------------------------------------------------------- #
-    #   Public API                                                          #
-    # --------------------------------------------------------------------- #
+
     def SymbolTableToDot(self, output_path: str) -> None:
         """
         Write the symbol‑table hierarchy to *output_path* in Graphviz DOT
@@ -23,11 +21,6 @@ class SymbolTableVisitor:
             dot.write("digraph SymbolTables {\n")
             dot.write("    node [shape=box, fontname=\"monospace\"];\n\n")
 
-            # --------------------------------------------------------------
-            # 1) Draw a node for every scope (filled light‑blue like in PDF)
-            # 2) Draw a child‑node for every symbol in that scope
-            #    (skip the synthetic 'return' entry if present).
-            # --------------------------------------------------------------
             for scope_name, table in self.symbol_tables.items():
                 # Scope node
                 dot.write(
@@ -45,12 +38,6 @@ class SymbolTableVisitor:
                     dot.write(f'    "{scope_name}" -> "{var_node}";\n')
 
             dot.write("\n")
-            # ------------------------------------------------------------------
-            # Create edges: child‑scope  ➜  parent‑scope
-            # Since SymbolTable objects themselves do not store their own name,
-            # we build a lookup table that maps the *id()* of each table
-            # instance back to its scope name.
-            # ------------------------------------------------------------------
             id_to_scope: dict[int, str] = {
                 id(tbl): scope for scope, tbl in self.symbol_tables.items()
             }

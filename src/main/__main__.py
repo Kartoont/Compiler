@@ -13,14 +13,18 @@ from src.bin_target.LLVMToBin import convert_llvm_to_bin
 
 
 
-def get_output_path(output_file, target_type):
+def get_output_path(output_file, target_type, args):
     """
     Convert a simple output filename to a full path in the appropriate directory
-    target_type should be 'llvm' or 'mips'
+    target_type can be 'llvm', 'mips', 'bin', 'ast', or 'symb'
     """
+    # If auto_save is enabled, use the path as-is (it should already be a full path)
+    if args.auto_save:
+        return output_file
+
     # Get the base filename without extension
     base_name = os.path.splitext(output_file)[0]
-    
+
     # Determine the output directory and extension based on target type
     if target_type == 'llvm':
         output_dir = 'output_files/LLVM_files'
@@ -28,13 +32,22 @@ def get_output_path(output_file, target_type):
     elif target_type == 'bin':
         output_dir = 'output_files/bin_files'
         extension = ''
-    else:  # mips
+    elif target_type == 'mips':
         output_dir = 'output_files/mips_files'
         extension = '.s'
-    
+    elif target_type == 'ast':
+        output_dir = 'output_files/ast_files'
+        extension = '.dot'
+    elif target_type == 'symb':
+        output_dir = 'output_files/SymbolTable'
+        extension = '.dot'
+    else:
+        output_dir = 'output_files'
+        extension = os.path.splitext(output_file)[1]
+
     # Create the directory if it doesn't exist
     os.makedirs(output_dir, exist_ok=True)
-    
+
     # Return the full path
     return os.path.join(output_dir, base_name + extension)
 
@@ -50,6 +63,7 @@ def main():
     parser.add_argument('--target_mips', help='Generate MIPS assembly code')
     parser.add_argument('--folding', action='store_true', help='Enable constant folding')
     parser.add_argument('--target_bin', help='Generate binary code')
+    parser.add_argument('--auto_save', action='store_true', help='Saves output as file, output files will not be saved automatically')
 
     args = parser.parse_args()
 
@@ -90,7 +104,7 @@ def main():
 
         # Generate AST dot file if requested
         if args.render_ast:
-            ast_output_dot = args.render_ast
+            ast_output_dot = get_output_path(args.render_ast, 'ast', args)
             astVisitor = ASTVisitor(ast)
             astVisitor.ASTtoDot(ast_output_dot)
             print(f"AST exported to {ast_output_dot}")
@@ -99,7 +113,7 @@ def main():
             symb_table = transformer.symbol_tables
             symb_table_visitor = SymbolTableVisitor(symb_table)
 
-            symb_output_dot = args.render_symb
+            symb_output_dot = get_output_path(args.render_symb, 'symb', args)
 
             symb_table_visitor.SymbolTableToDot(symb_output_dot)
 
@@ -108,10 +122,10 @@ def main():
         # Handle LLVM and MIPS generation
         llvm_output = None
         if args.target_llvm:
-            llvm_output = get_output_path(args.target_llvm, 'llvm')
+            llvm_output = get_output_path(args.target_llvm, 'llvm', args)
         elif args.target_mips:
             # If only MIPS is requested, generate LLVM to a temporary file
-            llvm_output = get_output_path(args.target_mips, 'llvm')
+            llvm_output = get_output_path(args.target_mips, 'llvm', args)
 
         if llvm_output:
             # AST -> LLVM conversion
@@ -121,7 +135,7 @@ def main():
 
             # If MIPS is requested, convert LLVM to MIPS
             if args.target_mips:
-                mips_output = get_output_path(args.target_mips, 'mips')
+                mips_output = get_output_path(args.target_mips, 'mips', args)
                 success = convert_llvm_to_mips(llvm_output, mips_output)
                 if success:
                     print(f"MIPS assembly exported to {mips_output}")
@@ -130,7 +144,7 @@ def main():
                     sys.exit(1)
 
             if args.target_bin:
-                bin_output = get_output_path(args.target_bin, 'bin')
+                bin_output = get_output_path(args.target_bin, 'bin', args)
                 success = convert_llvm_to_bin(llvm_output, bin_output)
                 if success:
                     print(f"Binary exported to {bin_output}")
