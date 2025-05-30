@@ -10,110 +10,138 @@ def reorder_main_first_in_ll_file(ll_file_path):
     """
     Reorder the function definitions in the LLVM IR file so that 'main' is defined first,
     while preserving global constants and metadata at the end of the file.
+    Ensures all function definitions are preserved and fixes type mismatches in format strings.
     """
     with open(ll_file_path, 'r') as f:
         lines = f.readlines()
 
-    func_defs = []
-    current_func = []
-    main_func = []
-    other_funcs = []
-    non_func_lines = []
+    # Identify different parts of the file
+    prelude_lines = []     # Lines before any function definition
+    function_defs = []     # All function definitions as (name, lines) tuples
+    main_func = None       # The main function definition
+    global_defs = []       # Global definitions
+    metadata_lines = []    # Metadata lines at the end
+
     i = 0
     n = len(lines)
+    in_function = False
+    current_func_name = None
+    current_func_lines = []
 
-    # Collect all printf format string definitions that exist in the file
-    printf_fmt_defs = {}
-    for line in lines:
-        # Match lines like @"printf_fmt_5" = private constant [4 x i8] c"%d\0A\00"
-        match = re.search(r'@"(printf_fmt_\d+)"\s*=\s*private\s+constant\s+(\[[^\]]+\].*)', line)
-        if match:
-            fmt_name = match.group(1)
-            fmt_content = match.group(2)
-            printf_fmt_defs[fmt_name] = fmt_content.strip()
+    # Dictionary to keep track of referenced format strings and their array sizes
+    format_references = {}
 
-    # Collect non-function lines before the first function
-    while i < n and not lines[i].strip().startswith('define'):
-        non_func_lines.append(lines[i])
+    # First pass: Collect different parts of the file
+    while i < n:
+        line = lines[i]
+
+        # Check for function start
+        func_match = re.match(r'define\s+(?:dso_local\s+)?(\w+\s+@"?(\w+)"?\(.*?\))', line)
+        if func_match and not in_function:
+            in_function = True
+            current_func_name = func_match.group(2)
+            current_func_lines = [line]
+            i += 1
+            continue
+
+        # Check for function end
+        if in_function and line.strip() == '}':
+            current_func_lines.append(line)
+            if current_func_name == 'main':
+                main_func = (current_func_name, current_func_lines)
+            else:
+                function_defs.append((current_func_name, current_func_lines))
+            in_function = False
+            current_func_name = None
+            current_func_lines = []
+            i += 1
+            continue
+
+        # Inside a function, collect lines and check for bitcast operations
+        if in_function:
+            current_func_lines.append(line)
+
+            # Look for bitcast operations with array sizes to track format string references
+            bitcast_match = re.search(r'bitcast\s*\[(\d+)\s*x\s*i8\]\*\s*@"(printf_fmt_\d+)"', line)
+            if bitcast_match:
+                size, name = bitcast_match.groups()
+                format_references[name] = int(size)
+
+            i += 1
+            continue
+
+        # Lines before any function definition
+        if not function_defs and not main_func and not in_function:
+            prelude_lines.append(line)
+            i += 1
+            continue
+
+        # Global variables after function definitions
+        global_match = re.match(r'@"(printf_fmt_\d+)"\s*=\s*private\s*constant\s*\[(\d+)\s*x\s*i8\]\s*c"([^"]*)"', line)
+        if global_match:
+            name, size, content = global_match.groups()
+            # If this format string is referenced with a specific size, ensure they match
+            if name in format_references and int(size) != format_references[name]:
+                # Fix the mismatch directly
+                fixed_line = line.replace(f'[{size} x i8]', f'[{format_references[name]} x i8]')
+                global_defs.append(fixed_line)
+            else:
+                global_defs.append(line)
+            i += 1
+            continue
+
+        # Check for metadata
+        if line.strip().startswith('!'):
+            metadata_lines.append(line)
+            i += 1
+            continue
+
+        # Other global definitions
+        global_defs.append(line)
         i += 1
 
-    # Collect function definitions and track where the last function ends
-    last_func_end = i
-    while i < n:
-        if lines[i].strip().startswith('define'):
-            current_func = [lines[i]]
-            i += 1
-            while i < n:
-                current_func.append(lines[i])
-                if lines[i].strip() == '}':
-                    i += 1
-                    break
-                i += 1
-            func_defs.append(current_func)
-            last_func_end = i
-        else:
-            i += 1
+    # Second pass: Check if we need to create any missing format strings
+    all_func_code = ''.join([line for _, lines in function_defs for line in lines])
+    if main_func:
+        all_func_code += ''.join(main_func[1])
 
-    # All lines after the last function definition are end_lines
-    end_lines = lines[last_func_end:]
+    for name, size in format_references.items():
+        # Check if this format string is defined
+        if not any(f'@"{name}"' in line for line in global_defs):
+            # Create a reasonable default based on the name
+            if 'printf_fmt' in name:
+                # Provide a generic format string matching the size
+                if size > 3:  # If larger than "%s\0"
+                    format_str = '%s\\0A\\00'  # Default to %s with newline
+                    # If size is much larger, use a generic string with specified size
+                    if size > 10:
+                        padding = 'x' * (size - 6)  # Account for %s\0A\00
+                        format_str = f'%s{padding}\\0A\\00'
+                else:
+                    format_str = '\\0A\\00'  # Just newline
 
-    # Separate main and other functions
-    for func in func_defs:
-        if func and 'main' in func[0]:
-            main_func = func
-        else:
-            other_funcs.append(func)
+                global_defs.insert(0, f'@"{name}" = private constant [{size} x i8] c"{format_str}"\n')
 
-    # Ensure that the LLVM IR contains a declaration for @puts
-    if not any(re.search(r'@puts', line) and line.strip().startswith('declare')
-               for line in non_func_lines):
-        for idx in range(len(non_func_lines) - 1, -1, -1):
-            if non_func_lines[idx].strip().startswith('declare'):
-                non_func_lines.insert(idx + 1, 'declare i32 @puts(i8*)\n')
-                break
-        else:
-            non_func_lines.append('declare i32 @puts(i8*)\n')
-
-    # Find all printf format string references in function code
-    all_fmt_refs = set()
-    all_funcs = main_func + [func for other_func in other_funcs for func in other_func]
-    for line in all_funcs:
-        fmt_refs = re.findall(r'@"(printf_fmt_\d+)"', line)
-        all_fmt_refs.update(fmt_refs)
-
-    # Add missing printf format string definitions at the end of the file
-    # Base definitions for common formats if not found
-    basic_fmt_defs = {
-        'printf_fmt_0': '[3 x i8] c"%s\\00"',
-        'printf_fmt_1': '[2 x i8] c"\\0A\\00"',
-        'printf_fmt_5': '[4 x i8] c"%d\\0A\\00"'
-    }
-
-    # Make sure all referenced format strings are defined
-    for fmt_name in all_fmt_refs:
-        if fmt_name not in printf_fmt_defs:
-            # If we have a default definition, use it
-            if fmt_name in basic_fmt_defs:
-                printf_fmt_defs[fmt_name] = basic_fmt_defs[fmt_name]
-            # Otherwise create a generic one
-            else:
-                # Default to %d\n format for unknown format strings
-                printf_fmt_defs[fmt_name] = '[4 x i8] c"%d\\0A\\00"'
-
-    # Add all format string definitions to the end of the file
-    for fmt_name, fmt_content in printf_fmt_defs.items():
-        # Check if this format is already defined in end_lines
-        if not any(re.search(f'@"{fmt_name}"\\s*=', line) for line in end_lines):
-            end_lines.insert(0, f'@"{fmt_name}" = private constant {fmt_content}\n')
-
-    # Write everything back: non-function lines, then main, then others, then end lines
+    # Finally, reconstruct the file with main first, then other functions, then globals
     with open(ll_file_path, 'w') as f:
-        f.writelines(non_func_lines)
+        # Write prelude
+        f.writelines(prelude_lines)
+
+        # Write main function if it exists
         if main_func:
-            f.writelines(main_func)
-        for func in other_funcs:
-            f.writelines(func)
-        f.writelines(end_lines)
+            f.writelines(main_func[1])
+
+        # Write all other functions
+        for _, func_lines in function_defs:
+            f.writelines(func_lines)
+
+        # Write global definitions
+        f.writelines(global_defs)
+
+        # Write metadata lines
+        f.writelines(metadata_lines)
+
+
 
 class LLVMToMips:
     def __init__(self, llvm_file, output_file):

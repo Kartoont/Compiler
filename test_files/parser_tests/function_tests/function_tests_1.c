@@ -8,7 +8,7 @@ int factorial(const int n) {
 }
 
 int main() {
-    int a = 5;
+    const int a = 5;
     printf("5! = %d\n", factorial(a));
     return 0;
 }
